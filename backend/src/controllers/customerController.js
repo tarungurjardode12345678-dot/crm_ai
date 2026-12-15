@@ -62,7 +62,7 @@ exports.createCustomer = async (req, res) => {
       panNumber,
       customerType: customerType || 'Business',
       businessCategory,
-      addresses: addresses || [],
+      addresses: addresses,
       description,
       leadPriority: leadPriority || 'Medium',
       createdBy: req.user._id,
@@ -107,7 +107,7 @@ exports.getCustomers = async (req, res) => {
 
     const query = { tenantId, isArchived: isArchived === 'true' };
 
-    // Search by Name, Customer ID, Mobile, Email, Company, GST
+    // Search by Name, Customer ID, Mobile, Email, Company, GST ab check kar rha hai ki user ne koi search term dala hai ya nahi
     if (search.trim()) {
       const regex = new RegExp(search.trim(), 'i');
       query.$or = [
@@ -120,11 +120,17 @@ exports.getCustomers = async (req, res) => {
       ];
     }
 
+     // Filter by status, customerType, city, state
     if (status) query.status = status;
     if (customerType) query.customerType = customerType;
     if (city) query['addresses.city'] = new RegExp(city, 'i');
     if (state) query['addresses.state'] = new RegExp(state, 'i');
 
+    // Pagination and Sorting sortBy and order are used to sort the results based on the specified field and order (ascending or descending)
+   // ye skip aur limit ka use karke pagination kar raha hai, jisse ki user ko ek page me limited results mile
+   // ye btata user ko ki kaunsa page dekh raha hai aur kitne total pages hai
+   // ye page me kitne results show karne hai ye limit se pata chalta hai
+   //ye is type ka result return karega ki user ko kitne results mile aur total kitne results hai aur current page kaunsa hai aur total pages kitne hai
     const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
     const sortOrder = order === 'asc' ? 1 : -1;
 
