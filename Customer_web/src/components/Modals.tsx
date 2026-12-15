@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { API_BASE_URL } from '../config/api';
 import { 
   X, 
   SendHorizontal, 
@@ -68,7 +69,7 @@ export const Modals: React.FC<ModalsProps> = ({
 
   useEffect(() => {
     const token = window.localStorage.getItem('crm_customer_token') || '';
-    fetch('https://crm-ai-beige.vercel.app/api/v1/crm/companies', {
+    fetch(`${API_BASE_URL}/crm/companies`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((r) => r.json())
