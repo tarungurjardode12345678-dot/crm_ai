@@ -1,4 +1,13 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FollowupHealthPanel from './FollowupHealthPanel';
+import CustomerRetentionPanel from './CustomerRetentionPanel';
+import SupportHealthPanel from './SupportHealthPanel';
+import FinanceHealthPanel from './FinanceHealthPanel';
+import TargetPerformancePanel from './TargetPerformancePanel';
+import ApprovalCenterPanel from './ApprovalCenterPanel';
+import SubscriptionBillingPanel from './SubscriptionBillingPanel';
+import SecurityAuditPanel from './SecurityAuditPanel';
+import OwnerInsightsPanel from './OwnerInsightsPanel';
 import {
   BarChart3,
   AlertTriangle,
@@ -142,8 +151,8 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
   const [companyForm, setCompanyForm] = useState({ name: '', legalStructure: '', industry: '', gstin: '', pan: '', registrationNumber: '', address: '', city: '', state: '', postalCode: '', country: 'India', officialEmail: '', officialMobile: '', website: '', currency: 'INR', timezone: 'Asia/Kolkata' });
   const ownerMainRef = useRef<HTMLDivElement>(null);
 
-  const fetchDashboard = useCallback(async () => {
-    setLoading(true);
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(`${apiBaseUrl}/business-owner/dashboard`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -179,7 +188,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
     } catch (err: any) {
       setBanner({ type: 'error', text: err.message || 'Network error loading Owner dashboard.' });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [apiBaseUrl, token]);
 
@@ -443,23 +452,23 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
     } finally { setSaving(false); }
   };
 
-  const handleOwnerApproval = async (record: any, decision: 'approve' | 'reject') => {
+  const handleOwnerApproval = async (record: any, decision: 'approve' | 'reject', reason?: string) => {
     setSaving(true);
     try {
       let res: Response;
       if (record.Type === 'Quotation') {
-        const rejectionReason = decision === 'reject' ? window.prompt('Reason for rejecting this quotation:') : undefined;
-        if (decision === 'reject' && !rejectionReason?.trim()) {
+        if (decision === 'reject' && !reason?.trim()) {
           setBanner({ type: 'error', text: 'Please enter a rejection reason. No changes were saved.' });
-          return;
+          return false;
         }
         res = await fetch(`${apiBaseUrl}/crm/quotations/${record._id}/status`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ status: decision === 'approve' ? 'Approved' : 'Rejected', ...(rejectionReason ? { rejectionReason: rejectionReason.trim() } : {}) }),
+          body: JSON.stringify({ status: decision === 'approve' ? 'Approved' : 'Rejected', ...(reason ? { rejectionReason: reason.trim() } : {}) }),
         });
       } else {
-        res = await fetch(`${apiBaseUrl}/business-owner/admins/${record._id}`, {
+        const isAdmin = ['Admin', 'Business Admin'].includes(record.Role);
+        res = await fetch(`${apiBaseUrl}/business-owner/${isAdmin ? 'admins' : 'staff'}/${record._id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ accountStatus: decision === 'approve' ? 'Approved' : 'Rejected', ...(decision === 'approve' ? { isActive: true } : {}) }),
@@ -468,12 +477,14 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
         setBanner({ type: 'error', text: json.message || 'Unable to update this approval.' });
-        return;
+        return false;
       }
       setBanner({ type: 'success', text: `${record.Type === 'Quotation' ? 'Quotation' : 'Staff account'} ${decision === 'approve' ? 'approved' : 'rejected'}.` });
       await fetchDashboard();
+      return true;
     } catch (err: any) {
       setBanner({ type: 'error', text: err.message || 'Unable to update this approval.' });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -802,14 +813,11 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
     ] },
     'targets-okrs': { title: 'Team Targets & Performance', rows: staff.map((u: any) => ({ Name: u.name, Role: u.role, Department: u.department || '—', 'Monthly Sales Target': u.monthlySalesTarget ?? 'Not set', Status: u.accountStatus || 'Approved' })) },
     'approval-center': { title: 'Pending Reviews', rows: [
-      ...pendingQuotes.map((q: any) => ({ _id: q._id, Type: 'Quotation', Reference: q.quotationNumber, Title: q.title || '—', Amount: q.totalAmount, Status: q.status, Date: q.createdAt })),
-      ...pendingStaff.map((u: any) => ({ _id: u._id, Type: 'Staff account', Reference: u.employeeId || '—', Title: u.name, Amount: '—', Status: u.accountStatus, Date: u.createdAt })),
+      ...pendingQuotes.map((q: any) => ({ _id: q._id, Type: 'Quotation', Reference: q.quotationNumber, Title: q.title || q.customerName || 'Quotation review', Amount: q.totalAmount, Status: q.status, Date: q.createdAt })),
+      ...pendingStaff.map((u: any) => ({ _id: u._id, Type: 'Staff account', Reference: u.employeeId || '—', Title: u.name, Role: u.role, Email: u.email, Department: u.department, Amount: '—', Status: u.accountStatus, Date: u.createdAt })),
     ] },
     'subscription-billing': { title: 'Subscription & Company Plan', rows: [{ Company: tenant.name, 'Company ID': tenant.slug || tenant._id, Plan: tenant.plan || '—', Status: tenant.status || tenant.accountStatus || 'Active', 'Created On': tenant.createdAt, 'Official Email': tenant.officialEmail || '—' }] },
-    'security-audit': { title: 'Company Security & Audit Activity', rows: [
-      ...(config.auditLogs || []).map((a: any) => ({ Actor: a.actorName || '—', Action: a.action || '—', Target: a.target || '—', Details: a.details || '—', Date: a.createdAt })),
-      ...staff.map((u: any) => ({ Actor: u.name, Action: 'Company account', Target: u.role, Details: u.email, Date: u.createdAt })),
-    ] },
+    'security-audit': { title: 'Company Security & Audit Activity', rows: (config.auditLogs || []).map((a: any) => ({ Actor: a.actorName || '—', Action: a.action || '—', Target: a.target || '—', Details: a.details || '—', Date: a.createdAt })) },
     'ai-insights': { title: 'Business Insights', rows: [
       { Insight: 'Sales pipeline', Finding: `${deals.length} deals worth ₹${Number(kpis.pipelineValue || 0).toLocaleString('en-IN')}`, 'Suggested action': deals.length ? 'Review deal stages and follow-up dates' : 'Add and assign leads to start building the pipeline' },
       { Insight: 'Team access', Finding: `${pendingStaff.length} pending staff account(s)`, 'Suggested action': pendingStaff.length ? 'Review pending access requests' : 'Staff access is up to date' },
@@ -1433,7 +1441,17 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
 
           {activeItem === 'business-alerts' && alertCenterView}
 
-          {!['company-overview', 'business-alerts', 'admin-directory', 'company-profile', 'ownership-control', 'reports-bi'].includes(activeItem) && currentOwnerView && (
+          {activeItem === 'sales-followups' && <FollowupHealthPanel followUps={data?.followUps} tasks={data?.teamTasks} leads={leads} staff={staff} lastSyncedAt={lastSyncedAt} />}
+          {activeItem === 'customer-overview' && <CustomerRetentionPanel customers={customers} invoices={invoices} payments={payments} followUps={data?.followUps} tasks={data?.teamTasks} leads={leads} staff={staff} lastSyncedAt={lastSyncedAt} />}
+          {activeItem === 'support-reputation' && <SupportHealthPanel tickets={tickets} conversations={data?.conversations} customers={customers} staff={staff} lastSyncedAt={lastSyncedAt} />}
+          {activeItem === 'financial-overview' && <FinanceHealthPanel invoices={invoices} payments={payments} customers={customers} lastSyncedAt={lastSyncedAt} />}
+          {activeItem === 'targets-okrs' && <TargetPerformancePanel users={staff} deals={deals} companyName={tenant.name || 'Your company'} lastSyncedAt={lastSyncedAt} onManageTargets={() => navigateOwner('organization', 'employee-oversight')} onEditTarget={openStaffEditor} onRefresh={() => fetchDashboard(true)} />}
+          {activeItem === 'approval-center' && <ApprovalCenterPanel reviews={ownerViews['approval-center'].rows} saving={saving} lastSyncedAt={lastSyncedAt} onRefresh={fetchDashboard} onDecision={handleOwnerApproval} />}
+          {activeItem === 'subscription-billing' && <SubscriptionBillingPanel tenant={tenant} users={users} customers={customers} onEditCompany={() => navigateOwner('organization', 'company-profile')} />}
+          {activeItem === 'security-audit' && <SecurityAuditPanel logs={config.auditLogs || []} users={users} lastSyncedAt={lastSyncedAt} onRefresh={fetchDashboard} />}
+          {activeItem === 'ai-insights' && <OwnerInsightsPanel data={data} tenant={tenant} lastSyncedAt={lastSyncedAt} onRefresh={fetchDashboard} onNavigate={navigateOwner} />}
+
+          {!['company-overview', 'business-alerts', 'admin-directory', 'company-profile', 'ownership-control', 'reports-bi', 'sales-followups', 'customer-overview', 'support-reputation', 'financial-overview', 'targets-okrs', 'approval-center', 'subscription-billing', 'security-audit', 'ai-insights'].includes(activeItem) && currentOwnerView && (
             <section className="owner-data-console" style={{ background: 'linear-gradient(145deg,#FFFFFF,#FCFCFF)', padding: '22px', borderRadius: '18px', border: '1px solid #DCE4F3', boxShadow: '0 12px 32px rgba(30,41,59,0.06)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
                 <div><h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#1E1B4B' }}>{currentOwnerView.title}</h2><p style={{ margin: '5px 0 0', fontSize: '12px', color: '#64748B' }}>{tenant.name || 'Your company'} · {visibleOwnerRows.length} of {currentOwnerView.rows.length} records · live company data</p></div>

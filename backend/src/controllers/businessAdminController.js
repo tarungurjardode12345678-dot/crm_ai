@@ -5,8 +5,9 @@ const SalesLead = require('../models/SalesLead');
 const SalesDeal = require('../models/SalesDeal');
 const SupportTicket = require('../models/SupportTicket');
 const SalesQuotation = require('../models/Quotation');
-const { FollowUp: SalesFollowUp, CallLog: SalesCallLog } = require('../models/SalesWorkspaceAssets');
+const { FollowUp: SalesFollowUp, CallLog: SalesCallLog, SalesConversation } = require('../models/SalesWorkspaceAssets');
 const BusinessAdminConfig = require('../models/BusinessAdminConfig');
+const { Task } = require('../models/CRMOperations');
 
 async function getOrCreateConfig(tenantId) {
   let cfg = await BusinessAdminConfig.findOne({ tenantId });
@@ -31,17 +32,18 @@ async function getOrCreateConfig(tenantId) {
 exports.getAdminDashboard = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const [tenant, users, customers, leads, deals, quotes, followUps, tasks, calls, tickets, config] = await Promise.all([
+    const [tenant, users, customers, leads, deals, quotes, followUps, tasks, calls, tickets, conversations, config] = await Promise.all([
       Tenant.findById(tenantId).select('name slug').lean(),
       User.find({ tenantId }).select('-password').sort({ createdAt: -1 }).lean(),
-      Customer.find({ tenantId }).sort({ createdAt: -1 }).lean(),
+      Customer.find({ tenantId }).populate('assignedEmployee', 'name employeeId role reportingManagerName department').sort({ createdAt: -1 }).lean(),
       SalesLead.find({ tenantId }).sort({ createdAt: -1 }).lean(),
       SalesDeal.find({ tenantId }).sort({ createdAt: -1 }).lean(),
       SalesQuotation.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      SalesFollowUp.find({ tenantId }).lean(),
-      Promise.resolve([]),
+      SalesFollowUp.find({ tenantId }).populate('employee', 'name employeeId role reportingManagerName department').populate('lead', 'leadId customerName companyName lifecycleStage').sort({ followUpDate: -1 }).lean(),
+      Task.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('createdBy', 'name employeeId').populate('customer', 'name companyName').sort({ dueDate: -1 }).lean(),
       SalesCallLog.find({ tenantId }).lean(),
-      SupportTicket.find({ tenantId }).lean(),
+      SupportTicket.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
+      SalesConversation.find({ tenantId }).populate('employee', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').populate('lead', 'leadId customerName companyName').sort({ lastMessageAt: -1 }).lean(),
       getOrCreateConfig(tenantId),
     ]);
 
@@ -94,6 +96,10 @@ exports.getAdminDashboard = async (req, res) => {
         leads,
         deals,
         quotes,
+        tickets,
+        conversations,
+        followUps,
+        tasks,
         config,
       },
     });

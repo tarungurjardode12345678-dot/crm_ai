@@ -9,25 +9,38 @@ const Payment = require('../models/Payment');
 const SupportTicket = require('../models/SupportTicket');
 const BusinessAdminConfig = require('../models/BusinessAdminConfig');
 const { Task } = require('../models/CRMOperations');
+const { FollowUp, SalesConversation } = require('../models/SalesWorkspaceAssets');
 
 exports.getOwnerDashboard = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const [tenant, users, customers, leads, deals, quotations, invoices, payments, tickets, config, overdueTasks] = await Promise.all([
+    const [tenant, users, customers, leads, deals, quotations, invoices, payments, tickets, conversations, config, overdueTasks, followUps, teamTasks] = await Promise.all([
       Tenant.findById(tenantId).lean(),
       User.find({ tenantId }).select('-password -activeSessions').sort({ createdAt: -1 }).lean(),
-      Customer.find({ tenantId }).sort({ createdAt: -1 }).lean(),
+      Customer.find({ tenantId }).populate('assignedEmployee', 'name employeeId role reportingManagerName department').sort({ createdAt: -1 }).lean(),
       SalesLead.find({ tenantId }).sort({ createdAt: -1 }).lean(),
       SalesDeal.find({ tenantId }).sort({ createdAt: -1 }).lean(),
       Quotation.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      Invoice.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      Payment.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      SupportTicket.find({ tenantId }).sort({ createdAt: -1 }).lean(),
+      Invoice.find({ tenantId }).populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
+      Payment.find({ tenantId }).populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
+      SupportTicket.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
+      SalesConversation.find({ tenantId }).populate('employee', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').populate('lead', 'leadId customerName companyName').sort({ lastMessageAt: -1 }).lean(),
       BusinessAdminConfig.findOne({ tenantId }).lean(),
       Task.find({ tenantId, $or: [{ status: 'Overdue' }, { status: { $in: ['Pending', 'In Progress'] }, dueDate: { $lt: new Date() } }] })
         .select('taskId title taskType priority dueDate status assignedTo customer')
         .sort({ dueDate: 1 })
         .limit(200)
+        .lean(),
+      FollowUp.find({ tenantId })
+        .populate('employee', 'name employeeId role reportingManagerName department')
+        .populate('lead', 'leadId customerName companyName lifecycleStage')
+        .sort({ followUpDate: -1 })
+        .lean(),
+      Task.find({ tenantId })
+        .populate('assignedTo', 'name employeeId role reportingManagerName department')
+        .populate('createdBy', 'name employeeId')
+        .populate('customer', 'name companyName')
+        .sort({ dueDate: -1 })
         .lean(),
     ]);
 
@@ -75,7 +88,10 @@ exports.getOwnerDashboard = async (req, res) => {
         invoices,
         payments,
         tickets,
+        conversations,
         overdueTasks,
+        followUps,
+        teamTasks,
         config: config || {},
       },
     });

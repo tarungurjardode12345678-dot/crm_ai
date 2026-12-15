@@ -71,6 +71,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [sending, setSending] = useState(false);
   const [aiDraftLoading, setAiDraftLoading] = useState(false);
+  const [aiDraftApplied, setAiDraftApplied] = useState(false);
   const [aiInsight, setAiInsight] = useState<{ summary?: string; suggestedReply?: string; nextBestAction?: string } | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [newForm, setNewForm] = useState({
@@ -114,6 +115,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const handleOpenThread = async (conv: any) => {
     setSelectedId(conv._id);
     setAiInsight(null);
+    setAiDraftApplied(false);
     setChatModalOpen(true);
     if (!conv.isRead) {
       await onSendMessage(conv._id, { action: 'mark_read' });
@@ -141,10 +143,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
       await onSendMessage(activeConv._id, {
         text: replyText.trim() || `[Attachment: ${attachment?.name}]`,
         isInternalNote,
+        ...(aiDraftApplied && !isInternalNote ? { templateUsed: 'AI-assisted draft' } : {}),
         ...(attachment ? { attachment } : {}),
       });
       setReplyText('');
       setAttachment(null);
+      setAiDraftApplied(false);
     } finally {
       setSending(false);
     }
@@ -156,7 +160,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     try {
       const res = await onAiAssist({ conversationId: activeConv._id });
       setAiInsight(res);
-      if (res?.suggestedReply) setReplyText(res.suggestedReply);
+      if (res?.suggestedReply) { setReplyText(res.suggestedReply); setAiDraftApplied(true); }
     } finally {
       setAiDraftLoading(false);
     }

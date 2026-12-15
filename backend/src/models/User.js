@@ -43,6 +43,7 @@ const userSchema = new mongoose.Schema(
 // Compound index for multi-tenant isolation
 userSchema.index({ tenantId: 1, email: 1 }, { unique: true });
 userSchema.index({ tenantId: 1, role: 1, isActive: 1 });
+userSchema.index({ role: 1 }, { unique: true, partialFilterExpression: { role: 'Super Admin' }, name: 'one_platform_super_admin' });
 
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();

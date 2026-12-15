@@ -16,6 +16,7 @@ const salesRoutes = require('./routes/salesRoutes');
 const salesManagerRoutes = require('./routes/salesManagerRoutes');
 const businessAdminRoutes = require('./routes/businessAdminRoutes');
 const businessOwnerRoutes = require('./routes/businessOwnerRoutes');
+const platformAdminRoutes = require('./routes/platformAdminRoutes');
 
 const app = express();
 
@@ -37,7 +38,12 @@ const allowedOrigins = (process.env.CLIENT_URL || '*')
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+    if (
+      !origin ||
+      allowedOrigins.includes('*') ||
+      allowedOrigins.includes(origin) ||
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    ) {
       return callback(null, true);
     }
     return callback(new Error('CORS policy: Origin not allowed'), false);
@@ -72,6 +78,9 @@ const authLimiter = rateLimit({
 
 app.use('/api', apiLimiter);
 app.use('/api/v1/auth', authLimiter);
+app.use('/api/v1/platform-admin/login', authLimiter);
+app.use('/api/v1/platform-admin/setup-status', authLimiter);
+app.use('/api/v1/platform-admin/register', authLimiter);
 
 // Ensure MongoDB connection is ready before executing any API route (serverless cold-start safe)
 app.use('/api', async (req, res, next) => {
@@ -108,6 +117,7 @@ app.get('/health', (req, res) => {
 
 // Mount API routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/platform-admin', platformAdminRoutes);
 app.use('/api/v1/customers', customerRoutes);
 app.use('/api/v1/crm', crmRoutes);
 app.use('/api/v1/sales', salesRoutes);

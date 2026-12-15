@@ -142,7 +142,7 @@ const salesConversationSchema = new mongoose.Schema(
     lastMessagePreview: { type: String },
     messages: [
       {
-        senderType: { type: String, enum: ['Customer', 'Employee', 'InternalNote'], default: 'Customer' },
+        senderType: { type: String, enum: ['Customer', 'Employee', 'InternalNote', 'AI'], default: 'Customer' },
         senderName: String,
         text: String,
         templateUsed: String,

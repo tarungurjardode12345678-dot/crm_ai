@@ -136,6 +136,13 @@ exports.login = async (req, res) => {
       return res.status(403).json({ success: false, accountStatus: 'Rejected', message: 'Your account request was rejected by the Sales Manager.' });
     }
 
+    if (user.role !== 'Super Admin') {
+      const accountTenant = await Tenant.findById(user.tenantId).select('status').lean();
+      if (!accountTenant || accountTenant.status !== 'active') {
+        return res.status(403).json({ success: false, message: 'This organization is not active. Contact your platform administrator.' });
+      }
+    }
+
     const requiresCompanyKey = !['Owner', 'Business Owner', 'Super Admin', 'Customer Portal User'].includes(user.role);
     if (requiresCompanyKey && !companyMasterKey) {
       return res.status(403).json({ success: false, message: 'Company Master Key is required for staff login.' });
@@ -444,3 +451,6 @@ exports.getAccountStatus = async (req, res) => {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+// Reused by the isolated platform-admin login endpoint.
+exports.signToken = signToken;

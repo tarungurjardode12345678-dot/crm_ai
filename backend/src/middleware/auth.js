@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Tenant = require('../models/Tenant');
 
 /**
  * Enterprise Auth & Multi-Tenant Isolation Middleware
@@ -37,6 +38,16 @@ const protect = async (req, res, next) => {
         success: false,
         message: 'The user belonging to this token no longer exists or is deactivated.'
       });
+    }
+
+    if (user.role !== 'Super Admin') {
+      const tenant = await Tenant.findById(user.tenantId).select('status').lean();
+      if (!tenant || tenant.status !== 'active') {
+        return res.status(403).json({
+          success: false,
+          message: 'This organization is not active. Contact your platform administrator.'
+        });
+      }
     }
 
     // Tenant Isolation
