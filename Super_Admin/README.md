@@ -4,10 +4,9 @@ An isolated React/Vite Super Admin console. The API stays in `backend` and expos
 
 ## Local run
 
-1. Start MongoDB/backend with the existing backend environment configuration.
-2. From this folder, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL` to the backend `/api/v1` URL. The local default is `http://localhost:5000/api/v1`.
-3. Run `npm install`, then `npm run dev`. Vite uses port `5175` so the existing sales frontend can continue on its own port.
-4. Sign in with the single account whose role is exactly `Super Admin`.
+1. From this folder, copy `.env.example` to `.env.local`; it connects to the active CRM API by default. To use a local backend, set `VITE_API_BASE_URL=http://localhost:5000/api/v1` and start MongoDB/backend with the backend environment configuration.
+2. Run `npm install`, then `npm run dev`. Vite uses port `5175` so the existing sales frontend can continue on its own port.
+3. Sign in with the single account whose role is exactly `Super Admin`.
 
 ## Create the single platform administrator
 

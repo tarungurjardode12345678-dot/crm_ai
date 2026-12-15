@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, AlertCircle, ArrowDownToLine, ArrowRight, BadgeCheck, Building2, Check, ChevronDown, CircleHelp, CreditCard, Crown, Database, Eye, EyeOff, FileClock, Gauge, Globe2, Headphones, LayoutDashboard, LockKeyhole, LogOut, Menu, Plus, Search, Settings, Shield, ShieldCheck, SlidersHorizontal, Sparkles, Users, X, Zap } from 'lucide-react';
 
-const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000/api/v1' : 'https://crm-ai-blue.vercel.app/api/v1')).replace(/\/$/, '');
+const API = (import.meta.env.VITE_API_BASE_URL || 'https://crm-ai-blue.vercel.app/api/v1').replace(/\/$/, '');
 type Row = Record<string, any>;
 const groups: { name: string; icon: React.ComponentType<{ size?: number }>; items: [string, string, React.ComponentType<{ size?: number }>] [] }[] = [
   { name: 'Platform overview', icon: Gauge, items: [['Dashboard', 'dashboard', LayoutDashboard], ['Organizations', 'organizations', Building2], ['Global users', 'users', Users], ['Business owners', 'owners', Crown]] },
@@ -13,7 +13,12 @@ const future = ['Usage analytics', 'API & integrations', 'Email & notifications'
 
 async function request(path: string, options: RequestInit = {}) {
   const token = sessionStorage.getItem('platformToken');
-  const response = await fetch(`${API}/platform-admin${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers } });
+  let response: Response;
+  try {
+    response = await fetch(`${API}/platform-admin${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers } });
+  } catch {
+    throw new Error(`Cannot reach the CRM API at ${API}. Check the API URL and your network connection.`);
+  }
   const json = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(json.message || `Request failed (${response.status})`);
   return json;
