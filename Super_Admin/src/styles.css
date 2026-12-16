@@ -20,3 +20,14 @@
   transform: translateY(-3px);
   box-shadow: 0 12px 24px rgba(30, 27, 75, 0.08) !important;
 }
+
+@keyframes superShimmer {
+  0% { background-position: -600px 0; }
+  100% { background-position: 600px 0; }
+}
+.super-shimmer,
+.loading-skeleton {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F8FAFC 50%, #E2E8F0 75%) !important;
+  background-size: 1200px 100% !important;
+  animation: superShimmer 1.4s infinite linear !important;
+}
