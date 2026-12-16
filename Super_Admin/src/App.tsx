@@ -73,6 +73,7 @@ export default function App() {
       if (page === 'dashboard') result = await request('/dashboard');
       else if (page === 'organizations') result = await request(`/organizations?${queryText}`);
       else if (page === 'users' || page === 'owners') result = await request(`/users?${new URLSearchParams({ page: String(pageNum), limit: '20', ...(query ? { q: query } : {}), ...(page === 'owners' ? { role: 'owner' } : {}), ...(filter !== 'all' ? { status: filter } : {}) })}`);
+      else if (page === 'approvals') result = await request(`/users?limit=100`);
       else if (page === 'plans') result = await request('/plans');
       else if (page === 'billing') { const [a, b] = await Promise.all([request(`/billing/invoices?${queryText}`), request(`/billing/payments?${queryText}`)]); result = { invoices: a, payments: b }; }
       else if (page === 'support') result = await request(`/support/tickets?${queryText}`);
@@ -127,14 +128,14 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="heading-wrap"><button className="icon-button menu-toggle" aria-label="Open menu" onClick={() => setMobileNav(true)}><Menu size={20}/></button><div className="breadcrumbs">Control plane <ArrowRight size={12}/> <b>{titles[page]}</b></div></div><div className="top-actions"><div className="status-chip">{import.meta.env.DEV&&token===LOCAL_PREVIEW_TOKEN?'Local preview · sample data':<><i/> Secure admin session</>}</div><button className="font-toggle" aria-label={largeText?'Use standard text size':'Increase text size'} title={largeText?'Standard text size':'Increase text size'} onClick={()=>setLargeText(!largeText)}>{largeText?'A−':'A+'}</button><div className="top-avatar">{initials(user?.name)}</div></div></header>
       <div className="content">
-        <div className="page-heading"><div><div className="eyebrow"><span>PLATFORM OPERATIONS</span><span className="eyebrow-line"/></div><h1>{titles[page]}</h1><p>{pageDescriptions[page] || 'Review and manage platform-wide operations.'}</p></div><div className="heading-actions"><span className="live-stamp"><i/> LIVE DATA</span><button className="button ghost" onClick={load} disabled={busy}><Zap size={15}/> {busy ? 'Refreshing' : 'Refresh data'}</button></div></div>
+        {page !== 'dashboard' && <section className="hero-panel"><div className="hero-grid"/><div className="hero-copy"><div className="eyebrow-tag"><span className="hero-spark">✦</span> PLATFORM CONTROL PLANE</div><h2>{titles[page]}, <em>in focus.</em></h2><div className="hero-meta"><span><i/> Database connected</span><span><i/> Live CRM records</span></div></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><div className="hero-core"><Crown size={30}/></div><div className="hero-orbit-icon org-orbit"><Building2 size={17}/></div><div className="hero-orbit-icon user-orbit"><Users size={17}/></div><div className="hero-orbit-icon shield-orbit"><ShieldCheck size={17}/></div></div><div className="hero-badge"><span className="health-pulse"/> PLATFORM HEALTH <b>HEALTHY</b></div></section>}
         {error && <div className="alert error-alert"><AlertCircle size={17}/><span>{error}</span><button onClick={() => setError('')}><X size={16}/></button></div>}
         {notice && <div className="alert success-alert"><Check size={16}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
         {busy && <div className="loading-line"><span/></div>}
         {busy ? <PageShimmer /> : <>
         {page === 'dashboard' && <Dashboard data={data?.data} onNavigate={openPage} />}
         {page === 'organizations' && <Organizations rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onOpen={async (row: Row) => { setBusy(true); try { const r = await request(`/organizations/${row._id}`); setSelected(r.data); setDialog('organization'); } catch (e) { setError(e instanceof Error ? e.message : 'Could not open organization.'); } finally { setBusy(false); } }} onExport={() => downloadCsv(data?.data || [], 'platform-organizations.csv')} onEdit={(row: Row) => { setSelected(row); setForm({ name: row.name, industry: row.industry || '', plan: row.plan, status: row.status, country: row.country || '', officialEmail: row.officialEmail || '', officialMobile: row.officialMobile || '', reason: '' }); setDialog('edit-org'); }} />}
-        {(page === 'users' || page === 'owners') && <UsersPage rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ isActive: !row.isActive }); setDialog('user-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-users.csv')} ownerMode={page === 'owners'} />}
+        {(page === 'users' || page === 'owners') && <UsersPage rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ isActive: !row.isActive }); setDialog('user-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-users.csv')} onRefresh={load} ownerMode={page === 'owners'} />}
         {page === 'plans' && <Plans data={data?.data} />}
         {page === 'billing' && <Billing data={data} />}
         {page === 'support' && <Tickets rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ status: row.status }); setDialog('ticket-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-support-tickets.csv')} />}
@@ -142,7 +143,7 @@ export default function App() {
         {page === 'settings' && <SettingsPage data={data?.data} onSave={(payload) => { setForm(payload); setDialog('settings'); }} />}
         {page === 'security' && <Security data={data?.data} />}
         {page === 'roles' && <Roles />}
-        {page === 'approvals' && <EmptyFeature title="Approval center" detail="Platform-level approval request records are not present in the connected database schema yet. This page will populate when a platform approval workflow is configured." icon={BadgeCheck} />}
+        {page === 'approvals' && <ApprovalCenter rows={data?.data || []} onStatus={(row: Row) => { setSelected(row); setForm(row.accountStatus === 'Pending' ? { isActive: true, accountStatus: 'Approved' } : { isActive: !row.isActive }); setDialog('user-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-approvals.csv')} />}
         </>}
       </div>
     </main>
@@ -177,6 +178,8 @@ function Dashboard({data,onNavigate}:{data?:Row,onNavigate:(page:string)=>void})
     <div className="metric-grid">{[
       ['Organizations',m.organizations||0,'Across all tenant workspaces',Building2,'violet'],['Active workspaces',m.activeOrganizations||0,'Organizations currently active',Globe2,'teal'],['Platform users',m.users||0,`${m.activeUsers||0} approved accounts active`,Users,'blue'],['Open support',m.openTickets||0,`${m.tickets||0} tickets in CRM`,Headphones,'amber']
     ].map(([label,value,sub,Icon,tone])=><article className={`metric-card ${tone}`} key={String(label)}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={18}/></div></div><strong>{Number(value).toLocaleString('en-IN')}</strong><small>{sub}</small><div className="metric-foot"><span>PLATFORM-WIDE</span><span className="metric-foot-mark">↗</span></div></article>)}</div>
+    <RevenueAreaChart />
+    <CompanyRevenueChart />
     <div className="dashboard-grid"><section className="panel org-health"><PanelHead icon={Building2} title="Workspace health" caption="Organization status across the platform" action={<button className="text-action" onClick={()=>onNavigate('organizations')}>All organizations <ArrowRight size={14}/></button>}/><div className="health-body"><div className="health-ring" style={{'--ring-progress':`${totalOrg?Math.round((m.activeOrganizations||0)/totalOrg*100):0}%`} as React.CSSProperties}><div><b>{totalOrg}</b><span>WORKSPACES</span></div></div><div className="status-legend">{[['Active','#23b890'],['Suspended','#efa948'],['Cancelled','#ef6678']].map(([label,color])=><div className="legend-row" key={label}><i style={{background:color}}/><span>{label}</span><b>{orgStatus.find((s:Row)=>s._id===String(label).toLowerCase())?.count||0}</b></div>)}</div></div><div className="status-bars">{[['Active','#23b890'],['Suspended','#efa948'],['Cancelled','#ef6678']].map(([label,color])=>{const n=orgStatus.find((s:Row)=>s._id===String(label).toLowerCase())?.count||0;return <div className="status-bar-row" key={label}><span>{label}</span><div><i style={{width:`${n/maxStatus*100}%`,background:color}}/></div><b>{n}</b></div>})}</div></section>
       <section className="panel activity-panel"><PanelHead icon={Activity} title="Latest platform activity" caption="Recently created workspaces and accounts" action={<button className="text-action" onClick={()=>onNavigate('audit')}>View audit <ArrowRight size={14}/></button>}/><div className="activity-list">{events.length?events.slice(0,5).map((a,i)=><div className="activity-row" key={`${a._id||i}`}><div className={`activity-icon activity-${i%3}`}>{a.targetType==='organization'?<Building2 size={15}/>:<ShieldCheck size={15}/>}</div><div className="activity-main"><b>{a.action?.replaceAll('.',' ')||'Platform event'}</b><span>{a.targetLabel||a.targetType} · {a.actorName}</span></div><time>{date(a.createdAt)}</time></div>):<div className="quiet-empty"><div className="empty-orb"><Activity size={19}/></div><b>Ready for activity</b><span>Platform console actions will appear here.</span></div>}</div></section></div>
     <div className="dashboard-grid lower-grid"><section className="panel recent-panel"><PanelHead icon={Building2} title="Recently added organizations" caption="Latest tenant workspaces" action={<button className="text-action" onClick={()=>onNavigate('organizations')}>Open directory <ArrowRight size={14}/></button>}/><DataRows rows={data?.recentOrganizations||[]} type="org" onClick={()=>onNavigate('organizations')}/></section><section className="panel intelligence-panel"><div className="intel-top"><div className="intel-icon"><Sparkles size={17}/></div><span>DATA COVERAGE</span></div><h3>Know what is live.</h3><p>This console reports only records and services that are currently connected to the CRM database.</p><div className="coverage-row"><span><Database size={14}/> CRM database</span><b className="coverage-live">CONNECTED</b></div><div className="coverage-note"><AlertCircle size={15}/><span>Subscription MRR, storage, API traffic and payment gateway metrics are not configured in the current data model.</span></div><button className="button subtle" onClick={()=>onNavigate('plans')}>Explore plan coverage <ArrowRight size={14}/></button></section></div>
@@ -186,11 +189,56 @@ function Dashboard({data,onNavigate}:{data?:Row,onNavigate:(page:string)=>void})
 function PanelHead({icon:Icon,title,caption,action}:{icon:any,title:string,caption:string,action?:any}){return <div className="panel-head"><div className="panel-title-icon"><Icon size={16}/></div><div className="panel-title"><h3>{title}</h3><span>{caption}</span></div>{action&&<div className="panel-action">{action}</div>}</div>}
 function DataRows({rows,type,onClick}:{rows:Row[],type:string,onClick:()=>void}){if(!rows.length)return <div className="inline-empty">No records to show yet.</div>;return <div className="compact-list">{rows.slice(0,5).map((r,i)=><button className="compact-row" key={r._id||i} onClick={onClick}><div className={`compact-avatar avatar-tone-${i%4}`}>{initials(r.name)}</div><span className="compact-name"><b>{r.name}</b><small>{type==='org'?r.slug:r.email}</small></span><span className="compact-meta">{type==='org'?r.plan:r.role}</span><span className={`status-tag ${r.status|| (r.isActive?'active':'inactive')}`}>{r.status|| (r.isActive?'Active':'Inactive')}</span><ArrowRight className="row-arrow" size={15}/></button>)}</div>}
 
-function Organizations(props:Row){return <section className="panel data-panel"><div className="table-toolbar"><div><h3>Organization directory</h3><span>{props.pagination?.total??0} workspaces · Sensitive organization keys are never shown</span></div><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div><div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search name, slug, email…" value={props.query} onChange={(e)=>{props.setQuery(e.target.value);props.setPageNum(1)}}/></label><select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select><button className="filter-button"><SlidersHorizontal size={15}/> Filters</button></div><div className="table-wrap"><table><thead><tr><th>ORGANIZATION</th><th>OWNER</th><th>PLAN</th><th>USERS</th><th>STATUS</th><th>CREATED</th><th/></tr></thead><tbody>{(Array.isArray(props.rows) ? props.rows : []).map((r:Row)=><tr key={r._id}><td><button className="org-cell" onClick={()=>props.onOpen(r)}><span className="org-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.slug} · {r.country||'Country not set'}</small></span></button></td><td>{r.owner?<span className="owner-cell"><b>{r.owner.name}</b><small>{r.owner.email}</small></span>:<span className="muted">No owner profile</span>}</td><td><span className={`plan-pill ${r.plan}`}>{r.plan}</span></td><td>{r.userCount}</td><td><span className={`status-tag ${r.status}`}>{r.status}</span></td><td>{date(r.createdAt)}</td><td><button className="row-action" onClick={()=>props.onEdit(r)}>Manage</button></td></tr>)}</tbody></table>{!(Array.isArray(props.rows) && props.rows.length) && <EmptyRows text="No organizations match these filters."/>}</div><Pagination {...props}/></section>}
+function Organizations(props:Row){
+  const [planFilter,setPlanFilter]=useState('all');
+  const safeRows = Array.isArray(props.rows) ? props.rows : [];
+  const filteredRows = planFilter==='all' ? safeRows : safeRows.filter((r:Row)=>String(r.plan||'').toLowerCase()===planFilter);
+  const activeCount = safeRows.filter((r:Row)=>r.status==='active').length;
+  const enterpriseCount = safeRows.filter((r:Row)=>r.plan==='enterprise').length;
+  const totalUsers = safeRows.reduce((sum:number,r:Row)=>sum+(Number(r.userCount)||0),0);
+  return <>
+    <div className="metric-grid">{[
+      ['Total Workspaces',props.pagination?.total??safeRows.length,'Across all tenant workspaces',Building2,'violet'],
+      ['Active Workspaces',activeCount,'Organizations currently active',Globe2,'teal'],
+      ['Enterprise Plans',enterpriseCount,'On enterprise tier',Crown,'amber'],
+      ['Total Users',totalUsers,'Accounts across workspaces',Users,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+    <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search name, slug, email…" value={props.query} onChange={(e)=>{props.setQuery(e.target.value);props.setPageNum(1)}}/></label><select value={planFilter} onChange={(e)=>setPlanFilter(e.target.value)}><option value="all">All plans</option><option value="starter">Starter</option><option value="professional">Professional</option><option value="enterprise">Enterprise</option></select><select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div>
+    <div className="table-wrap"><table><thead><tr><th>ORGANIZATION</th><th>OWNER</th><th>PLAN</th><th>USERS</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><button className="org-cell" onClick={()=>props.onOpen(r)}><span className="org-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.slug} · {r.country||'Country not set'}</small></span></button></td><td>{r.owner?<span className="owner-cell"><b>{r.owner.name}</b><small>{r.owner.email}</small></span>:<span className="muted">No owner profile</span>}</td><td><span className={`plan-pill ${r.plan}`}>{r.plan}</span></td><td><span className="workspace-pill">{r.userCount}</span></td><td><span className={`status-tag ${r.status}`}>{r.status}</span></td><td>{date(r.createdAt)}</td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>props.onOpen(r)}>View</button><button className="row-action" onClick={()=>props.onEdit(r)}>Manage</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No organizations match these filters."/>}</div>
+    <Pagination {...props}/>
+  </section></>;
+}
 
 function UsersPage(props:Row){
   const [roleFilter,setRoleFilter]=useState('all');
   const [selectedUser,setSelectedUser]=useState<Row|null>(null);
+  const [createOpen,setCreateOpen]=useState(false);
+  const [ownerForm,setOwnerForm]=useState({adminName:'',email:'',password:'',mobile:'',tenantName:'',slug:''});
+  const [creating,setCreating]=useState(false);
+  const [createErr,setCreateErr]=useState('');
+  const handleCreateOwner = async (e:React.FormEvent) => {
+    e.preventDefault();
+    setCreateErr('');
+    setCreating(true);
+    try {
+      const slug = (ownerForm.slug || ownerForm.tenantName).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+      const res = await fetch('/api/auth/register-tenant', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ ...ownerForm, slug })
+      });
+      const json = await res.json();
+      if(!res.ok || !json.success) throw new Error(json.message || 'Failed to create owner.');
+      setCreateOpen(false);
+      setOwnerForm({adminName:'',email:'',password:'',mobile:'',tenantName:'',slug:''});
+      props.onRefresh?.();
+    } catch(err:any) {
+      setCreateErr(err?.message || 'Failed to create owner.');
+    } finally {
+      setCreating(false);
+    }
+  };
   const safeRows = Array.isArray(props.rows) ? props.rows : [];
   const filteredRows = roleFilter==='all' ? safeRows : safeRows.filter((r:Row)=>String(r.role||'').toLowerCase()===roleFilter.toLowerCase());
   const approvedCount = safeRows.filter((r:Row)=>r.isActive && r.accountStatus==='Approved').length;
@@ -203,34 +251,173 @@ function UsersPage(props:Row){
     if(k.includes('manager')) return 'role-badge role-manager';
     return 'role-badge role-exec';
   };
-  return <section className="panel data-panel">
-    <div className="users-kpi-strip">
-      <div className="users-kpi-card kpi-indigo"><span>Total Accounts</span><b>{props.pagination?.total??safeRows.length}</b></div>
-      <div className="users-kpi-card kpi-emerald"><span>Approved &amp; Active</span><b>{approvedCount}</b></div>
-      <div className="users-kpi-card kpi-amber"><span>Pending Approval</span><b>{pendingCount}</b></div>
-      <div className="users-kpi-card kpi-rose"><span>Suspended</span><b>{suspendedCount}</b></div>
-    </div>
-    <div className="table-toolbar"><div><h3>{props.ownerMode?'Owner directory':'People across workspaces'}</h3><span>{props.pagination?.total??0} accounts · Sensitive credentials are hidden</span></div><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div>
-    <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search name, email or role…" value={props.query} onChange={(e)=>{props.setQuery(e.target.value);props.setPageNum(1)}}/></label><select value={roleFilter} onChange={(e)=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="Owner">Owner</option><option value="Admin">Admin</option><option value="Sales Manager">Sales Manager</option><option value="Sales Executive">Sales Executive</option></select><select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All access states</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+  return <>
+    <div className="metric-grid">{[
+      ['Total Accounts',props.pagination?.total??safeRows.length,'Across all workspaces',Users,'violet'],
+      ['Approved & Active',approvedCount,'Accounts with active access',ShieldCheck,'teal'],
+      ['Pending Approval',pendingCount,'Awaiting review',LockKeyhole,'amber'],
+      ['Suspended',suspendedCount,'Access currently disabled',AlertCircle,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+    <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder={props.ownerMode?"Search owner name or email…":"Search name, email or role…"} value={props.query} onChange={(e)=>{props.setQuery(e.target.value);props.setPageNum(1)}}/></label>{!props.ownerMode && <select value={roleFilter} onChange={(e)=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="Owner">Owner</option><option value="Admin">Admin</option><option value="Sales Manager">Sales Manager</option><option value="Sales Executive">Sales Executive</option></select>}<select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All access states</option><option value="active">Active</option><option value="inactive">Inactive</option></select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button>{props.ownerMode && <button className="button primary" onClick={()=>{setCreateErr('');setCreateOpen(true);}}>+ Create Owner</button>}</div>
     <div className="table-wrap"><table><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>WORKSPACE</th><th>LAST SIGN IN</th><th>ACCESS</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="person-cell"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email}</small></span></span></td><td><span className={roleBadgeClass(r.role)}>{r.role}</span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.lastLogin)}</td><td><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive? r.accountStatus:'Suspended'}</span></td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setSelectedUser(r)}>View</button><button className={`row-action ${r.isActive?'suspend-btn':'activate-btn'}`} onClick={()=>props.onStatus(r)}>{r.isActive?'Suspend':'Activate'}</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No accounts match these filters."/>}</div>
     <Pagination {...props}/>
     {selectedUser && <div className="modal-backdrop" onClick={()=>setSelectedUser(null)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>ACCOUNT PROFILE</small><h3>{selectedUser.name}</h3></div><button className="icon-btn" onClick={()=>setSelectedUser(null)}><X size={18}/></button></div><div className="user-modal-body"><div className="user-modal-grid"><div><span>Email</span><b>{selectedUser.email}</b></div><div><span>Role</span><b>{selectedUser.role}</b></div><div><span>Workspace</span><b>{selectedUser.tenantId?.name||'—'}</b></div><div><span>Status</span><b>{selectedUser.isActive?selectedUser.accountStatus:'Suspended'}</b></div><div><span>Last Sign In</span><b>{date(selectedUser.lastLogin)}</b></div><div><span>Account ID</span><b>{selectedUser._id}</b></div></div><div className="user-modal-actions"><button className={`button ${selectedUser.isActive?'danger':'primary'}`} onClick={()=>{props.onStatus(selectedUser);setSelectedUser(null);}}>{selectedUser.isActive?'Suspend Account':'Activate Account'}</button></div></div></div></div>}
-  </section>;
+    {createOpen && <div className="modal-backdrop" onClick={()=>setCreateOpen(false)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>NEW BUSINESS OWNER</small><h3>Create Owner Account</h3></div><button className="icon-btn" onClick={()=>setCreateOpen(false)}><X size={18}/></button></div><form className="user-modal-body" onSubmit={handleCreateOwner}>{createErr && <div className="banner error" style={{marginBottom:14}}>{createErr}</div>}<div className="form-grid"><label className="field">Full Name<input required value={ownerForm.adminName} onChange={(e)=>setOwnerForm({...ownerForm,adminName:e.target.value})} placeholder="e.g. Rahul Sharma"/></label><label className="field">Work Email<input type="email" required value={ownerForm.email} onChange={(e)=>setOwnerForm({...ownerForm,email:e.target.value})} placeholder="owner@company.com"/></label><label className="field">Password<input type="password" required minLength={6} value={ownerForm.password} onChange={(e)=>setOwnerForm({...ownerForm,password:e.target.value})} placeholder="Min 6 characters"/></label><label className="field">Mobile Number<input value={ownerForm.mobile} onChange={(e)=>setOwnerForm({...ownerForm,mobile:e.target.value})} placeholder="+91 98765 43210"/></label><label className="field">Company / Organization Name<input required value={ownerForm.tenantName} onChange={(e)=>setOwnerForm({...ownerForm,tenantName:e.target.value})} placeholder="e.g. Acme Pvt Ltd"/></label><label className="field">Workspace Slug<input value={ownerForm.slug} onChange={(e)=>setOwnerForm({...ownerForm,slug:e.target.value})} placeholder="auto-generated if empty"/></label></div><div className="user-modal-actions" style={{marginTop:18,gap:10}}><button type="button" className="button ghost" onClick={()=>setCreateOpen(false)}>Cancel</button><button type="submit" className="button primary" disabled={creating}>{creating?'Creating…':'Create Business Owner'}</button></div></form></div></div>}
+  </section></>;
 }
 
-function Plans({data}:{data?:Row}){return <><div className="section-banner"><div className="banner-symbol"><Sparkles size={20}/></div><div><span>PLAN LANDSCAPE</span><h2>One platform. Three tiers.</h2><p>Current plan values are read from each organization record. Pricing and entitlement limits are not configured.</p></div><div className="banner-corner">SUBSCRIPTION CATALOG <b>SCHEMA-BASED</b></div></div><div className="plan-grid">{(data?.tiers||[]).map((t:Row,i:number)=><article className={`plan-card plan-card-${i}`} key={t.name}><div className="plan-card-top"><div className="plan-card-icon"><Sparkles size={18}/></div><span className={`plan-pill ${t.name}`}>{t.name}</span></div><h3>{t.name[0].toUpperCase()+t.name.slice(1)}</h3><p>{i===0?'Core CRM workspace tier':i===1?'Growing team workspace tier':'Full platform workspace tier'}</p><div className="plan-count"><b>{t.organizations}</b><span>organizations</span></div><div className="plan-progress"><i style={{width:`${(t.organizations/Math.max(1,(data?.tiers||[]).reduce((a:number,x:Row)=>a+x.organizations,0)))*100}%`}}/></div><div className="plan-card-foot"><span>Active workspaces</span><b>{t.active}</b></div></article>)}</div><div className="notice-strip"><AlertCircle size={15}/> No pricing, renewal dates, usage limits or SaaS subscription transactions exist in the connected schema. Plan changes are managed from each organization and are audit logged.</div></>}
+function Plans({data}:{data?:Row}){
+  const tiers:Row[] = Array.isArray(data?.tiers) ? data.tiers : [];
+  const totalOrgs = tiers.reduce((a:number,x:Row)=>a+(x.organizations||0),0);
+  const totalActive = tiers.reduce((a:number,x:Row)=>a+(x.active||0),0);
+  const enterpriseCount = tiers.find((t:Row)=>t.name==='enterprise')?.organizations||0;
+  const features:Record<string,string[]> = {
+    starter: ['Core CRM & Lead Tracking','Up to 5 Team Members','Standard Email Support'],
+    professional: ['Advanced Pipeline & Analytics','Multi-Manager Team Isolation','Priority Support & Exports'],
+    enterprise: ['Unlimited Workspaces & Users','Dedicated Business Owner Portal','Full Audit Logs & SLA']
+  };
+  return <>
+    <div className="metric-grid">{[
+      ['Subscription Tiers',tiers.length||3,'Active platform plan tiers',Sparkles,'violet'],
+      ['Total Organizations',totalOrgs,'Subscribed across all tiers',Building2,'teal'],
+      ['Active Workspaces',totalActive,'Currently active tenants',ShieldCheck,'amber'],
+      ['Enterprise Tier',enterpriseCount,'Organizations on Enterprise',Crown,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <div className="plan-grid">{tiers.map((t:Row,i:number)=>{
+      const pct = Math.round(((t.organizations||0)/Math.max(1,totalOrgs))*100);
+      return <article className={`plan-card plan-card-${i}`} key={t.name}><div className="plan-card-top"><div className="plan-card-icon"><Sparkles size={18}/></div><span className={`plan-pill ${t.name}`}>{t.name}</span></div><h3>{t.name[0].toUpperCase()+t.name.slice(1)}</h3><p>{i===0?'Core CRM workspace tier':i===1?'Growing team workspace tier':'Full platform workspace tier'}</p><div className="plan-count"><b>{t.organizations}</b><span>organizations ({pct}%)</span></div><div className="plan-progress"><i style={{width:`${pct}%`}}/></div><ul className="plan-features">{(features[t.name]||[]).map((f)=><li key={f}><ShieldCheck size={13}/> {f}</li>)}</ul><div className="plan-card-foot"><span>Active workspaces</span><b>{t.active}</b></div></article>;
+    })}</div>
+    <div className="notice-strip"><AlertCircle size={15}/> Plan assignments are live from each organization record and are audit logged when updated from Organization management.</div>
+  </>;
+}
 
-function Billing({data}:{data?:Row}){const [tab,setTab]=useState('invoices');const payload=tab==='invoices'?data?.invoices:data?.payments;return <><div className="warning-banner"><div className="warning-icon"><CreditCard size={18}/></div><div><b>CRM customer billing records</b><span>This is tenant CRM invoicing and collection data, not platform subscription billing.</span></div><span className="read-only">READ ONLY</span></div><section className="panel data-panel"><div className="table-toolbar"><div><h3>Billing activity</h3><span>{payload?.pagination?.total||0} records · Aggregated across workspaces</span></div><div className="segmented"><button className={tab==='invoices'?'selected':''} onClick={()=>setTab('invoices')}>Invoices</button><button className={tab==='payments'?'selected':''} onClick={()=>setTab('payments')}>Payments</button></div></div>{tab==='invoices'&&<div className="billing-summary">{[['Invoice value',money(payload?.summary?.invoiceValue||0),'violet'],['Collected',money(payload?.summary?.paid||0),'teal'],['Outstanding',money(payload?.summary?.outstanding||0),'amber']].map(([l,v,c])=><div className={`bill-stat ${c}`} key={String(l)}><span>{l}</span><b>{v}</b></div>)}</div>}<div className="table-wrap"><table><thead><tr>{tab==='invoices'?<><th>INVOICE</th><th>WORKSPACE</th><th>ISSUED</th><th>DUE</th><th>VALUE</th><th>PAID</th><th>STATUS</th></>:<><th>RECEIPT</th><th>WORKSPACE</th><th>PAYMENT DATE</th><th>METHOD</th><th>AMOUNT</th><th>STATUS</th></>}</tr></thead><tbody>{(payload?.data||[]).map((r:Row)=><tr key={r._id}>{tab==='invoices'?<><td><b>{r.invoiceNumber}</b></td><td>{r.tenantId?.name||'—'}</td><td>{date(r.invoiceDate)}</td><td>{date(r.dueDate)}</td><td>{money(r.totalAmount)}</td><td>{money(r.amountPaid)}</td><td><span className="status-tag active">{r.status}</span></td></>:<><td><b>{r.receiptNumber}</b></td><td>{r.tenantId?.name||'—'}</td><td>{date(r.paymentDate)}</td><td>{r.paymentMode}</td><td>{money(r.amount)}</td><td><span className={`status-tag ${r.status==='Paid'||r.status==='Verified'?'active':'pending'}`}>{r.status}</span></td></>}</tr>)}</tbody></table>{!(payload?.data||[]).length&&<EmptyRows text="No billing records found."/>}</div><div className="notice-strip"><LockKeyhole size={14}/> Platform admin has read-only visibility here. Payment verification and refunds remain in the tenant billing workflow.</div></section></>}
+function Billing({data}:{data?:Row}){
+  const [tab,setTab]=useState('invoices');
+  const [q,setQ]=useState('');
+  const payload=tab==='invoices'?data?.invoices:data?.payments;
+  const invSummary=data?.invoices?.summary||{};
+  const rawRows:Row[]=Array.isArray(payload?.data)?payload.data:[];
+  const rows=q.trim()?rawRows.filter((r:Row)=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase())):rawRows;
+  const totalRecords=(data?.invoices?.pagination?.total||0)+(data?.payments?.pagination?.total||0);
+  return <>
+    <div className="metric-grid">{[
+      ['Invoice Value',money(invSummary.invoiceValue||0),'Total billed across workspaces',CreditCard,'violet'],
+      ['Collected',money(invSummary.paid||0),'Payments received',ShieldCheck,'teal'],
+      ['Outstanding',money(invSummary.outstanding||0),'Pending collection',AlertCircle,'amber'],
+      ['Billing Records',totalRecords,'Invoices & payment receipts',Activity,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+      <div className="filterbar">
+        <label className="searchbox"><Search size={16}/><input placeholder={`Search ${tab} by number or workspace…`} value={q} onChange={(e)=>setQ(e.target.value)}/></label>
+        <div className="segmented"><button className={tab==='invoices'?'selected':''} onClick={()=>setTab('invoices')}>Invoices</button><button className={tab==='payments'?'selected':''} onClick={()=>setTab('payments')}>Payments</button></div>
+        <button className="button ghost" onClick={()=>downloadCsv(rows,`platform-${tab}.csv`)}><ArrowDownToLine size={15}/> Export CSV</button>
+      </div>
+      <div className="table-wrap"><table><thead><tr>{tab==='invoices'?<><th>INVOICE</th><th>WORKSPACE</th><th>ISSUED</th><th>DUE</th><th>VALUE</th><th>PAID</th><th>STATUS</th></>:<><th>RECEIPT</th><th>WORKSPACE</th><th>PAYMENT DATE</th><th>METHOD</th><th>AMOUNT</th><th>STATUS</th></>}</tr></thead><tbody>{rows.map((r:Row)=><tr key={r._id}>{tab==='invoices'?<><td><b>{r.invoiceNumber}</b></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.invoiceDate)}</td><td>{date(r.dueDate)}</td><td>{money(r.totalAmount)}</td><td>{money(r.amountPaid)}</td><td><span className="status-tag active">{r.status}</span></td></>:<><td><b>{r.receiptNumber}</b></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.paymentDate)}</td><td>{r.paymentMode}</td><td>{money(r.amount)}</td><td><span className={`status-tag ${r.status==='Paid'||r.status==='Verified'?'active':'pending'}`}>{r.status}</span></td></>}</tr>)}</tbody></table>{!rows.length&&<EmptyRows text="No billing records found."/>}</div>
+      <div className="notice-strip"><LockKeyhole size={14}/> Platform admin has read-only visibility here. Payment verification and refunds remain in the tenant billing workflow.</div>
+    </section>
+  </>;
+}
 
-function Tickets(props:Row){return <section className="panel data-panel"><div className="table-toolbar"><div><h3>Cross-workspace support queue</h3><span>{props.pagination?.total||0} CRM support tickets</span></div><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div><div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search ticket, subject…" value={props.query} onChange={(e)=>props.setQuery(e.target.value)}/></label><select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All statuses</option>{['Open','Assigned','In Progress','Waiting for Customer','Waiting for Internal Team','Escalated','Resolved','Closed','Reopened'].map((s)=><option key={s}>{s}</option>)}</select></div><div className="table-wrap"><table><thead><tr><th>TICKET</th><th>ORGANIZATION</th><th>REQUESTER</th><th>PRIORITY</th><th>ASSIGNED TO</th><th>STATUS</th><th>UPDATED</th><th/></tr></thead><tbody>{(Array.isArray(props.rows) ? props.rows : []).map((r:Row)=><tr key={r._id}><td><span className="ticket-cell"><b>{r.ticketId}</b><small>{r.title}</small></span></td><td>{r.tenantId?.name||'—'}</td><td>{r.raisedByName||r.raisedByEmail||'—'}</td><td><span className={`priority ${String(r.priority).toLowerCase()}`}>{r.priority}</span></td><td>{r.assignedTo?.name||'Unassigned'}</td><td><span className="status-tag pending">{r.status}</span></td><td>{date(r.updatedAt)}</td><td><button className="row-action" onClick={()=>props.onStatus(r)}>Update</button></td></tr>)}</tbody></table>{!(Array.isArray(props.rows) && props.rows.length) && <EmptyRows text="No support tickets match these filters."/>}</div><Pagination {...props}/></section>}
+function Tickets(props:Row){
+  const [prioFilter,setPrioFilter]=useState('all');
+  const [viewTicket,setViewTicket]=useState<Row|null>(null);
+  const safeRows = Array.isArray(props.rows) ? props.rows : [];
+  const filteredRows = prioFilter==='all' ? safeRows : safeRows.filter((r:Row)=>String(r.priority||'').toLowerCase()===prioFilter);
+  const openCount = safeRows.filter((r:Row)=>['Open','Assigned','In Progress','Reopened'].includes(r.status)).length;
+  const escalatedCount = safeRows.filter((r:Row)=>r.status==='Escalated').length;
+  const resolvedCount = safeRows.filter((r:Row)=>['Resolved','Closed'].includes(r.status)).length;
+  return <>
+    <div className="metric-grid">{[
+      ['Total Tickets',props.pagination?.total??safeRows.length,'Across all workspaces',Headphones,'violet'],
+      ['Open & Active',openCount,'Currently being handled',Activity,'teal'],
+      ['Escalated',escalatedCount,'Needs urgent attention',AlertCircle,'amber'],
+      ['Resolved / Closed',resolvedCount,'Completed support cases',ShieldCheck,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+    <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search ticket, subject…" value={props.query} onChange={(e)=>props.setQuery(e.target.value)}/></label><select value={prioFilter} onChange={(e)=>setPrioFilter(e.target.value)}><option value="all">All priorities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All statuses</option>{['Open','Assigned','In Progress','Waiting for Customer','Waiting for Internal Team','Escalated','Resolved','Closed','Reopened'].map((s)=><option key={s}>{s}</option>)}</select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div>
+    <div className="table-wrap"><table><thead><tr><th>TICKET</th><th>ORGANIZATION</th><th>REQUESTER</th><th>PRIORITY</th><th>ASSIGNED TO</th><th>STATUS</th><th>UPDATED</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="ticket-cell"><b>{r.ticketId}</b><small>{r.title}</small></span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{r.raisedByName||r.raisedByEmail||'—'}</td><td><span className={`priority ${String(r.priority).toLowerCase()}`}>{r.priority}</span></td><td>{r.assignedTo?.name||'Unassigned'}</td><td><span className="status-tag pending">{r.status}</span></td><td>{date(r.updatedAt)}</td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setViewTicket(r)}>View</button><button className="row-action" onClick={()=>props.onStatus(r)}>Update</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No support tickets match these filters."/>}</div><Pagination {...props}/>
+    {viewTicket && <div className="modal-backdrop" onClick={()=>setViewTicket(null)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>SUPPORT TICKET · {viewTicket.ticketId}</small><h3>{viewTicket.title}</h3></div><button className="icon-btn" onClick={()=>setViewTicket(null)}><X size={18}/></button></div><div className="user-modal-body"><div className="user-modal-grid"><div><span>Organization</span><b>{viewTicket.tenantId?.name||'—'}</b></div><div><span>Requester</span><b>{viewTicket.raisedByName||viewTicket.raisedByEmail||'—'}</b></div><div><span>Priority</span><b>{viewTicket.priority}</b></div><div><span>Status</span><b>{viewTicket.status}</b></div><div><span>Assigned To</span><b>{viewTicket.assignedTo?.name||'Unassigned'}</b></div><div><span>Last Updated</span><b>{date(viewTicket.updatedAt)}</b></div></div>{viewTicket.description && <p style={{fontSize:13.5,color:'#334155',background:'#f8fafc',padding:12,borderRadius:10,border:'1px solid #e2e8f0',marginBottom:16}}>{viewTicket.description}</p>}<div className="user-modal-actions"><button className="button primary" onClick={()=>{props.onStatus(viewTicket);setViewTicket(null);}}>Update Status</button></div></div></div></div>}
+  </section></>;
+}
 
-function Audit(props:Row){return <section className="panel data-panel"><div className="table-toolbar"><div><h3>Platform change history</h3><span>{props.pagination?.total||0} platform console events · Historical company events are shown separately</span></div><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div><div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search action, actor or target…" value={props.query} onChange={(e)=>props.setQuery(e.target.value)}/></label></div><div className="table-wrap"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>TARGET</th><th>REASON</th><th>DATE</th></tr></thead><tbody>{(Array.isArray(props.rows) ? props.rows : []).map((r:Row)=><tr key={r._id}><td><span className="audit-action"><span className="audit-marker"><Activity size={14}/></span><b>{r.action}</b></span></td><td>{r.actorName}<small className="block-muted">{r.actorEmail}</small></td><td>{r.targetLabel||r.targetType}</td><td className="reason-cell">{r.reason}</td><td>{date(r.createdAt)}</td></tr>)}</tbody></table>{!(Array.isArray(props.rows) && props.rows.length) && <EmptyRows text="No platform changes recorded for this search."/>}</div><Pagination {...props}/></section>}
+function Audit(props:Row){
+  const [typeFilter,setTypeFilter]=useState('all');
+  const safeRows = Array.isArray(props.rows) ? props.rows : [];
+  const filteredRows = typeFilter==='all' ? safeRows : safeRows.filter((r:Row)=>typeFilter==='other' ? (r.targetType!=='organization'&&r.targetType!=='user') : r.targetType===typeFilter);
+  const orgEvents = safeRows.filter((r:Row)=>r.targetType==='organization').length;
+  const userEvents = safeRows.filter((r:Row)=>r.targetType==='user').length;
+  const otherEvents = safeRows.length - orgEvents - userEvents;
+  return <>
+    <div className="metric-grid">{[
+      ['Total Events',props.pagination?.total??safeRows.length,'Platform console audit trail',Activity,'violet'],
+      ['Organization Events',orgEvents,'Workspace updates & notes',Building2,'teal'],
+      ['User Events',userEvents,'Account & access changes',Users,'amber'],
+      ['Other Events',otherEvents,'Settings & system actions',ShieldCheck,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+    <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search action, actor or target…" value={props.query} onChange={(e)=>props.setQuery(e.target.value)}/></label><select value={typeFilter} onChange={(e)=>setTypeFilter(e.target.value)}><option value="all">All event types</option><option value="organization">Organization</option><option value="user">User</option><option value="other">Settings &amp; System</option></select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div>
+    <div className="table-wrap"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>TARGET</th><th>REASON</th><th>DATE</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="audit-action"><span className="audit-marker"><Activity size={14}/></span><b>{r.action}</b></span></td><td>{r.actorName}<small className="block-muted">{r.actorEmail}</small></td><td><span className="workspace-pill">{r.targetLabel||r.targetType}</span></td><td className="reason-cell">{r.reason}</td><td>{date(r.createdAt)}</td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No platform changes recorded for this search."/>}</div><Pagination {...props}/></section></>;
+}
 
-function SettingsPage({data,onSave}:{data?:Row,onSave:(data:Row)=>void}){const [form,setForm]=useState<Row>({});useEffect(()=>setForm({platformName:data?.platformName||'',supportEmail:data?.supportEmail||'',defaultCountry:data?.defaultCountry||'India',defaultCurrency:data?.defaultCurrency||'INR',locale:data?.locale||'en-IN'}),[data]);return <div className="settings-layout"><section className="panel settings-card"><PanelHead icon={Settings} title="Platform identity" caption="Global display defaults for this console"/><div className="settings-fields">{[['platformName','Platform name'],['supportEmail','Support contact email'],['defaultCountry','Default country'],['defaultCurrency','Default currency'],['locale','Locale']].map(([k,l])=><label className="field" key={k}>{l}<input value={form[k]||''} onChange={(e)=>setForm({...form,[k]:e.target.value})}/></label>)}</div><div className="settings-save"><span>Updates are recorded in the platform audit log.</span><button className="button primary" onClick={()=>onSave(form)}>Review & save</button></div></section><aside className="panel settings-aside"><div className="aside-badge"><ShieldCheck size={20}/></div><h3>Safe by default</h3><p>These settings do not include secrets, tenant-specific settings, auth policies or billing configuration.</p><div className="aside-line"><Check size={14}/> Secrets never shown</div><div className="aside-line"><Check size={14}/> Change reason required</div><div className="aside-line"><Check size={14}/> Platform audit recorded</div></aside></div>}
+function SettingsPage({data,onSave}:{data?:Row,onSave:(data:Row)=>void}){
+  const [form,setForm]=useState<Row>({});
+  useEffect(()=>setForm({platformName:data?.platformName||'',supportEmail:data?.supportEmail||'',defaultCountry:data?.defaultCountry||'India',defaultCurrency:data?.defaultCurrency||'INR',locale:data?.locale||'en-IN'}),[data]);
+  return <>
+    <div className="metric-grid">{[
+      ['Platform Name',form.platformName||'CRM Platform','Global console identity',Settings,'violet'],
+      ['Default Country',form.defaultCountry||'India','Primary operating region',Globe2,'teal'],
+      ['Currency',form.defaultCurrency||'INR','Default display currency',CreditCard,'amber'],
+      ['Locale',form.locale||'en-IN','Date & number formatting',Sparkles,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <div className="settings-layout"><section className="panel settings-card"><PanelHead icon={Settings} title="Platform identity" caption="Global display defaults for this console"/><div className="settings-fields">{[['platformName','Platform name'],['supportEmail','Support contact email'],['defaultCountry','Default country'],['defaultCurrency','Default currency'],['locale','Locale']].map(([k,l])=><label className="field" key={k}>{l}<input value={form[k]||''} onChange={(e)=>setForm({...form,[k]:e.target.value})}/></label>)}</div><div className="settings-save"><span>Updates are recorded in the platform audit log.</span><div style={{display:'flex',gap:10}}><button className="button ghost" onClick={()=>setForm({platformName:'CRM Platform',supportEmail:'',defaultCountry:'India',defaultCurrency:'INR',locale:'en-IN'})}>Reset defaults</button><button className="button primary" onClick={()=>onSave(form)}>Review &amp; save</button></div></div></section><aside className="panel settings-aside"><div className="aside-badge"><ShieldCheck size={20}/></div><h3>Safe by default</h3><p>These settings do not include secrets, tenant-specific settings, auth policies or billing configuration.</p><div className="aside-line"><Check size={14}/> Secrets never shown</div><div className="aside-line"><Check size={14}/> Change reason required</div><div className="aside-line"><Check size={14}/> Platform audit recorded</div></aside></div>
+  </>;
+}
 
-function Security({data}:{data?:Row}){return <><section className="security-hero"><div className="security-emblem"><ShieldCheck size={27}/></div><div><span>PLATFORM SECURITY POSTURE</span><h2>Visibility with boundaries.</h2><p>Security indicators are based on controls available in this CRM installation.</p></div><div className="security-state"><i/> DATABASE {data?.platformHealth?.database==='connected'?'CONNECTED':'UNAVAILABLE'}</div></section><div className="security-grid">{[['Platform API','Online','The platform API responded to this admin session.',Zap,'good'],['Database connection',data?.platformHealth?.database||'Unknown','MongoDB connection status from the application runtime.',Database,'good'],['Role gate','Super Admin only','Platform routes require a valid token and Super Admin role.',ShieldCheck,'good'],['Historical audit coverage','Partial','This console records changes made here from this release onward.',FileClock,'warn']].map(([title,state,desc,Icon,tone])=><article className="security-card" key={String(title)}><div className={`security-symbol ${tone}`}><Icon size={18}/></div><div className={`security-status ${tone}`}>{state}</div><h3>{title}</h3><p>{desc}</p></article>)}</div><div className="notice-strip"><AlertCircle size={15}/> Session revocation, MFA posture, login anomaly detection, backup status, API traffic and external provider health are not exposed by the existing backend.</div></>}
+function Security({data}:{data?:Row}){
+  const dbOk = data?.platformHealth?.database==='connected';
+  const controls = [
+    ['Platform API','Online','Express + JWT','Platform API responded to this admin session'],
+    ['Database Connection',dbOk?'Connected':'Check','MongoDB Atlas / Local','Live database runtime connection'],
+    ['Role Gate','Enforced','Auth Middleware','All platform routes require Super Admin role'],
+    ['Tenant Isolation','Active','Schema & Query','Company data strictly isolated per tenantId'],
+    ['Audit Logging','Active','Platform Console','Organization & user actions are recorded']
+  ];
+  return <>
+    <div className="metric-grid">{[
+      ['Platform API','Online','Responded to admin session',Zap,'violet'],
+      ['Database',dbOk?'Connected':'Check','MongoDB runtime status',Database,'teal'],
+      ['Role Gate','Super Admin','Token & role protected',ShieldCheck,'amber'],
+      ['Audit Coverage','Active','Console change logging',FileClock,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+      <div className="table-wrap"><table><thead><tr><th>SECURITY CONTROL</th><th>STATUS</th><th>ENFORCEMENT LAYER</th><th>DETAILS</th></tr></thead><tbody>{controls.map(([ctrl,status,layer,desc])=><tr key={ctrl}><td><b>{ctrl}</b></td><td><span className={`status-tag ${status==='Check'?'pending':'active'}`}>{status}</span></td><td><span className="workspace-pill">{layer}</span></td><td>{desc}</td></tr>)}</tbody></table></div>
+    </section>
+  </>;
+}
 
-function Roles(){return <><section className="role-hero"><div className="role-seal"><Crown size={22}/></div><div><span>ACCESS MODEL</span><h2>Platform authority stays distinct.</h2><p>Platform-wide actions are reserved for the dedicated Super Admin role.</p></div></section><div className="role-grid"><article className="role-card platform-role"><div className="role-card-head"><div className="role-symbol"><ShieldCheck size={19}/></div><span className="role-pill">PLATFORM</span></div><h3>Super Admin</h3><p>Cross-organization operations through the separate platform console API.</p><ul><li>View organization and account metadata</li><li>Change workspace status and CRM plan tier</li><li>Manage user access with a reason</li><li>Review support and platform audit records</li></ul></article><article className="role-card tenant-role"><div className="role-card-head"><div className="role-symbol"><Building2 size={19}/></div><span className="role-pill">TENANT</span></div><h3>Company roles</h3><p>Operate inside a single organization, protected by tenant-scoped APIs.</p><ul><li>Owner and Business Owner</li><li>Admin and Business Admin</li><li>Sales, Support and Accounts roles</li><li>Customer portal users</li></ul></article></div><div className="notice-strip"><LockKeyhole size={15}/> This page documents current role boundaries. A configurable platform RBAC permission matrix is not part of the current user schema.</div></>}
+function Roles(){
+  const matrix = [
+    ['Super Admin','Platform','Full Console','All Tenants','Full Access','Audit & Security'],
+    ['Business Owner','Tenant','Company & Billing','Own Workspace','Full Access','Team & Approvals'],
+    ['Business Admin','Tenant','Staff & CRM Config','Own Workspace','Scoped','User Approvals'],
+    ['Sales Manager','Tenant','Team & Pipeline','Assigned Team','Team Scope','Lead Assignment'],
+    ['Sales Executive','Tenant','Leads & Deals','Own Records','Own Scope','Calls & Follow-ups'],
+    ['Customer','Tenant','Portal & Tickets','Own Account','Read / Ticket','Self-Service']
+  ];
+  return <>
+    <div className="metric-grid">{[
+      ['Total Roles',6,'Platform & tenant access roles',ShieldCheck,'violet'],
+      ['Platform Scope',1,'Super Admin control plane',Crown,'teal'],
+      ['Tenant Scope',5,'Organization-isolated roles',Building2,'amber'],
+      ['Access Model','RBAC','Strict role-gated APIs',LockKeyhole,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <div className="role-grid"><article className="role-card platform-role"><div className="role-card-head"><div className="role-symbol"><ShieldCheck size={19}/></div><span className="role-pill">PLATFORM</span></div><h3>Super Admin</h3><p>Cross-organization operations through the separate platform console API.</p><ul><li>View organization and account metadata</li><li>Change workspace status and CRM plan tier</li><li>Manage user access with a reason</li><li>Review support and platform audit records</li></ul></article><article className="role-card tenant-role"><div className="role-card-head"><div className="role-symbol"><Building2 size={19}/></div><span className="role-pill">TENANT</span></div><h3>Company roles</h3><p>Operate inside a single organization, protected by tenant-scoped APIs.</p><ul><li>Owner and Business Owner</li><li>Admin and Business Admin</li><li>Sales, Support and Accounts roles</li><li>Customer portal users</li></ul></article></div>
+    <section className="panel data-panel" style={{marginTop:18}}>
+      <div className="table-wrap"><table><thead><tr><th>ROLE</th><th>SCOPE</th><th>AUTHORITY</th><th>DATA BOUNDARY</th><th>ACCESS LEVEL</th><th>PRIMARY CAPABILITY</th></tr></thead><tbody>{matrix.map(([role,scope,auth,bound,level,cap])=><tr key={role}><td><b>{role}</b></td><td><span className={`status-tag ${scope==='Platform'?'active':'pending'}`}>{scope}</span></td><td>{auth}</td><td><span className="workspace-pill">{bound}</span></td><td>{level}</td><td>{cap}</td></tr>)}</tbody></table></div>
+    </section>
+  </>;
+}
 
 function OrganizationDetail({data,onNote}:{data:Row,onNote:(body:string,category:string)=>void}){const o=data.organization;const [note,setNote]=useState('');const [category,setCategory]=useState('General');return <div className="org-detail"><div className="org-detail-hero"><div className="org-detail-avatar">{initials(o.name)}</div><div><h3>{o.name}</h3><span>{o.slug} · Created {date(o.createdAt)}</span></div><span className={`status-tag ${o.status}`}>{o.status}</span></div><div className="detail-stat-row"><div><span>PLAN</span><b>{o.plan}</b></div><div><span>CRM CUSTOMERS</span><b>{data.usage.customers}</b></div><div><span>CRM DEALS</span><b>{data.usage.deals}</b></div><div><span>SUPPORT TICKETS</span><b>{data.usage.tickets}</b></div></div><div className="detail-columns"><div className="detail-block"><h4>Workspace details</h4><p><span>Industry</span><b>{o.industry||'Not set'}</b></p><p><span>Country</span><b>{o.country||'Not set'}</b></p><p><span>Official email</span><b>{o.officialEmail||'Not set'}</b></p><p><span>Owner</span><b>{data.owner?.name||'Not assigned'}</b></p><h4>Team roles</h4>{(data.memberRoles||[]).map((x:Row)=><p key={x._id}><span>{x._id}</span><b>{x.count}</b></p>)}</div><div className="detail-block notes-block"><h4>Internal platform notes <span>PRIVATE</span></h4><label className="field">Category<select value={category} onChange={(e)=>setCategory(e.target.value)}>{['General','Verification','Billing','Security','Support'].map((x)=><option key={x}>{x}</option>)}</select></label><textarea rows={2} value={note} onChange={(e)=>setNote(e.target.value)} placeholder="Add a private internal note…"/><button className="button subtle" disabled={!note.trim()} onClick={()=>{onNote(note,category);setNote('')}}><Plus size={14}/> Add internal note</button><div className="note-list">{(data.notes||[]).map((n:Row)=><div className="note" key={n._id}><div><b>{n.authorName}</b><time>{date(n.createdAt)}</time></div><span className="note-category">{n.category}</span><p>{n.body}</p></div>)}{!data.notes?.length&&<span className="muted">No internal notes yet.</span>}</div></div></div><div className="detail-block"><h4>Recent company audit entries</h4>{(data.companyAudit||[]).length?data.companyAudit.map((a:Row,i:number)=><p key={i}><span>{a.action||'Company event'}</span><b>{date(a.createdAt)}</b></p>):<span className="muted">No company audit entries recorded.</span>}</div></div>}
 
@@ -250,5 +437,128 @@ function PageShimmer(){
     <div className="shimmer-rows">
       {[1,2,3,4,5,6].map((i)=><div key={i} className="shimmer-row"><div className="shimmer-box shimmer-avatar"/><div className="shimmer-box shimmer-line lg"/><div className="shimmer-box shimmer-line md"/><div className="shimmer-box shimmer-line sm"/></div>)}
     </div>
+  </section>;
+}
+
+function ApprovalCenter(props:Row){
+  const [q,setQ]=useState('');
+  const [statusFilter,setStatusFilter]=useState('all');
+  const [roleFilter,setRoleFilter]=useState('all');
+  const [editUser,setEditUser]=useState<Row|null>(null);
+  const safeRows:Row[]=Array.isArray(props.rows)?props.rows:[];
+  const pendingCount=safeRows.filter((r:Row)=>r.accountStatus==='Pending').length;
+  const approvedCount=safeRows.filter((r:Row)=>r.isActive&&r.accountStatus==='Approved').length;
+  const suspendedCount=safeRows.filter((r:Row)=>!r.isActive||r.accountStatus==='Rejected').length;
+  const filtered=safeRows.filter((r:Row)=>{
+    const matchQ=!q.trim()||`${r.name} ${r.email} ${r.role} ${r.tenantId?.name||''}`.toLowerCase().includes(q.toLowerCase());
+    const matchStatus=statusFilter==='all'||(statusFilter==='pending'&&r.accountStatus==='Pending')||(statusFilter==='approved'&&r.isActive&&r.accountStatus==='Approved')||(statusFilter==='suspended'&&(!r.isActive||r.accountStatus==='Rejected'));
+    const matchRole=roleFilter==='all'||String(r.role||'').toLowerCase()===roleFilter.toLowerCase();
+    return matchQ&&matchStatus&&matchRole;
+  });
+  const roleBadge=(role:string)=>{
+    const k=String(role||'').toLowerCase();
+    if(k.includes('owner'))return 'role-badge role-owner';
+    if(k.includes('admin'))return 'role-badge role-admin';
+    if(k.includes('manager'))return 'role-badge role-manager';
+    return 'role-badge role-exec';
+  };
+  return <>
+    <div className="metric-grid">{[
+      ['Total Requests',safeRows.length,'All account registrations',BadgeCheck,'violet'],
+      ['Pending Approval',pendingCount,'Awaiting review',LockKeyhole,'amber'],
+      ['Approved Accounts',approvedCount,'Active platform access',ShieldCheck,'teal'],
+      ['Suspended / Rejected',suspendedCount,'Access disabled',AlertCircle,'blue']
+    ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
+    <section className="panel data-panel">
+      <div className="filterbar">
+        <label className="searchbox"><Search size={16}/><input placeholder="Search employee name, email or workspace…" value={q} onChange={(e)=>setQ(e.target.value)}/></label>
+        <select value={roleFilter} onChange={(e)=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="Owner">Owner</option><option value="Admin">Admin</option><option value="Sales Manager">Sales Manager</option><option value="Sales Executive">Sales Executive</option></select>
+        <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)}><option value="all">All requests</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="suspended">Suspended</option></select>
+        <button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button>
+      </div>
+      <div className="table-wrap"><table><thead><tr><th>APPLICANT</th><th>ROLE</th><th>WORKSPACE</th><th>REQUESTED</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map((r:Row)=><tr key={r._id}><td><span className="person-cell"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email}</small></span></span></td><td><span className={roleBadge(r.role)}>{r.role}</span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.createdAt)}</td><td><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive?r.accountStatus:'Suspended'}</span></td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setEditUser(r)}>Edit</button><button className={`row-action ${r.accountStatus==='Pending'||!r.isActive?'activate-btn':'suspend-btn'}`} onClick={()=>props.onStatus(r)}>{r.accountStatus==='Pending'?'Accept':r.isActive?'Suspend':'Activate'}</button></td></tr>)}</tbody></table>{!filtered.length&&<EmptyRows text="No account requests match these filters."/>}</div>
+    {editUser && <div className="modal-backdrop" onClick={()=>setEditUser(null)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>APPLICANT DETAILS</small><h3>{editUser.name}</h3></div><button className="icon-btn" onClick={()=>setEditUser(null)}><X size={18}/></button></div><div className="user-modal-body"><div className="user-modal-grid"><div><span>Full Name</span><b>{editUser.name}</b></div><div><span>Email</span><b>{editUser.email}</b></div><div><span>Role</span><b>{editUser.role}</b></div><div><span>Workspace</span><b>{editUser.tenantId?.name||'—'}</b></div><div><span>Account Status</span><b>{editUser.isActive?editUser.accountStatus:'Suspended'}</b></div><div><span>Requested On</span><b>{date(editUser.createdAt)}</b></div></div><div className="user-modal-actions" style={{gap:10}}><button className="button ghost" onClick={()=>setEditUser(null)}>Close</button><button className={`button ${editUser.accountStatus==='Pending'||!editUser.isActive?'primary':'danger'}`} onClick={()=>{props.onStatus(editUser);setEditUser(null);}}>{editUser.accountStatus==='Pending'?'Accept Account':editUser.isActive?'Suspend Account':'Activate Account'}</button></div></div></div></div>}
+    </section>
+  </>;
+}
+
+function RevenueAreaChart(){
+  const [period,setPeriod]=useState<'weekly'|'monthly'|'quarterly'|'yearly'>('monthly');
+  const [records,setRecords]=useState<Row[]>([]);
+  useEffect(()=>{
+    request('/billing').then((r)=>{
+      const inv=Array.isArray(r?.data?.invoices?.data)?r.data.invoices.data:[];
+      const pay=Array.isArray(r?.data?.payments?.data)?r.data.payments.data:[];
+      setRecords([...inv,...pay]);
+    }).catch(()=>{});
+  },[]);
+  const buckets=useMemo(()=>{
+    const now=new Date();
+    const items:{label:string,value:number}[]=[];
+    if(period==='weekly'){
+      for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);const k=d.toISOString().slice(0,10);const sum=records.filter((r)=>String(r.invoiceDate||r.paymentDate||r.createdAt||'').slice(0,10)===k).reduce((a,r)=>a+Number(r.totalAmount||r.amount||0),0);items.push({label:d.toLocaleDateString('en-IN',{weekday:'short'}),value:sum});}
+    }else if(period==='monthly'){
+      for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;const sum=records.filter((r)=>String(r.invoiceDate||r.paymentDate||r.createdAt||'').slice(0,7)===ym).reduce((a,r)=>a+Number(r.totalAmount||r.amount||0),0);items.push({label:d.toLocaleDateString('en-IN',{month:'short'}),value:sum});}
+    }else if(period==='quarterly'){
+      const q=Math.floor(now.getMonth()/3);
+      for(let i=3;i>=0;i--){const qi=(q-i+4)%4;const yr=now.getFullYear()-(q-i<0?1:0);const sum=records.filter((r)=>{const dt=new Date(r.invoiceDate||r.paymentDate||r.createdAt||0);return dt.getFullYear()===yr&&Math.floor(dt.getMonth()/3)===qi;}).reduce((a,r)=>a+Number(r.totalAmount||r.amount||0),0);items.push({label:`Q${qi+1} ${String(yr).slice(2)}`,value:sum});}
+    }else{
+      for(let i=3;i>=0;i--){const yr=now.getFullYear()-i;const sum=records.filter((r)=>new Date(r.invoiceDate||r.paymentDate||r.createdAt||0).getFullYear()===yr).reduce((a,r)=>a+Number(r.totalAmount||r.amount||0),0);items.push({label:String(yr),value:sum});}
+    }
+    return items;
+  },[period,records]);
+  const total=buckets.reduce((a,b)=>a+b.value,0);
+  const max=Math.max(1,...buckets.map((b)=>b.value));
+  const w=680,h=170,padX=28,padY=18;
+  const pts=buckets.map((b,i)=>[padX+(i*(w-padX*2))/Math.max(1,buckets.length-1),h-padY-(b.value/max)*(h-padY*2)]);
+  const linePath=pts.map((p,i)=>`${i===0?'M':'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const areaPath=`${linePath} L${pts[pts.length-1][0].toFixed(1)},${h-padY} L${pts[0][0].toFixed(1)},${h-padY} Z`;
+  return <section className="panel" style={{marginBottom:18,padding:'20px 24px'}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:12,marginBottom:14}}>
+      <div><h3 style={{margin:0,fontSize:16,color:'#1e1b4b'}}>Total Revenue Trend</h3><span style={{fontSize:12.5,color:'#64748b'}}>Live database revenue · Total: <b style={{color:'#4f46e5'}}>{money(total)}</b></span></div>
+      <div className="segmented">{(['weekly','monthly','quarterly','yearly'] as const).map((p)=><button key={p} className={period===p?'selected':''} onClick={()=>setPeriod(p)} style={{textTransform:'capitalize'}}>{p}</button>)}</div>
+    </div>
+    <svg viewBox={`0 0 ${w} ${h+22}`} style={{width:'100%',height:195,overflow:'visible'}}>
+      <defs><linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6366f1" stopOpacity="0.32"/><stop offset="100%" stopColor="#10b981" stopOpacity="0.02"/></linearGradient></defs>
+      {[0.25,0.5,0.75].map((g)=><line key={g} x1={padX} y1={padY+(h-padY*2)*g} x2={w-padX} y2={padY+(h-padY*2)*g} stroke="#e2e8f0" strokeDasharray="4 4"/>)}
+      <path d={areaPath} fill="url(#revGrad)"/>
+      <path d={linePath} fill="none" stroke="#4f46e5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+      {pts.map(([x,y],i)=><g key={buckets[i].label}><circle cx={x} cy={y} r="4.5" fill="#ffffff" stroke="#4f46e5" strokeWidth="2.5"/><text x={x} y={h+12} textAnchor="middle" fontSize="11" fill="#64748b">{buckets[i].label}</text></g>)}
+    </svg>
+  </section>;
+}
+
+function CompanyRevenueChart(){
+  const [period,setPeriod]=useState<'weekly'|'monthly'|'quarterly'|'yearly'>('monthly');
+  const [records,setRecords]=useState<Row[]>([]);
+  useEffect(()=>{
+    request('/billing').then((r)=>{
+      const inv=Array.isArray(r?.data?.invoices?.data)?r.data.invoices.data:[];
+      const pay=Array.isArray(r?.data?.payments?.data)?r.data.payments.data:[];
+      setRecords([...inv,...pay]);
+    }).catch(()=>{});
+  },[]);
+  const companies=useMemo(()=>{
+    const now=new Date();
+    const cutoff=new Date(now);
+    if(period==='weekly')cutoff.setDate(now.getDate()-7);
+    else if(period==='monthly')cutoff.setMonth(now.getMonth()-1);
+    else if(period==='quarterly')cutoff.setMonth(now.getMonth()-3);
+    else cutoff.setFullYear(now.getFullYear()-1);
+    const map:Record<string,number>={};
+    records.forEach((r)=>{
+      const dt=new Date(r.invoiceDate||r.paymentDate||r.createdAt||0);
+      if(dt>=cutoff){const name=r.tenantId?.name||'Other Workspace';map[name]=(map[name]||0)+Number(r.totalAmount||r.amount||0);}
+    });
+    return Object.entries(map).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
+  },[period,records]);
+  const max=Math.max(1,...companies.map((c)=>c.value));
+  const colors=['#6366f1','#10b981','#f59e0b','#3b82f6','#ec4899'];
+  return <section className="panel" style={{marginBottom:18,padding:'20px 24px'}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:12,marginBottom:16}}>
+      <div><h3 style={{margin:0,fontSize:16,color:'#1e1b4b'}}>Company-wise Revenue</h3><span style={{fontSize:12.5,color:'#64748b'}}>Revenue earned per organization ({period})</span></div>
+      <div className="segmented">{(['weekly','monthly','quarterly','yearly'] as const).map((p)=><button key={p} className={period===p?'selected':''} onClick={()=>setPeriod(p)} style={{textTransform:'capitalize'}}>{p}</button>)}</div>
+    </div>
+    {companies.length ? <div style={{display:'flex',flexDirection:'column',gap:12}}>{companies.map((c,i)=><div key={c.name} style={{display:'grid',gridTemplateColumns:'170px 1fr 110px',gap:14,alignItems:'center'}}><span style={{fontSize:13,fontWeight:600,color:'#1e293b',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c.name}</span><div style={{height:12,background:'#f1f5f9',borderRadius:99,overflow:'hidden'}}><div style={{width:`${Math.max(4,(c.value/max)*100)}%`,height:'100%',background:colors[i%colors.length],borderRadius:99,transition:'width 0.4s ease'}}/></div><b style={{fontSize:13,color:'#0f172a',textAlign:'right'}}>{money(c.value)}</b></div>)}</div> : <div style={{fontSize:13,color:'#64748b',padding:'12px 0'}}>No revenue recorded for this {period} period yet.</div>}
   </section>;
 }

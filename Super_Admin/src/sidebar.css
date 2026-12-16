@@ -1,0 +1,13 @@
+/* One predictable sidebar scroll area; brand and account controls stay visible. */
+.sidebar{overflow:hidden}
+.sidebar .brand,.sidebar .sidebar-foot{flex:0 0 auto}
+.sidebar-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#495276 transparent}
+.sidebar-scroll::-webkit-scrollbar{width:8px}
+.sidebar-scroll::-webkit-scrollbar-track{background:transparent}
+.sidebar-scroll::-webkit-scrollbar-thumb{background:#3b456a;border:2px solid #171c37;border-radius:999px}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover{background:#68739d}
+.sidebar-scroll>.side-label{flex:none}
+.sidebar nav{flex:none;overflow:visible}
+.sidebar .future-list{flex:none;max-height:none;overflow:visible}
+.sidebar-foot{background:linear-gradient(180deg,rgba(20,25,49,.96),#12162f)}
+@media(max-width:900px){.sidebar-scroll{overscroll-behavior-y:contain}}

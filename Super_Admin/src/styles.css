@@ -287,7 +287,7 @@
   gap: 14px;
   margin-bottom: 20px;
 }
-.shimmer-kpi { height: 74px; border-radius: 14px; }
+.shimmer-kpi { height: 118px; border-radius: 16px; }
 .shimmer-toolbar {
   display: flex;
   justify-content: space-between;
@@ -310,3 +310,226 @@
 .shimmer-line.lg { width: 85%; }
 .shimmer-line.md { width: 70%; }
 .shimmer-line.sm { width: 60%; justify-self: end; }
+
+/* === Unified Hero Banner & Dashboard-Style KPI Cards Across All Pages === */
+.hero-banner.compact-hero {
+  margin-bottom: 18px !important;
+  padding: 22px 28px !important;
+}
+.hero-banner.compact-hero h2 {
+  font-size: 26px !important;
+}
+.users-kpi-card {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-left-width: 4px !important;
+  position: relative;
+  overflow: hidden;
+}
+.users-kpi-card.kpi-indigo { border-left-color: #6366f1 !important; color: #1e1b4b !important; }
+.users-kpi-card.kpi-emerald { border-left-color: #10b981 !important; color: #064e3b !important; }
+.users-kpi-card.kpi-amber { border-left-color: #f59e0b !important; color: #78350f !important; }
+.users-kpi-card.kpi-rose { border-left-color: #f43f5e !important; color: #881337 !important; }
+
+/* === Fix Hero Panel Overflow & KPI Card Spacing === */
+.hero-panel {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 26px 30px !important;
+  margin-bottom: 18px !important;
+}
+.hero-panel .hero-copy h2 {
+  font-size: 28px !important;
+  line-height: 1.2 !important;
+  margin-bottom: 10px !important;
+}
+.users-kpi-strip {
+  margin-bottom: 22px !important;
+}
+.users-kpi-card {
+  padding: 18px 20px !important;
+  border-radius: 16px !important;
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.08) !important;
+}
+.users-kpi-card b {
+  font-size: 28px !important;
+  margin-top: 4px !important;
+}
+
+/* === Clean Data Panel (No Blue Top Line) & Polished Search Bar === */
+.data-panel {
+  border-top: 1px solid #e2e8f0 !important;
+}
+.filterbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin-bottom: 18px !important;
+}
+.filterbar .searchbox {
+  flex: 1 1 280px !important;
+  min-width: 240px !important;
+  height: 42px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+  padding: 0 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+.filterbar .searchbox input {
+  width: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  font-size: 14px !important;
+  color: #0f172a !important;
+}
+.filterbar select {
+  height: 42px !important;
+  border-radius: 12px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  padding: 0 14px !important;
+  font-size: 13.5px !important;
+  color: #1e293b !important;
+}
+
+/* === Colourful KPI Cards Across All Pages === */
+.metric-card.tone-violet {
+  background: linear-gradient(135deg, #ffffff 0%, #f3f0ff 100%) !important;
+  border-left: 4px solid #6366f1 !important;
+}
+.metric-card.tone-violet .metric-icon {
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+  border-radius: 10px !important;
+  padding: 7px !important;
+}
+.metric-card.tone-teal {
+  background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%) !important;
+  border-left: 4px solid #10b981 !important;
+}
+.metric-card.tone-teal .metric-icon {
+  background: #d1fae5 !important;
+  color: #047857 !important;
+  border-radius: 10px !important;
+  padding: 7px !important;
+}
+.metric-card.tone-amber {
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%) !important;
+  border-left: 4px solid #f59e0b !important;
+}
+.metric-card.tone-amber .metric-icon {
+  background: #fef3c7 !important;
+  color: #b45309 !important;
+  border-radius: 10px !important;
+  padding: 7px !important;
+}
+.metric-card.tone-blue {
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%) !important;
+  border-left: 4px solid #3b82f6 !important;
+}
+.metric-card.tone-blue .metric-icon {
+  background: #dbeafe !important;
+  color: #1d4ed8 !important;
+  border-radius: 10px !important;
+  padding: 7px !important;
+}
+
+/* === Colourful Plan Cards & Feature List === */
+.plan-card-0 { background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%) !important; border-top: 4px solid #6366f1 !important; }
+.plan-card-1 { background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%) !important; border-top: 4px solid #10b981 !important; }
+.plan-card-2 { background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%) !important; border-top: 4px solid #f59e0b !important; }
+.plan-features {
+  list-style: none;
+  padding: 12px 0 4px;
+  margin: 10px 0 0;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #334155;
+  font-weight: 500;
+}
+.plan-features li svg {
+  color: #10b981;
+  flex: none;
+}
+
+/* === Premium Animated Top Header === */
+@keyframes pulseDot {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 3px rgba(53, 187, 145, 0.18); }
+  50% { transform: scale(1.25); box-shadow: 0 0 0 6px rgba(53, 187, 145, 0.06); }
+}
+.topbar {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.94) 0%, rgba(245, 243, 255, 0.92) 100%) !important;
+  border-bottom: 1px solid #e0e7ff !important;
+  box-shadow: 0 4px 20px -6px rgba(79, 70, 229, 0.1) !important;
+  backdrop-filter: blur(16px) !important;
+}
+.breadcrumbs b {
+  color: #312e81 !important;
+  font-weight: 700 !important;
+}
+.status-chip {
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+.status-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(53, 187, 145, 0.18);
+}
+.status-chip i {
+  animation: pulseDot 2s infinite ease-in-out !important;
+}
+.help-button {
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
+}
+.help-button:hover {
+  transform: translateY(-1px) scale(1.05);
+  border-color: #6366f1 !important;
+  color: #4f46e5 !important;
+}
+.top-avatar {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%) !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+.top-avatar:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.38) !important;
+}
+
+/* === Crisp White Modal Card Container === */
+.modal-card {
+  background: #ffffff !important;
+  border-radius: 18px !important;
+  width: min(560px, 100%) !important;
+  max-height: 90vh !important;
+  overflow-y: auto !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28) !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+/* === Clear Interactive Sidebar Group Headings === */
+.group-title {
+  color: #cbd5e1 !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.08em !important;
+  border-radius: 8px !important;
+  cursor: pointer !important;
+  transition: background 0.18s ease, color 0.18s ease !important;
+}
+.group-title:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f5d990 !important;
+}
