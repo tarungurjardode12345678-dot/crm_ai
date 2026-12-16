@@ -103,3 +103,22 @@
 .detail-metrics > div:nth-child(2) { background: #ECFDF5 !important; border-top: 3px solid #059669 !important; }
 .detail-metrics > div:nth-child(3) { background: #EFF6FF !important; border-top: 3px solid #2563EB !important; }
 .detail-metrics > div:nth-child(4) { background: #FFFBEB !important; border-top: 3px solid #D97706 !important; }
+
+/* Keep Sidebar Crisp & Style Modal Header with Indigo-Gold Gradient */
+.modal-backdrop {
+  backdrop-filter: none !important;
+  background: rgba(15, 23, 42, 0.45) !important;
+}
+.modal-head {
+  background: linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%) !important;
+  color: #FFFFFF !important;
+  border-bottom: 2px solid #D4AF37 !important;
+}
+.modal-head .eyebrow,
+.modal-head h2 {
+  color: #FFFFFF !important;
+}
+.modal-head .icon-close {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
