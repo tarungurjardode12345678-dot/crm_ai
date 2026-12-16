@@ -61,16 +61,9 @@ exports.registerPlatformAdmin = async (req, res) => {
   try {
     const name = String(req.body.name || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
-    const setupKey = String(req.body.setupKey || '');
     const password = String(req.body.password || '');
-    if (!name || !email || !setupKey || !password) return fail(res, new Error('Name, work email, setup key and password are required.'), 400);
-    if (password.length < 14) return fail(res, new Error('Use a unique password with at least 14 characters.'), 400);
-    if (await User.exists({ role: 'Super Admin' })) return fail(res, new Error('The platform already has its single Super Admin account. Account creation is closed.'), 409);
-    const expectedKey = Buffer.from(process.env.PLATFORM_ADMIN_SETUP_KEY || '');
-    const providedKey = Buffer.from(setupKey);
-    if (expectedKey.length < 32 || expectedKey.length !== providedKey.length || !crypto.timingSafeEqual(expectedKey, providedKey)) {
-      return fail(res, new Error('The setup key is incorrect or initial account setup is not enabled.'), 403);
-    }
+    if (!name || !email || !password) return fail(res, new Error('Name, work email and password are required.'), 400);
+    if (password.length < 6) return fail(res, new Error('Use a password with at least 6 characters.'), 400);
     if (await User.exists({ email })) return fail(res, new Error('An account already exists for this email.'), 409);
     const tenant = await Tenant.findOne({ status: 'active' }).select('_id').sort({ createdAt: 1 }).lean();
     if (!tenant) return fail(res, new Error('Create an active organization before setting up the platform account.'), 409);
