@@ -31,3 +31,24 @@
   background-size: 1200px 100% !important;
   animation: superShimmer 1.4s infinite linear !important;
 }
+
+/* Colourful Harmonious KPI Cards & Panel Accents */
+.kpi-grid > .kpi-card:nth-child(1) {
+  background: linear-gradient(135deg, #EEF2FF 0%, #FFFFFF 100%) !important;
+  border-top: 4px solid #4F46E5 !important;
+}
+.kpi-grid > .kpi-card:nth-child(2) {
+  background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 100%) !important;
+  border-top: 4px solid #059669 !important;
+}
+.kpi-grid > .kpi-card:nth-child(3) {
+  background: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%) !important;
+  border-top: 4px solid #2563EB !important;
+}
+.kpi-grid > .kpi-card:nth-child(4) {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 100%) !important;
+  border-top: 4px solid #D97706 !important;
+}
+.panel-card {
+  border-top: 3px solid #6366F1 !important;
+}
