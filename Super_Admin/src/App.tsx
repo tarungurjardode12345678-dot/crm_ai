@@ -131,6 +131,7 @@ export default function App() {
         {error && <div className="alert error-alert"><AlertCircle size={17}/><span>{error}</span><button onClick={() => setError('')}><X size={16}/></button></div>}
         {notice && <div className="alert success-alert"><Check size={16}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
         {busy && <div className="loading-line"><span/></div>}
+        {busy ? <PageShimmer /> : <>
         {page === 'dashboard' && <Dashboard data={data?.data} onNavigate={openPage} />}
         {page === 'organizations' && <Organizations rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onOpen={async (row: Row) => { setBusy(true); try { const r = await request(`/organizations/${row._id}`); setSelected(r.data); setDialog('organization'); } catch (e) { setError(e instanceof Error ? e.message : 'Could not open organization.'); } finally { setBusy(false); } }} onExport={() => downloadCsv(data?.data || [], 'platform-organizations.csv')} onEdit={(row: Row) => { setSelected(row); setForm({ name: row.name, industry: row.industry || '', plan: row.plan, status: row.status, country: row.country || '', officialEmail: row.officialEmail || '', officialMobile: row.officialMobile || '', reason: '' }); setDialog('edit-org'); }} />}
         {(page === 'users' || page === 'owners') && <UsersPage rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ isActive: !row.isActive }); setDialog('user-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-users.csv')} ownerMode={page === 'owners'} />}
@@ -142,6 +143,7 @@ export default function App() {
         {page === 'security' && <Security data={data?.data} />}
         {page === 'roles' && <Roles />}
         {page === 'approvals' && <EmptyFeature title="Approval center" detail="Platform-level approval request records are not present in the connected database schema yet. This page will populate when a platform approval workflow is configured." icon={BadgeCheck} />}
+        </>}
       </div>
     </main>
     {dialog && <Dialog title={dialog === 'organization' ? 'Organization profile' : dialog === 'edit-org' ? 'Update organization' : dialog === 'user-status' ? 'Update account access' : dialog === 'ticket-status' ? 'Update support ticket' : 'Save platform settings'} onClose={() => { setDialog(''); setReason(''); }}>
@@ -236,3 +238,17 @@ function Pagination(props:Row){const page=props.pagination?.page||props.pageNum|
 function EmptyRows({text}:{text:string}){return <div className="empty-rows"><div><Search size={18}/></div><b>{text}</b><span>Try another search or clear the current filters.</span></div>}
 function EmptyFeature({title,detail,icon:Icon}:Row){return <section className="feature-empty"><div className="feature-decoration decor-one"/><div className="feature-decoration decor-two"/><div className="feature-icon"><Icon size={24}/></div><span className="eyebrow">PLATFORM WORKFLOW</span><h2>{title}</h2><p>{detail}</p><div className="feature-state"><span/> WAITING FOR CONNECTED DATA SOURCE</div></section>}
 function Dialog({title,onClose,children}:{title:string,onClose:()=>void,children:any}){return <div className="modal-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)onClose()}}><section className="modal"><div className="modal-head"><div><span className="eyebrow">PLATFORM CONSOLE</span><h2>{title}</h2></div><button className="icon-button" onClick={onClose}><X size={19}/></button></div><div className="modal-content">{children}</div></section></div>}
+
+function PageShimmer(){
+  return <section className="panel data-panel shimmer-panel" aria-busy="true" aria-label="Loading">
+    <div className="shimmer-kpi-grid">
+      <div className="shimmer-box shimmer-kpi"/><div className="shimmer-box shimmer-kpi"/><div className="shimmer-box shimmer-kpi"/><div className="shimmer-box shimmer-kpi"/>
+    </div>
+    <div className="shimmer-toolbar">
+      <div className="shimmer-box shimmer-title"/><div className="shimmer-box shimmer-btn"/>
+    </div>
+    <div className="shimmer-rows">
+      {[1,2,3,4,5,6].map((i)=><div key={i} className="shimmer-row"><div className="shimmer-box shimmer-avatar"/><div className="shimmer-box shimmer-line lg"/><div className="shimmer-box shimmer-line md"/><div className="shimmer-box shimmer-line sm"/></div>)}
+    </div>
+  </section>;
+}
