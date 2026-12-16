@@ -122,3 +122,33 @@
   background: rgba(255, 255, 255, 0.16) !important;
   color: #FFFFFF !important;
 }
+
+/* === Vibrant Indigo-Gold-Emerald Polish for Organization Management & Tables === */
+.page-head {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%) !important;
+  border: 1px solid #e0e7ff !important;
+  border-left: 4px solid #4f46e5 !important;
+  border-radius: 16px !important;
+  padding: 20px 24px !important;
+  box-shadow: 0 4px 16px -4px rgba(79, 70, 229, 0.08) !important;
+}
+
+.table-wrap thead th {
+  background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%) !important;
+  color: #3730a3 !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid #c7d2fe !important;
+}
+
+.org-avatar {
+  background: linear-gradient(135deg, #4f46e5 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25) !important;
+}
+
+.filterbar input:focus,
+.filterbar select:focus {
+  outline: none !important;
+  border-color: #4f46e5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15) !important;
+}
