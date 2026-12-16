@@ -4,28 +4,12 @@
 
 @media(max-width:1180px){.sidebar{width:236px}.main{margin-left:236px;width:calc(100% - 236px)}.content{padding:24px}.topbar{padding:0 24px}.hero-art{right:8%}.metric-grid{gap:9px}.metric-card{padding-left:14px}.security-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:900px){.sidebar{width:264px;transform:translateX(-100%);transition:transform .22s;box-shadow:20px 0 50px #10142c30}.sidebar-open{transform:translateX(0)}.main{width:100%;margin-left:0}.menu-toggle{display:grid}.mobile-close{display:grid;margin-left:auto}.scrim{display:block;position:fixed;inset:0;z-index:19;background:#0d1128aa;border:0}.hero-art{right:5%;opacity:.72}.hero-copy{max-width:55%}.content{padding:21px}.dashboard-grid{gap:10px}.topbar{padding:0 20px}}@media(max-width:680px){.content{padding:17px 13px 30px}.topbar{height:57px;padding:0 13px}.breadcrumbs{font-size:9px}.status-chip{font-size:0;padding:8px}.status-chip i{width:7px;height:7px}.help-button{display:none}.page-heading{align-items:flex-start;gap:10px}.page-heading h1{font-size:21px}.page-heading p{max-width:270px;font-size:10px;line-height:1.5}.heading-actions{align-items:flex-end;flex-direction:column-reverse;gap:8px}.heading-actions .button{font-size:9px;padding:0 8px;height:31px}.live-stamp{font-size:7px}.hero-panel{height:235px;padding:23px 20px}.hero-copy{max-width:100%}.hero-copy h2{font-size:25px}.hero-copy p{max-width:280px;font-size:10px}.hero-meta{gap:9px;flex-wrap:wrap}.hero-art{right:-33px;top:73px;transform:scale(.65);transform-origin:top right;opacity:.36}.hero-badge{right:13px;bottom:12px;font-size:7px}.metric-grid{grid-template-columns:1fr 1fr;gap:9px}.metric-card{height:119px;padding:12px}.metric-card strong{font-size:24px}.metric-card small{font-size:8px}.metric-foot{left:12px;bottom:9px}.dashboard-grid,.lower-grid{grid-template-columns:1fr}.health-body{gap:28px}.plan-grid{grid-template-columns:1fr}.section-banner{padding:20px 17px;min-height:160px}.banner-corner{display:none}.section-banner h2{font-size:17px}.section-banner p{max-width:290px;line-height:1.5}.table-toolbar{align-items:flex-start;padding:14px}.table-toolbar>.button{font-size:0;padding:0 10px}.table-toolbar>.button svg{width:16px}.filterbar{padding:10px 12px;flex-wrap:wrap}.searchbox{max-width:none;flex-basis:100%}.filterbar select{flex:1}.filter-button{flex:1;justify-content:center}.table-wrap{width:100%}table{min-width:720px}th{padding:0 10px}td{padding:7px 10px}.pagination{padding:11px 13px;font-size:8px}.notice-strip{margin:11px 12px;font-size:8px}.settings-layout{grid-template-columns:1fr}.settings-fields{grid-template-columns:1fr}.settings-save{align-items:flex-start;gap:12px;flex-direction:column}.security-grid{grid-template-columns:1fr 1fr}.security-hero{align-items:flex-start;padding:18px 15px;min-height:155px}.security-hero h2{font-size:16px}.security-hero p{max-width:240px;line-height:1.5}.security-state{left:74px;right:auto;bottom:17px}.role-hero{align-items:flex-start;padding:17px 14px}.role-hero h2{font-size:15px}.role-grid{grid-template-columns:1fr}.billing-summary{gap:6px;padding:10px}.bill-stat{padding:8px}.bill-stat b{font-size:11px}.modal-backdrop{padding:8px}.modal{max-height:94vh}.modal-content{padding:13px}.form-grid{grid-template-columns:1fr}.field.full,.modal-actions.full{grid-column:auto}.detail-columns{grid-template-columns:1fr}.detail-stat-row{grid-template-columns:1fr 1fr}.login-shell{grid-template-columns:1fr}.login-art{display:none}.login-side{min-height:100vh;padding:18px}.login-card{padding:24px}.future-list{max-height:125px}}
 
-/* Clean Light Enterprise Sidebar & Smooth Animations */
-.sidebar {
-  background: linear-gradient(180deg, #FFFFFF 0%, #EEF2FF 100%) !important;
-  color: #1E1B4B !important;
-  border-right: 1px solid #C7D2FE !important;
-}
-.sidebar .brand b,
-.sidebar .brand small,
-.sidebar .nav-group-title,
+/* Smooth Hover Animations (preserving original dark navy sidebar) */
 .sidebar .nav-item {
-  color: #334155 !important;
-}
-.sidebar .nav-item:hover {
-  background: #E0E7FF !important;
-  color: #3730A3 !important;
-  transform: translateX(3px);
   transition: all 0.18s ease;
 }
-.sidebar .nav-item.active {
-  background: linear-gradient(135deg, #312E81 0%, #4F46E5 100%) !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28) !important;
+.sidebar .nav-item:hover {
+  transform: translateX(3px);
 }
 .kpi-card,
 .panel-card {
