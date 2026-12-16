@@ -97,3 +97,9 @@
   transform: translateY(-1px);
   box-shadow: 0 4px 10px rgba(79, 70, 229, 0.2) !important;
 }
+
+/* Colourful Organization Profile Modal Cards */
+.detail-metrics > div:nth-child(1) { background: #EEF2FF !important; border-top: 3px solid #4F46E5 !important; }
+.detail-metrics > div:nth-child(2) { background: #ECFDF5 !important; border-top: 3px solid #059669 !important; }
+.detail-metrics > div:nth-child(3) { background: #EFF6FF !important; border-top: 3px solid #2563EB !important; }
+.detail-metrics > div:nth-child(4) { background: #FFFBEB !important; border-top: 3px solid #D97706 !important; }
