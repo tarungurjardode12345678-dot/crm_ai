@@ -52,3 +52,25 @@
 .panel-card {
   border-top: 3px solid #6366F1 !important;
 }
+
+/* Clear Heading vs Subheading Hierarchy in Super_Admin Sidebar */
+.sidebar .group-title {
+  color: #FDE68A !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  padding: 10px 10px 6px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  margin-bottom: 4px !important;
+}
+.sidebar .nav-item {
+  padding-left: 22px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #CBD5E1 !important;
+}
+.sidebar .nav-item.active {
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+}
