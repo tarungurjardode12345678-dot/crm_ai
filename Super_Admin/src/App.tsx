@@ -44,6 +44,7 @@ export default function App() {
   const [token, setToken] = useState(sessionStorage.getItem('platformToken'));
   const [user, setUser] = useState<Row | null>(null);
   const [page, setPage] = useState('dashboard');
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ 'Platform overview': true, 'Revenue & plans': true, Operations: true, 'Security & control': true });
   const [mobileNav, setMobileNav] = useState(false);
   const [largeText, setLargeText] = useState(localStorage.getItem('platformLargeText') === 'true');
   const [query, setQuery] = useState('');
@@ -117,7 +118,7 @@ export default function App() {
       <div className="brand"><div className="brand-mark"><Crown size={21} /></div><div><b>CRM <span>CONTROL</span></b><small>PLATFORM ADMIN</small></div><button className="icon-button mobile-close" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-scroll">
         <div className="side-label">WORKSPACE</div>
-        <nav>{groups.map((group) => <section className="nav-group" key={group.name}><div className="group-title"><group.icon size={15}/>{group.name}</div>{group.items.map(([label, key, Icon]) => <button key={key as string} className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => openPage(key as string)}><Icon size={17}/><span>{label}</span>{key === 'organizations' && <span className="nav-live"/>}</button>)}</section>)}</nav>
+        <nav>{groups.map((group) => { const isOpen = openGroups[group.name] !== false; return <section className="nav-group" key={group.name}><button type="button" className="group-title" onClick={() => setOpenGroups((p) => ({ ...p, [group.name]: !isOpen }))} style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><group.icon size={15}/>{group.name}</span><ChevronDown size={14} style={{ transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s ease' }}/></button>{isOpen && group.items.map(([label, key, Icon]) => <button key={key as string} className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => openPage(key as string)}><Icon size={17}/><span>{label}</span>{key === 'organizations' && <span className="nav-live"/>}</button>)}</section>; })}</nav>
         <div className="side-label roadmap-label">ROADMAP</div><div className="future-list">{future.map((label) => <div key={label} title="Planned module"><span className="future-dot"/>{label}<small>Later</small></div>)}</div>
       </div>
       <div className="sidebar-foot"><div className="secure-pill"><ShieldCheck size={15}/><span>Platform access is role protected</span></div><div className="profile-row"><div className="avatar">{initials(user?.name)}</div><div className="profile-info"><b>{user?.name || 'Platform Admin'}</b><span>Super Administrator</span></div><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={16}/></button></div></div>
