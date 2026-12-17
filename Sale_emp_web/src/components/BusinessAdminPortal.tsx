@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import FollowupHealthPanel from './FollowupHealthPanel';
 import SupportHealthPanel from './SupportHealthPanel';
+import DocumentsRepositoryPanel from './DocumentsRepositoryPanel';
 import {
   Activity,
   BarChart3,
@@ -84,6 +85,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'lead-management', label: 'Leads & Assignment' },
       { id: 'followup-health', label: 'Follow-up & Task Health' },
       { id: 'support-conversations', label: 'Support & Customer Chats' },
+      { id: 'customer-documents', label: 'Customer Documents' },
       { id: 'pipeline-config', label: 'Pipeline & Deals' },
       { id: 'products-services', label: 'Products & Quotations' },
       { id: 'workflow-builder', label: 'Automation & API' },
@@ -146,6 +148,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
 
   // Modals / Forms
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [selectedLead, setSelectedLead] = useState<any>(null);
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
@@ -2341,7 +2344,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           })()}
 
           {activeGroup === 'sales-admin' && activeItem === 'followup-health' && <FollowupHealthPanel followUps={data?.followUps} tasks={data?.tasks} leads={data?.leads} staff={data?.users} />}
-          {activeGroup === 'sales-admin' && activeItem === 'support-conversations' && <SupportHealthPanel tickets={data?.tickets} conversations={data?.conversations} customers={data?.customers} staff={data?.users} />}
+          {activeGroup === 'sales-admin' && activeItem === 'support-conversations' && <SupportHealthPanel tickets={data?.tickets} conversations={data?.conversations} customers={data?.customers} staff={data?.users} onReply={async (ticketId, message, isInternalNote = false) => { const res = await fetch(`${apiBaseUrl}/crm/tickets/${ticketId}/reply`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, isInternalNote }) }); const json = await res.json().catch(() => ({})); if (!res.ok || !json.success) throw new Error(json.message || 'Could not send reply.'); await fetchDashboard(); }} />}
+          {activeGroup === 'sales-admin' && activeItem === 'customer-documents' && <DocumentsRepositoryPanel apiBaseUrl={apiBaseUrl} token={token} title="Company customer documents" />}
 
           {/* 5. LEADS & MANAGER ASSIGNMENT */}
           {activeGroup === 'sales-admin' && activeItem === 'lead-management' && (() => {
@@ -2384,11 +2388,11 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     </thead>
                     <tbody>
                       {leads.map((l: any) => (
-                        <tr key={l._id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                          <td style={{ padding: '10px' }}><strong>{l.name || l.company || 'Lead'}</strong><div style={{ fontSize: '11.5px', color: '#64748B' }}>{l.email || l.mobile || ''}</div></td>
+                        <tr key={l._id} onClick={() => setSelectedLead(l)} style={{ borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>
+                          <td style={{ padding: '10px' }}><strong>{l.name || l.customerName || l.company || 'Lead'}</strong><div style={{ fontSize: '11.5px', color: '#64748B' }}>{l.email || l.mobile || l.phone || ''}</div></td>
                           <td style={{ padding: '10px', fontWeight: 700 }}>{l.source || 'Website'}</td>
                           <td style={{ padding: '10px' }}>{l.assignedManagerName || 'Unassigned'}</td>
-                          <td style={{ padding: '10px' }}>
+                          <td style={{ padding: '10px' }} onClick={(e) => e.stopPropagation()}>
                             <select
                               disabled={saving}
                               value={l.assignedManagerId || ''}
@@ -2414,7 +2418,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           })()}
 
           {/* 4-15. CENTRAL ADMIN MODULES (Live Config + Live Data Tables) */}
-          {!['dashboard', 'users', 'organization'].includes(activeGroup) && !(activeGroup === 'portals' && ['customer-portal-settings', 'sales-exec-desk', 'sales-manager-desk', 'pending-approvals'].includes(activeItem)) && !(activeGroup === 'sales-admin' && ['lead-management', 'support-conversations', 'followup-health'].includes(activeItem)) && (
+          {!['dashboard', 'users', 'organization'].includes(activeGroup) && !(activeGroup === 'portals' && ['customer-portal-settings', 'sales-exec-desk', 'sales-manager-desk', 'pending-approvals'].includes(activeItem)) && !(activeGroup === 'sales-admin' && ['lead-management', 'support-conversations', 'followup-health', 'customer-documents'].includes(activeItem)) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -2976,6 +2980,46 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               {saving ? 'Creating...' : 'Create User'}
             </button>
           </form>
+        </div>
+      )}
+      {selectedLead && (
+        <div onClick={() => setSelectedLead(null)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: '16px' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#FFF', borderRadius: '18px', width: '100%', maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(15,23,42,0.28)' }}>
+            <div style={{ background: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)', padding: '18px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#CCFBF1', letterSpacing: '0.06em' }}>{selectedLead.leadId || 'INBOUND LEAD'}</div>
+                <h3 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900 }}>{selectedLead.customerName || 'Customer Enquiry'}</h3>
+              </div>
+              <button type="button" onClick={() => setSelectedLead(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFF', border: 'none', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+            </div>
+            <div style={{ padding: '20px 22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              {[
+                ['Company', selectedLead.companyName || '—'],
+                ['Email', selectedLead.email || '—'],
+                ['Phone', selectedLead.phone || '—'],
+                ['Product / Service', selectedLead.productInterestedIn || '—'],
+                ['Estimated Budget', selectedLead.estimatedBudget ? `₹${Number(selectedLead.estimatedBudget).toLocaleString('en-IN')}` : '—'],
+                ['Expected Timeline', selectedLead.expectedTimeline || '—'],
+                ['Source', selectedLead.source || 'Website'],
+                ['Priority / Stage', `${selectedLead.priority || 'Medium'} · ${selectedLead.lifecycleStage || 'New'}`],
+                ['Assigned Manager', selectedLead.assignedManagerName || 'Unassigned'],
+                ['Assigned Executive', selectedLead.assignedToName || 'Unassigned'],
+              ].map(([k, v]) => (
+                <div key={k} style={{ padding: '10px 12px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>{k}</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0F172A', marginTop: '3px', wordBreak: 'break-word' }}>{v}</div>
+                </div>
+              ))}
+            </div>
+            {selectedLead.businessRequirements && (
+              <div style={{ padding: '0 22px 20px' }}>
+                <div style={{ padding: '12px 14px', background: '#F0FDFA', borderRadius: '10px', border: '1px solid #99F6E4' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#0F766E', textTransform: 'uppercase', marginBottom: '4px' }}>Business Requirements</div>
+                  <div style={{ fontSize: '13px', color: '#134E4A', lineHeight: 1.55 }}>{selectedLead.businessRequirements}</div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

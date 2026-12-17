@@ -165,6 +165,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [docDescription, setDocDescription] = useState('');
   const [docUrl, setDocUrl] = useState('');
+  const [uploadError, setUploadError] = useState('');
   const [pickedFileName, setPickedFileName] = useState('');
   const [pickedFileSize, setPickedFileSize] = useState('1.0 MB');
   const [pickedFileType, setPickedFileType] = useState('PDF');
@@ -212,6 +213,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     mode: 'new' | 'version'
   ) => {
     if (!file) return;
+    setUploadError('');
     const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
     const sizeStr = formatBytes(file.size);
 
@@ -235,15 +237,19 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
       };
       reader.readAsDataURL(file);
     } else {
-      const refUrl = `https://vault.crm-ai.enterprise/files/${encodeURIComponent(file.name)}`;
-      if (mode === 'new') setDocUrl(refUrl);
-      else setNextVerUrl(refUrl);
+      if (mode === 'new') setDocUrl('');
+      else setNextVerUrl('');
+      setUploadError('This file is over the 1.2 MB database upload limit. Use a secure cloud file link instead.');
     }
   };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!onCreateDocument || !docTitle.trim()) return;
+    if (!docUrl.trim()) {
+      setUploadError('Choose a file up to 1.2 MB or provide a secure cloud link before uploading.');
+      return;
+    }
     const chosenProj = projects.find((p) => p._id === selectedProjectId || p.projectId === selectedProjectId);
     setSubmitting(true);
     try {
@@ -255,7 +261,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
         projectCode: chosenProj?.projectId,
         projectName: chosenProj?.title,
         fileName: pickedFileName || `${docTitle.trim().replace(/\s+/g, '_')}.${pickedFileType.toLowerCase()}`,
-        fileUrl: docUrl.trim() || `https://vault.crm-ai.enterprise/files/${Date.now()}.${pickedFileType.toLowerCase()}`,
+        fileUrl: docUrl.trim(),
         fileSize: pickedFileSize,
         fileType: pickedFileType,
         version: 'v1.0',
@@ -270,6 +276,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
       setDocUrl('');
       setPickedFileName('');
       setExpiryDate('');
+      setUploadError('');
     } finally {
       setSubmitting(false);
     }
@@ -1014,6 +1021,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                   style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
                 />
               </div>
+              {uploadError && <div role="alert" style={{ padding: '10px 12px', border: '1px solid #FDA4AF', borderRadius: '9px', color: '#9F1239', background: '#FFF1F2', fontSize: '12px', fontWeight: 700 }}>{uploadError}</div>}
 
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>

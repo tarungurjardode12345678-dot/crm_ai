@@ -115,6 +115,8 @@ const salesLeadSchema = new mongoose.Schema(
     lostReason: { type: String },
 
     // Assignment Governance (Immutable by employee unless requested)
+    assignedManagerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    assignedManagerName: { type: String, trim: true },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false, default: null, index: true },
     assignedToName: { type: String },
     assignedByName: { type: String, default: 'Vikram Mehta (VP Sales)' },

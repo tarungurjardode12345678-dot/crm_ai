@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Sparkles } from 'lucide-react';
 
 interface AuthScreenProps {
@@ -10,6 +10,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [portalCompanies, setPortalCompanies] = useState<Array<{_id: string; name: string}>>([]);
+  const [companyId, setCompanyId] = useState('');
 
   // All 8 Original Fields Retained
   const [name, setName] = useState('');
@@ -22,10 +24,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
   const [address, setAddress] = useState('');
   const [gstNumber, setGstNumber] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiBaseUrl}/auth/portal-companies`)
+      .then((response) => response.json())
+      .then((json) => {
+        if (!active || !json.success) return;
+        const companies = Array.isArray(json.data) ? json.data : [];
+        setPortalCompanies(companies);
+        if (companies.length === 1) setCompanyId(companies[0]._id);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [apiBaseUrl]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
       setErrorMessage('Please enter both email and password.');
+      return;
+    }
+    if (!companyId) {
+      setErrorMessage('Please select the company workspace you want to access.');
       return;
     }
 
@@ -35,7 +55,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
       const response = await fetch(`${apiBaseUrl}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password, companyId }),
       });
 
       const json = await response.json();
@@ -57,6 +77,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
       setErrorMessage('Full Name, Work Email, and Password are required.');
       return;
     }
+    if (!companyId) {
+      setErrorMessage('Please select the company workspace for your customer account.');
+      return;
+    }
 
     setLoading(true);
     setErrorMessage('');
@@ -69,6 +93,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
           companyName: companyName.trim() || `${name.trim()} Corp`,
           email: email.trim().toLowerCase(),
           password,
+          companyId,
           mobile: mobile.trim() || '9876543210',
           city: city.trim() || 'Indore',
           address: address.trim() || 'Corporate Headquarters',
@@ -314,6 +339,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
                     outline: 'none'
                   }}
                 />
+              </div>
+
+              {/* Public workspace picker; company secrets are never shown to customers. */}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '2px' }}>
+                  CRM Company *
+                </label>
+                <select
+                  value={companyId}
+                  onChange={(e) => setCompanyId(e.target.value)}
+                  className="input-focus-glow"
+                  required
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#FAF7F9', border: '1px solid #F2EAEF', borderRadius: '7px', padding: '7px 10px', fontSize: '12px', color: '#0E1828', outline: 'none' }}
+                >
+                  <option value="">Select the company managing your account</option>
+                  {portalCompanies.map((company) => <option key={company._id} value={company._id}>{company.name}</option>)}
+                </select>
+                <small style={{ display: 'block', marginTop: '3px', color: '#64748B', fontSize: '10px' }}>Choose the company that sent your quote or manages your customer account.</small>
               </div>
 
               {/* 3. Work Email */}
@@ -572,6 +615,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, apiBaseU
                     {showPassword ? '🙈' : '👁️'}
                   </button>
                 </div>
+              </div>
+              <div style={{ marginTop: '10px' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>CRM Company *</label>
+                <select
+                  value={companyId}
+                  onChange={(e) => setCompanyId(e.target.value)}
+                  required
+                  className="input-focus-glow"
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#FAF7F9', border: '1px solid #F2EAEF', borderRadius: '8px', padding: '9px 12px', fontSize: '13px', color: '#0E1828', outline: 'none' }}
+                >
+                  <option value="">Select your company workspace</option>
+                  {portalCompanies.map((company) => <option key={company._id} value={company._id}>{company.name}</option>)}
+                </select>
               </div>
             </div>
           )}

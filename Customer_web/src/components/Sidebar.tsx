@@ -426,7 +426,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               {item.label}
                             </div>
                             <div style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {item.hint}
+                              {/* hint hidden */}
                             </div>
                           </div>
                         </div>
@@ -529,7 +529,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               {srv.label}
                             </div>
                             <div style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {srv.hint}
+                              {/* hint hidden */}
                             </div>
                           </div>
                         </div>
@@ -640,7 +640,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               {acc.label}
                             </div>
                             <div style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {acc.hint}
+                              {/* hint hidden */}
                             </div>
                           </div>
                         </div>

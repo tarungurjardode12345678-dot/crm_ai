@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Tenant = require('../models/Tenant');
+const Customer = require('../models/Customer');
 
 const signToken = (userOrId) => {
   if (!process.env.JWT_SECRET) {
@@ -9,14 +10,14 @@ const signToken = (userOrId) => {
   const payload =
     userOrId && typeof userOrId === 'object'
       ? {
-          id: userOrId._id || userOrId.id,
-          name: userOrId.name,
-          email: userOrId.email,
-          role: userOrId.role,
-          tenantId: userOrId.tenantId,
-          customerId: userOrId.customerId,
-          employeeId: userOrId.employeeId,
-        }
+        id: userOrId._id || userOrId.id,
+        name: userOrId.name,
+        email: userOrId.email,
+        role: userOrId.role,
+        tenantId: userOrId.tenantId,
+        customerId: userOrId.customerId,
+        employeeId: userOrId.employeeId,
+      }
       : { id: userOrId };
 
   return jwt.sign(payload, process.env.JWT_SECRET, {
@@ -88,6 +89,15 @@ exports.registerTenant = async (req, res) => {
  * User Login
  * POST /api/v1/auth/login
  */
+exports.getPortalCompanies = async (req, res) => {
+  try {
+    const companies = await Tenant.find({ status: 'active' }).select('_id name slug').sort({ name: 1 }).lean();
+    return res.status(200).json({ success: true, data: companies });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.login = async (req, res) => {
   try {
     const { email, password, managerSecretKey, companyId } = req.body;
@@ -108,9 +118,8 @@ exports.login = async (req, res) => {
       if (!tenant) {
         return res.status(403).json({ success: false, message: 'Selected company is not active.' });
       }
-      if (!companyMasterKey || String(tenant.masterKey || '').trim() !== companyMasterKey) {
-        return res.status(403).json({ success: false, message: 'Invalid Company Master / Security Key.' });
-      }
+      // Customer portal accounts can select their workspace without exposing
+      // the company's staff security key. Staff key validation happens below.
     } else if (companyMasterKey) {
       // Keep compatibility with clients that send the company key without a company ID.
       tenant = await Tenant.findOne({ masterKey: companyMasterKey, status: 'active' }).select('_id masterKey').lean();
@@ -120,7 +129,40 @@ exports.login = async (req, res) => {
     }
 
     const userQuery = { email: email.toLowerCase(), ...(tenant ? { tenantId: tenant._id } : {}) };
-    const user = await User.findOne(userQuery).select('+password').populate('customerId');
+    if (!tenant && !companyMasterKey) {
+      const portalIdentityCount = await User.countDocuments({ email: email.toLowerCase(), role: 'Customer Portal User' });
+      if (portalIdentityCount > 1) {
+        return res.status(409).json({ success: false, message: 'This customer account belongs to multiple company workspaces. Enter the Company Access Key to open the correct workspace.' });
+      }
+    }
+    let user = await User.findOne(userQuery).select('+password').populate('customerId');
+
+    // A customer can use one portal identity in multiple companies. A valid
+    // company access key plus their existing password links the session to the
+    // matching tenant-scoped CRM customer record without crossing tenant data.
+    if (!user && tenant) {
+      const existingPortalUser = await User.findOne({ email: email.toLowerCase(), role: 'Customer Portal User' }).select('+password');
+      const targetCustomer = await Customer.findOne({ tenantId: tenant._id, email: email.toLowerCase() }).lean();
+      if (existingPortalUser && existingPortalUser.isActive && existingPortalUser.accountStatus === 'Approved' && targetCustomer && await existingPortalUser.matchPassword(password)) {
+        try {
+          user = await User.create({
+            tenantId: tenant._id,
+            name: existingPortalUser.name,
+            email: email.toLowerCase(),
+            password,
+            mobile: targetCustomer.mobile || existingPortalUser.mobile,
+            role: 'Customer Portal User',
+            customerId: targetCustomer._id,
+            permissions: ['view', 'create', 'export'],
+            accountStatus: 'Approved',
+          });
+          await user.populate('customerId');
+        } catch (linkError) {
+          if (linkError.code !== 11000) throw linkError;
+          user = await User.findOne(userQuery).select('+password').populate('customerId');
+        }
+      }
+    }
 
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password credentials' });
@@ -144,7 +186,7 @@ exports.login = async (req, res) => {
     }
 
     const requiresCompanyKey = !['Owner', 'Business Owner', 'Super Admin', 'Customer Portal User'].includes(user.role);
-    if (requiresCompanyKey && !companyMasterKey) {
+    if (requiresCompanyKey && (!companyMasterKey || !tenant || String(tenant.masterKey || '').trim() !== companyMasterKey)) {
       return res.status(403).json({ success: false, message: 'Company Master Key is required for staff login.' });
     }
 
@@ -187,62 +229,52 @@ exports.login = async (req, res) => {
  */
 exports.registerCustomer = async (req, res) => {
   try {
-    const { name, companyName, email, password, mobile, city, address, gstNumber } = req.body;
+    const { name, companyName, email, password, mobile, city, address, gstNumber, companyId } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, message: 'Please provide name, email, and password.' });
     }
 
-    // Default tenant caching / rapid lookup
+    const normalizedEmail = email.toLowerCase().trim();
     let tenant;
-    if (isOwnerSignup) {
-      const mKey = String(companyMasterKey || '').trim();
-      if (!mKey) {
-        return res.status(400).json({ success: false, message: 'Please set a Company Master Key for your organization.' });
+    if (companyId && !/^[a-f\d]{24}$/i.test(String(companyId))) {
+      return res.status(400).json({ success: false, message: 'Select a valid company workspace.' });
+    }
+    if (companyId) {
+      tenant = await Tenant.findOne({ _id: companyId, status: 'active' }).lean();
+      if (!tenant) return res.status(403).json({ success: false, message: 'Selected company workspace is not active.' });
+    }
+    if (!tenant) {
+      const matchingCustomerTenants = await Customer.find({ email: normalizedEmail }).select('tenantId').lean();
+      const tenantIds = [...new Set(matchingCustomerTenants.map((record) => String(record.tenantId)))];
+      if (tenantIds.length > 1) {
+        return res.status(409).json({ success: false, message: 'This email is linked to more than one company. Select the company workspace to continue.' });
       }
-      const keyTaken = await Tenant.findOne({ masterKey: mKey }).select('_id').lean();
-      if (keyTaken) {
-        return res.status(400).json({ success: false, message: 'This Company Master Key is already in use. Choose another key.' });
-      }
-      const slugBase = String(companyName || name || 'company').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24);
-      tenant = await Tenant.create({
-        name: companyName || `${name} Enterprise`,
-        slug: `${slugBase}-${Date.now().toString().slice(-5)}`,
-        masterKey: mKey,
-        gstin: gstin || '',
-        industry: industry || 'Enterprise Services',
-        address: address || '',
-        officialEmail: email.toLowerCase(),
-        officialMobile: mobile || '',
-      });
-    } else if (companyMasterKey && String(companyMasterKey).trim()) {
-      tenant = await Tenant.findOne({ masterKey: String(companyMasterKey).trim() }).lean();
-      if (!tenant) {
-        return res.status(403).json({ success: false, message: 'Invalid Company Master Key. Please check with your Business Owner.' });
-      }
-    } else {
-      tenant = await Tenant.findOne().lean();
+      tenant = tenantIds.length === 1
+        ? await Tenant.findById(tenantIds[0]).lean()
+        : await Tenant.findOne().lean();
       if (!tenant) {
         tenant = await Tenant.create({ name: 'Balaji Enterprise', slug: 'balaji' });
       }
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() }).select('_id').lean();
+    const existingUser = await User.findOne({ tenantId: tenant._id, email: normalizedEmail }).select('_id').lean();
     if (existingUser) {
-      return res.status(400).json({ success: false, message: 'An account with this email already exists.' });
+      return res.status(400).json({ success: false, message: 'An account with this email already exists in the selected company.' });
     }
 
     // High performance sequential customer identifier
     const autoId = `CUST-${Date.now().toString().slice(-6)}`;
 
-    // Create isolated customer profile
-    const Customer = require('../models/Customer');
-    const customer = await Customer.create({
+    // Attach the portal identity to the existing tenant CRM customer record
+    // whenever Sales already created one for this email.
+    let customer = await Customer.findOne({ tenantId: tenant._id, email: normalizedEmail });
+    if (!customer) customer = await Customer.create({
       tenantId: tenant._id,
       customerId: autoId,
       name,
       companyName: companyName || `${name} Corp`,
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       mobile: mobile,
       gstNumber: gstNumber || '',
       status: 'Active',

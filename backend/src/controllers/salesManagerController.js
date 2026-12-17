@@ -5,7 +5,8 @@ const SalesLead = require('../models/SalesLead');
 const SalesDeal = require('../models/SalesDeal');
 const Customer = require('../models/Customer');
 const Quotation = require('../models/Quotation');
-const { Meeting, Task } = require('../models/CRMOperations');
+const SupportTicket = require('../models/SupportTicket');
+const { Meeting, Task, Activity } = require('../models/CRMOperations');
 const { FollowUp, CallLog, EmployeeNotification } = require('../models/SalesWorkspaceAssets');
 
 const isToday = (dt) => {
@@ -102,6 +103,12 @@ exports.getManagerDashboard = async (req, res) => {
     ]);
 
     const executives = teamUsers.filter((u) => u.role !== 'Sales Manager');
+    const tickets = await SupportTicket.find({ tenantId, $or: [{ customer: { $in: customers.map((customer) => customer._id) } }, { assignedTo: { $in: teamIds } }] })
+      .populate('customer', 'name companyName customerId email mobile')
+      .populate('assignedTo', 'name employeeId role reportingManagerName')
+      .sort({ updatedAt: -1 })
+      .limit(300)
+      .lean();
 
     // Enrich each team member with live DB metrics
     const teamMembers = executives.map((emp) => {
@@ -200,6 +207,7 @@ exports.getManagerDashboard = async (req, res) => {
         followUps,
         meetings,
         calls,
+        tickets,
       },
     });
   } catch (err) {
@@ -266,7 +274,7 @@ exports.reviewQuotation = async (req, res) => {
     if (!quotation) return res.status(404).json({ success: false, message: 'Quotation not found.' });
 
     if (decision === 'approve') {
-      const populated = await Quotation.findOne({ _id: req.params.id, tenantId: req.tenantId }).populate('customer', 'name companyName phone email').lean();
+      const populated = await Quotation.findOne({ _id: req.params.id, tenantId: req.tenantId }).populate('customer', 'name companyName mobile phone email').lean();
       quotation.status = 'Sent';
       quotation.approvedBy = req.user._id;
       quotation.approvedAt = new Date();
@@ -275,7 +283,7 @@ exports.reviewQuotation = async (req, res) => {
       await quotation.save();
 
       const cust = populated?.customer || {};
-      const phone = cust.phone || '';
+      const phone = cust.mobile || cust.phone || '';
       const email = cust.email || '';
       if (quotation.createdBy) {
         await EmployeeNotification.create({
@@ -284,11 +292,20 @@ exports.reviewQuotation = async (req, res) => {
           category: 'Customer',
           relatedType: 'Quotation',
           relatedId: quotation._id.toString(),
-          title: `Quotation ${quotation.quotationNumber} Approved & Sent to Client`,
-          message: `${req.user.name} approved quotation ${quotation.quotationNumber} for customer ${cust.companyName || cust.name || 'Valued Client'} and sent it directly to the client (Phone: ${phone || 'N/A'}, Email: ${email || 'N/A'}).`,
+          title: `Quotation ${quotation.quotationNumber} Approved & Published`,
+          message: `${req.user.name} approved quotation ${quotation.quotationNumber} for customer ${cust.companyName || cust.name || 'Valued Client'}. It is available in the customer portal${phone || email ? ` (Phone: ${phone || 'N/A'}, Email: ${email || 'N/A'})` : ''}.`,
           isRead: false,
         });
       }
+      await Activity.create({
+        tenantId: req.tenantId,
+        customer: quotation.customer,
+        type: 'Quotation',
+        title: `Quotation ${quotation.quotationNumber} approved and shared`,
+        description: `Your quotation ${quotation.quotationNumber} (${quotation.title || 'Commercial proposal'}) has been approved and is now available in your customer portal.`,
+        metadata: { quotationId: quotation._id.toString(), quotationNumber: quotation.quotationNumber, channel: 'portal' },
+        performedBy: req.user._id,
+      });
     } else if (decision === 'reject') {
       if (!reason || !String(reason).trim()) {
         return res.status(400).json({ success: false, message: 'Rejection reason is mandatory.' });
@@ -301,7 +318,7 @@ exports.reviewQuotation = async (req, res) => {
 
     await quotation.save();
 
-    if (quotation.createdBy) {
+    if (quotation.createdBy && decision !== 'approve') {
       await EmployeeNotification.create({
         tenantId: req.tenantId,
         employee: quotation.createdBy,

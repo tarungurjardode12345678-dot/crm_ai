@@ -32,13 +32,13 @@ export const FinancialTrendGraph: React.FC<FinancialTrendGraphProps> = ({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   // Baseline figures in Thousands (k) - Mirroring Android exact calculation
-  const effectiveTotal = totalDealValue > 0 ? totalDealValue : 150000;
-  const effectivePaid = totalPaidAmount > 0 ? totalPaidAmount : 105000;
+  const effectiveTotal = totalDealValue || 0;
+  const effectivePaid = totalPaidAmount || 0;
   const effectivePending = pendingAmount > 0 ? pendingAmount : Math.max(0, effectiveTotal - effectivePaid);
 
-  const dealValueK = Math.max(1, Math.round(effectiveTotal / 1000));
-  const paidValueK = Math.max(0, Math.round(effectivePaid / 1000));
-  const pendingK = Math.max(0, Math.round(effectivePending / 1000));
+  const dealValueK = Math.round(effectiveTotal / 1000);
+  const paidValueK = Math.round(effectivePaid / 1000);
+  const pendingK = Math.round(effectivePending / 1000);
 
   // Compute Timeframe datasets dynamically based on real live totals
   let data: BarData[] = [];
@@ -90,7 +90,7 @@ export const FinancialTrendGraph: React.FC<FinancialTrendGraphProps> = ({
 
   // Dynamic maximum ceiling for proportional bars
   const maxVal = Math.max(...data.map(d => Math.max(d.invoiced, d.collected)), 10);
-  const realizedPercent = Math.min(100, Math.round((paidValueK / dealValueK) * 100));
+  const realizedPercent = dealValueK > 0 ? Math.min(100, Math.round((paidValueK / dealValueK) * 100)) : 0;
 
   return (
     <div 

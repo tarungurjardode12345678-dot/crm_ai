@@ -5,7 +5,7 @@ const SalesLead = require('../models/SalesLead');
 const SalesDeal = require('../models/SalesDeal');
 const SupportTicket = require('../models/SupportTicket');
 const SalesQuotation = require('../models/Quotation');
-const { FollowUp: SalesFollowUp, CallLog: SalesCallLog, SalesConversation } = require('../models/SalesWorkspaceAssets');
+const { FollowUp: SalesFollowUp, CallLog: SalesCallLog, SalesConversation, EmployeeNotification } = require('../models/SalesWorkspaceAssets');
 const BusinessAdminConfig = require('../models/BusinessAdminConfig');
 const { Task } = require('../models/CRMOperations');
 
@@ -15,14 +15,14 @@ async function getOrCreateConfig(tenantId) {
     cfg = await BusinessAdminConfig.create({
       tenantId,
       departments: [
-        { name: 'Enterprise Sales', code: 'ENT-SLS', headName: 'Vikram Mehta', status: 'Active' },
+        { name: 'Enterprise Sales', code: 'ENT-SLS', headName: 'Company Owner', status: 'Active' },
         { name: 'Customer Success', code: 'CS-DESK', headName: 'Support Lead', status: 'Active' },
       ],
       teams: [
-        { name: 'Inbound & Portal Team', department: 'Enterprise Sales', managerName: 'Vikram Mehta', capacity: 15, status: 'Active' },
+        { name: 'Inbound & Portal Team', department: 'Enterprise Sales', managerName: 'Company Owner', capacity: 15, status: 'Active' },
       ],
       branches: [
-        { name: 'Headquarters', city: 'Mumbai', managerName: 'Vikram Mehta', status: 'Active' },
+        { name: 'Headquarters', city: 'Mumbai', managerName: 'Company Owner', status: 'Active' },
       ],
     });
   }
@@ -32,7 +32,7 @@ async function getOrCreateConfig(tenantId) {
 exports.getAdminDashboard = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const [tenant, users, customers, leads, deals, quotes, followUps, tasks, calls, tickets, conversations, config] = await Promise.all([
+    const [tenant, users, customers, leads, deals, quotes, followUps, tasks, calls, tickets, conversations, initialNotifications, config] = await Promise.all([
       Tenant.findById(tenantId).select('name slug').lean(),
       User.find({ tenantId }).select('-password').sort({ createdAt: -1 }).lean(),
       Customer.find({ tenantId }).populate('assignedEmployee', 'name employeeId role reportingManagerName department').sort({ createdAt: -1 }).lean(),
@@ -44,8 +44,40 @@ exports.getAdminDashboard = async (req, res) => {
       SalesCallLog.find({ tenantId }).lean(),
       SupportTicket.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
       SalesConversation.find({ tenantId }).populate('employee', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').populate('lead', 'leadId customerName companyName').sort({ lastMessageAt: -1 }).lean(),
+      EmployeeNotification.find({ tenantId, employee: req.user._id }).sort({ createdAt: -1 }).lean(),
       getOrCreateConfig(tenantId),
     ]);
+
+    // Backfill recent unassigned portal enquiries once so leads received before
+    // the notification inbox was enabled are still visible to this admin.
+    const catchUpLeads = leads.filter((lead) =>
+      lead.sourcePlatform === 'Customer Portal'
+      && !lead.assignedManagerId
+      && !lead.assignedTo
+      && Date.now() - new Date(lead.createdAt || 0).getTime() <= 30 * 24 * 60 * 60 * 1000
+    );
+    if (catchUpLeads.length) {
+      await EmployeeNotification.bulkWrite(catchUpLeads.map((lead) => ({
+        updateOne: {
+          filter: { tenantId, employee: req.user._id, relatedType: 'SalesLead', relatedId: String(lead._id) },
+          update: { $setOnInsert: {
+            tenantId,
+            employee: req.user._id,
+            notifId: `ENQ-${lead._id}-${req.user._id}`,
+            category: 'Lead',
+            title: 'New customer enquiry received',
+            message: `${lead.customerName} submitted “${lead.productInterestedIn}”. Assign it to a sales manager to begin follow-up.`,
+            relatedType: 'SalesLead',
+            relatedId: String(lead._id),
+            isRead: false,
+          } },
+          upsert: true,
+        },
+      })), { ordered: false });
+    }
+    const notifications = catchUpLeads.length
+      ? await EmployeeNotification.find({ tenantId, employee: req.user._id }).sort({ createdAt: -1 }).lean()
+      : initialNotifications;
 
     const activeUsers = users.filter((u) => u.isActive !== false && u.accountStatus !== 'Suspended').length;
     const salesExecs = users.filter((u) => ['Sales Executive', 'Sales Employee'].includes(u.role));
@@ -98,6 +130,8 @@ exports.getAdminDashboard = async (req, res) => {
         quotes,
         tickets,
         conversations,
+        notifications,
+        unreadNotifications: notifications.filter((n) => !n.isRead).length,
         followUps,
         tasks,
         config,
@@ -108,10 +142,36 @@ exports.getAdminDashboard = async (req, res) => {
   }
 };
 
+exports.markAdminNotificationRead = async (req, res) => {
+  try {
+    const notification = await EmployeeNotification.findOneAndUpdate(
+      { _id: req.params.notificationId, tenantId: req.tenantId, employee: req.user._id },
+      { $set: { isRead: true } },
+      { new: true }
+    ).lean();
+    if (!notification) return res.status(404).json({ success: false, message: 'Notification not found.' });
+    return res.status(200).json({ success: true, data: notification });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.markAllAdminNotificationsRead = async (req, res) => {
+  try {
+    const result = await EmployeeNotification.updateMany(
+      { tenantId: req.tenantId, employee: req.user._id, isRead: false },
+      { $set: { isRead: true } }
+    );
+    return res.status(200).json({ success: true, data: { markedRead: result.modifiedCount } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.createUserByAdmin = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const { name, email, password, mobile, role, designation, department, monthlySalesTarget } = req.body;
+    const { name, email, password, mobile, role, designation, department, monthlySalesTarget, reportingManagerId, reportingManagerName } = req.body;
     if (!name || !email || !password || !role) {
       return res.status(400).json({ success: false, message: 'Name, email, password, and role are required.' });
     }
@@ -134,6 +194,8 @@ exports.createUserByAdmin = async (req, res) => {
       employeeId: empCode,
       designation: designation || role,
       department: department || 'Enterprise Sales',
+      reportingManagerId: reportingManagerId || undefined,
+      reportingManagerName: reportingManagerName || undefined,
       monthlySalesTarget: Number(monthlySalesTarget) || 500000,
       accountStatus: 'Approved',
       isActive: true,

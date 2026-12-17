@@ -548,302 +548,70 @@ export const EnquiryDeskView: React.FC<EnquiryDeskViewProps> = ({
           onAction={onOpenEnquiryModal}
         />
       ) : (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: filteredTickets.length === 1 ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(460px, 1fr))',
-          gap: '20px'
-        }}>
-          {filteredTickets.map((tck: any) => {
-            const parsed = parseEnquiryDetails(tck.description);
-            const industryName = parsed?.details?.['Target Industry'];
-            const displayTitle = cleanDisplayTitle(tck.subject || tck.title, industryName);
-            const isResolved = tck.status === 'Resolved';
-            const isInProgress = tck.status === 'In Progress';
-            const isUrgent = ['urgent', 'critical', 'high'].includes((tck.priority || '').toLowerCase());
-
-            return (
-              <div
-                key={tck._id}
-                className="enquiry-card-anim"
-                style={{
-                  background: 'linear-gradient(180deg, #FFFFFF 0%, #FDFBFD 100%)',
-                  borderRadius: '20px',
-                  padding: '24px 26px',
-                  border: '1px solid #EEDCE8',
-                  boxShadow: '0 6px 22px rgba(62, 16, 62, 0.05)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  position: 'relative',
-                  overflow: 'hidden'
-                }}
-              >
-                {/* Top Luxury Gradient Accent Line */}
-                <div style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: '4px',
-                  background: isResolved
-                    ? 'linear-gradient(90deg, #16A36A 0%, #34D399 100%)'
-                    : isUrgent
-                    ? 'linear-gradient(90deg, #803160 0%, #E11D48 55%, #B58A45 100%)'
-                    : 'linear-gradient(90deg, #2563EB 0%, #803160 100%)'
-                }} />
-
-                <div>
-                  {/* Card Header: Title, Ref & Status Badges */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '14px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '220px' }}>
-                      <div style={{
-                        width: '44px',
-                        height: '44px',
-                        borderRadius: '12px',
-                        background: isUrgent
-                          ? 'linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%)'
-                          : 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',
-                        border: isUrgent ? '1px solid #FECDD3' : '1px solid #BFDBFE',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: isUrgent ? '#E11D48' : '#2563EB',
-                        flexShrink: 0
-                      }}>
-                        <MessageSquarePlus size={20} />
+        <div style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 8px 24px rgba(15, 23, 42, 0.04)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '880px', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ background: 'linear-gradient(90deg, #FDF2F8, #F5F3FF)', borderBottom: '2px solid #E2E8F0', textAlign: 'left', color: '#4A154B', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <th style={{ padding: '14px 16px' }}>Enquiry / Ref</th>
+                <th style={{ padding: '14px 14px' }}>Industry &amp; Scope</th>
+                <th style={{ padding: '14px 14px' }}>Organization</th>
+                <th style={{ padding: '14px 14px' }}>Budget &amp; Timeline</th>
+                <th style={{ padding: '14px 14px' }}>Status</th>
+                <th style={{ padding: '14px 14px' }}>Priority</th>
+                <th style={{ padding: '14px 16px', textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTickets.map((tck: any, idx: number) => {
+                const parsed = parseEnquiryDetails(tck.description);
+                const industryName = parsed?.details?.['Target Industry'] || '—';
+                const scopeName = parsed?.details?.['Service Scope'] || '—';
+                const orgName = parsed?.details?.['Organization'] || '—';
+                const budget = parsed?.details?.['Budget Allocation'] || '—';
+                const timeline = parsed?.details?.['Target Delivery'] || '—';
+                const displayTitle = cleanDisplayTitle(tck.subject || tck.title, industryName);
+                const isResolved = tck.status === 'Resolved';
+                const isInProgress = tck.status === 'In Progress';
+                const isUrgent = ['urgent', 'critical', 'high'].includes((tck.priority || '').toLowerCase());
+                return (
+                  <tr key={tck._id || tck.id} style={{ borderBottom: '1px solid #F1F5F9', background: idx % 2 ? '#FAFAFC' : '#FFFFFF' }}>
+                    <td style={{ padding: '14px 16px' }}>
+                      <div style={{ fontWeight: 800, color: '#0F172A' }}>{displayTitle}</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>Ref: {tck.ticketId || '—'} · {formatEnquiryDate(tck.createdAt)}</div>
+                    </td>
+                    <td style={{ padding: '14px 14px' }}>
+                      <div style={{ fontWeight: 700, color: '#1E293B' }}>{industryName}</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>{scopeName}</div>
+                    </td>
+                    <td style={{ padding: '14px 14px', fontWeight: 700, color: '#334155' }}>{orgName}</td>
+                    <td style={{ padding: '14px 14px' }}>
+                      <div style={{ fontWeight: 800, color: '#047857' }}>{budget}</div>
+                      <div style={{ fontSize: '11.5px', color: '#B45309', marginTop: '2px' }}>{timeline}</div>
+                    </td>
+                    <td style={{ padding: '14px 14px' }}>
+                      <span style={{ padding: '4px 10px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 800, background: isResolved ? '#ECFDF5' : isInProgress ? '#EFF6FF' : '#FFF1F2', color: isResolved ? '#047857' : isInProgress ? '#1D4ED8' : '#BE123C' }}>{tck.status || 'Open'}</span>
+                    </td>
+                    <td style={{ padding: '14px 14px' }}>
+                      <span style={{ padding: '4px 10px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 800, background: isUrgent ? '#FEF3C7' : '#F1F5F9', color: isUrgent ? '#92400E' : '#475569' }}>{tck.priority || 'Medium'}</span>
+                    </td>
+                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: '8px' }}>
+                        <button type="button" onClick={() => handleStartEdit(tck)} title="Edit Enquiry Scope" style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#92400E', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Edit3 size={13} /> Edit
+                        </button>
+                        <button type="button" onClick={() => handleDelete(tck._id || tck.id, displayTitle)} title="Delete Enquiry Record" style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #FECDD3', background: '#FFF1F2', color: '#BE123C', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Trash2 size={13} /> Delete
+                        </button>
                       </div>
-
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '17px', fontWeight: 900, color: '#0F172A', letterSpacing: '-0.2px' }}>
-                            {displayTitle}
-                          </span>
-                          {industryName && (
-                            <span style={{
-                              backgroundColor: '#EFF6FF',
-                              border: '1px solid #BFDBFE',
-                              color: '#1D4ED8',
-                              fontSize: '10.5px',
-                              fontWeight: 800,
-                              padding: '2px 9px',
-                              borderRadius: '8px'
-                            }}>
-                              {industryName}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginTop: '3px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <span>
-                            Ref: <strong style={{ color: '#803160' }}>{tck.ticketNumber || tck.ticketId}</strong>
-                          </span>
-                          <span>•</span>
-                          <span>Logged {formatEnquiryDate(tck.createdAt)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                      <span style={{
-                        backgroundColor: isResolved ? '#ECFDF5' : isInProgress ? '#FEF3C7' : '#FFF1F2',
-                        border: isResolved ? '1px solid #A7F3D0' : isInProgress ? '1px solid #FDE68A' : '1px solid #FECDD3',
-                        color: isResolved ? '#059669' : isInProgress ? '#B45309' : '#E11D48',
-                        padding: '4px 11px',
-                        borderRadius: '20px',
-                        fontSize: '11px',
-                        fontWeight: 800,
-                        display: 'flex',
-                        alignItems: 'center'
-                      }}>
-                        <span
-                          className="pulse-status-dot"
-                          style={{ backgroundColor: isResolved ? '#059669' : isInProgress ? '#D97706' : '#E11D48' }}
-                        />
-                        {tck.status || 'Open'}
-                      </span>
-                      <span style={{
-                        background: 'linear-gradient(135deg, #FAF5EA 0%, #F5E8CD 100%)',
-                        border: '1px solid #E8D5B0',
-                        color: '#92400E',
-                        padding: '4px 11px',
-                        borderRadius: '20px',
-                        fontSize: '11px',
-                        fontWeight: 800
-                      }}>
-                        {tck.priority || 'Medium'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Structured Executive Meta Tiles */}
-                  {parsed && parsed.details && Object.keys(parsed.details).length > 0 ? (
-                    <div style={{
-                      backgroundColor: '#FAF7F9',
-                      border: '1px solid #EFE4EC',
-                      borderRadius: '14px',
-                      padding: '14px 16px',
-                      margin: '12px 0',
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-                      gap: '12px',
-                      fontSize: '12px'
-                    }}>
-                      {parsed.details['Target Industry'] && (
-                        <div style={{ backgroundColor: '#FFFFFF', padding: '10px 12px', borderRadius: '10px', border: '1px solid #F1E8EE' }}>
-                          <span style={{ color: '#64748B', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, fontSize: '10.5px', textTransform: 'uppercase' }}>
-                            <Building2 size={12} color="#2563EB" /> Target Industry
-                          </span>
-                          <strong style={{ color: '#0F172A', fontSize: '12.5px', display: 'block', marginTop: '3px' }}>
-                            {parsed.details['Target Industry']}
-                          </strong>
-                        </div>
-                      )}
-                      {parsed.details['Scope'] && (
-                        <div style={{ backgroundColor: '#FFFFFF', padding: '10px 12px', borderRadius: '10px', border: '1px solid #F1E8EE' }}>
-                          <span style={{ color: '#64748B', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, fontSize: '10.5px', textTransform: 'uppercase' }}>
-                            <Layers size={12} color="#7C3AED" /> Service Scope
-                          </span>
-                          <strong style={{ color: '#0F172A', fontSize: '12.5px', display: 'block', marginTop: '3px' }}>
-                            {parsed.details['Scope']}
-                          </strong>
-                        </div>
-                      )}
-                      {parsed.details['Contact Person'] && (
-                        <div style={{ backgroundColor: '#FFFFFF', padding: '10px 12px', borderRadius: '10px', border: '1px solid #F1E8EE' }}>
-                          <span style={{ color: '#64748B', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, fontSize: '10.5px', textTransform: 'uppercase' }}>
-                            <User size={12} color="#803160" /> Lead Contact
-                          </span>
-                          <strong style={{ color: '#3E103E', fontSize: '12.5px', display: 'block', marginTop: '3px' }}>
-                            {parsed.details['Contact Person']}
-                          </strong>
-                        </div>
-                      )}
-                      {parsed.details['Company'] && (
-                        <div style={{ backgroundColor: '#FFFFFF', padding: '10px 12px', borderRadius: '10px', border: '1px solid #F1E8EE' }}>
-                          <span style={{ color: '#64748B', display: 'block', fontWeight: 700, fontSize: '10.5px', textTransform: 'uppercase' }}>
-                            Organization
-                          </span>
-                          <strong style={{ color: '#0F172A', fontSize: '12.5px', display: 'block', marginTop: '3px' }}>
-                            {parsed.details['Company']}
-                          </strong>
-                        </div>
-                      )}
-                      {parsed.details['Budget'] && (
-                        <div style={{ backgroundColor: '#ECFDF5', padding: '10px 12px', borderRadius: '10px', border: '1px solid #A7F3D0' }}>
-                          <span style={{ color: '#065F46', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '10.5px', textTransform: 'uppercase' }}>
-                            <IndianRupee size={12} color="#059669" /> Budget Allocation
-                          </span>
-                          <strong style={{ color: '#047857', fontSize: '14px', fontWeight: 900, display: 'block', marginTop: '3px' }}>
-                            {parsed.details['Budget']}
-                          </strong>
-                        </div>
-                      )}
-                      {parsed.details['Timeline'] && (
-                        <div style={{ backgroundColor: '#FAF5EA', padding: '10px 12px', borderRadius: '10px', border: '1px solid #E8D5B0' }}>
-                          <span style={{ color: '#92400E', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 800, fontSize: '10.5px', textTransform: 'uppercase' }}>
-                            <Clock size={12} color="#B58A45" /> Target Delivery
-                          </span>
-                          <strong style={{ color: '#92400E', fontSize: '13px', fontWeight: 900, display: 'block', marginTop: '3px' }}>
-                            {parsed.details['Timeline']}
-                          </strong>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-
-                  {/* Requirements Note */}
-                  <div style={{ marginTop: '10px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: '#803160', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <FileText size={12} color="#803160" /> Requirement Brief
-                    </span>
-                    <div style={{
-                      fontSize: '13px',
-                      color: '#1E293B',
-                      lineHeight: '1.55',
-                      margin: '6px 0 0',
-                      backgroundColor: '#FCFAFC',
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1px solid #F0E4EC',
-                      borderLeft: '3.5px solid #803160',
-                      fontWeight: 500
-                    }}>
-                      {parsed?.reqText || tck.description || 'Detailed specifications logged with assigned technical manager.'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Footer Info & CRUD Action Buttons (Edit & Delete) */}
-                <div style={{
-                  borderTop: '1px solid #F2E8EE',
-                  paddingTop: '14px',
-                  marginTop: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                  fontSize: '11.5px',
-                  color: '#64748B'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#059669', fontWeight: 700 }}>
-                    <CheckCircle2 size={14} color="#16A36A" />
-                    <span>Synced in Enterprise CRM Database</span>
-                  </div>
-
-                  {/* Edit and Delete Buttons */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(tck)}
-                      className="btn-hover-lift"
-                      style={{
-                        background: 'linear-gradient(135deg, #FAF5EA 0%, #F5E8CD 100%)',
-                        border: '1px solid #E8D5B0',
-                        color: '#92400E',
-                        borderRadius: '9px',
-                        padding: '7px 14px',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px'
-                      }}
-                      title="Edit Enquiry Scope"
-                    >
-                      <Edit3 size={13} />
-                      <span>Edit Enquiry</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(tck._id, tck.subject || tck.title)}
-                      className="btn-hover-lift"
-                      style={{
-                        backgroundColor: '#FFF1F2',
-                        border: '1px solid #FECDD3',
-                        color: '#E11D48',
-                        borderRadius: '9px',
-                        padding: '7px 14px',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px'
-                      }}
-                      title="Delete Enquiry Record"
-                    >
-                      <Trash2 size={13} />
-                      <span>Delete</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
+
 
       {/* 5. EDIT ENQUIRY MODAL (Luxury Structured Form Matching Enterprise Design) */}
       {editingTicket && (

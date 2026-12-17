@@ -1668,3 +1668,134 @@ select {
   display: inline-block;
   max-width: 100%;
 }
+
+/* === Business Owner Portal: Sleek Dark Navy Sidebar & Premium Polish === */
+.owner-sidebar {
+  background: linear-gradient(180deg, #131831 0%, #171c37 65%, #12162f 100%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+.owner-sidebar input {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+.owner-sidebar input::placeholder {
+  color: #94a3b8 !important;
+}
+.owner-sidebar button {
+  color: #cbd5e1 !important;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease !important;
+}
+.owner-sidebar button:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+/* === Swap Header Gradient to Sidebar & Make Topbar Clean White === */
+.owner-sidebar {
+  background: linear-gradient(135deg, #1E1B4B 0%, #312E81 55%, #4F46E5 100%) !important;
+}
+.owner-topbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+}
+.owner-topbar h1,
+.owner-topbar h2,
+.owner-topbar b,
+.owner-topbar strong {
+  color: #1e1b4b !important;
+}
+.owner-topbar div,
+.owner-topbar span {
+  color: #64748b !important;
+}
+.owner-topbar button {
+  color: #1e1b4b !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* === Business Owner Portal: Premium Animations & Sidebar Text Fix === */
+@keyframes boFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.owner-sidebar > div:first-child strong,
+.owner-sidebar > div:first-child b {
+  color: #ffffff !important;
+}
+.owner-sidebar button:hover {
+  transform: translateX(3px);
+}
+.owner-topbar button {
+  transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+}
+.owner-topbar button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.16) !important;
+}
+main section,
+main article {
+  animation: boFadeUp 0.35s ease-out both;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+main article:hover {
+  transform: translateY(-2px);
+}
+
+/* === Fix Sidebar Contrast & Active Group Styling === */
+.owner-sidebar > div:first-child * {
+  color: #ffffff !important;
+}
+.owner-sidebar > div:first-child small,
+.owner-sidebar > div:first-child span {
+  color: #c7d2fe !important;
+}
+.owner-sidebar nav button[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+.owner-sidebar > div:last-child button {
+  background: rgba(244, 63, 94, 0.16) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
+  color: #fecdd3 !important;
+}
+.owner-sidebar > div:last-child button:hover {
+  background: rgba(244, 63, 94, 0.28) !important;
+  color: #ffffff !important;
+}
+
+/* === Royal Indigo & Gold Sidebar Polish === */
+.owner-sidebar > div:nth-child(2) {
+  background: transparent !important;
+}
+.owner-sidebar > div:nth-child(2) > div {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 10px !important;
+}
+.owner-sidebar nav button {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+.owner-sidebar nav button[style*="linear-gradient"],
+.owner-sidebar nav button[style*="#4F46E5"] {
+  background: linear-gradient(90deg, rgba(237, 202, 126, 0.24), rgba(99, 102, 241, 0.22)) !important;
+  color: #fde68a !important;
+  border-left: 3px solid #edca7e !important;
+  font-weight: 800 !important;
+}
+
+/* === Ultra-Premium Royal Midnight-Navy & Gold Sidebar === */
+.owner-sidebar {
+  background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%) !important;
+  border-right: 1px solid rgba(237, 202, 126, 0.18) !important;
+}
+.owner-sidebar > div:first-child {
+  border-bottom: 1px solid rgba(237, 202, 126, 0.14) !important;
+}
+.owner-sidebar > div:first-child small,
+.owner-sidebar > div:first-child span {
+  color: #f5d990 !important;
+}

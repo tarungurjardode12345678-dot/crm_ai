@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Tenant = require('../models/Tenant');
 const Customer = require('../models/Customer');
+const SupportTicket = require('../models/SupportTicket');
 const SalesLead = require('../models/SalesLead');
 const SalesDeal = require('../models/SalesDeal');
 const Quotation = require('../models/Quotation');
@@ -85,6 +86,7 @@ exports.getSalesDashboard = async (req, res) => {
       meetings,
       calls,
       conversations,
+      supportTickets,
       notifications,
       products
     ] = await Promise.all([
@@ -97,9 +99,44 @@ exports.getSalesDashboard = async (req, res) => {
       Meeting.find({ tenantId, assignedEmployee: empId }).populate('customer', 'name companyName').sort({ date: -1 }).limit(150).lean(),
       CallLog.find({ tenantId, employee: empId }).sort({ calledAt: -1 }).limit(150).lean(),
       SalesConversation.find({ tenantId, employee: empId }).sort({ lastMessageAt: -1 }).limit(150).lean(),
+      SupportTicket.find({ tenantId }).populate('customer', 'name companyName email mobile').sort({ updatedAt: -1 }).limit(300).lean(),
       EmployeeNotification.find({ tenantId, employee: empId }).sort({ createdAt: -1 }).limit(100).lean(),
       CatalogProduct.find({ tenantId, isAvailable: true }).limit(50).lean()
     ]);
+
+    const ticketConversations = supportTickets.map((ticket) => {
+      const messages = (ticket.replies || []).map((reply) => ({
+        _id: reply._id,
+        senderType: reply.senderRole === 'Customer' ? 'Customer' : reply.senderRole === 'AI' ? 'AI' : 'Employee',
+        senderName: reply.senderName || (reply.senderRole === 'AI' ? 'AI Assistant' : 'Customer'),
+        text: reply.message,
+        timestamp: reply.createdAt,
+        isInternalNote: Boolean(reply.isInternalNote),
+        attachment: reply.attachments?.[0] ? { name: reply.attachments[0].fileName, dataUrl: reply.attachments[0].fileUrl } : undefined,
+      }));
+      if (!messages.length && ticket.description) messages.push({ senderType: 'Customer', senderName: ticket.raisedByName || ticket.customer?.name || 'Customer', text: ticket.description, timestamp: ticket.createdAt });
+      const latest = messages[messages.length - 1];
+      return {
+        _id: `ticket:${ticket._id}`,
+        _sourceType: 'SupportTicket',
+        ticketId: ticket.ticketId,
+        conversationId: ticket.ticketId,
+        customer: ticket.customer?._id,
+        customerName: ticket.customer?.name || ticket.raisedByName || 'Customer',
+        companyName: ticket.customer?.companyName || '',
+        phone: ticket.raisedByMobile || ticket.customer?.mobile || '',
+        email: ticket.raisedByEmail || ticket.customer?.email || '',
+        platform: 'Website Inquiry',
+        isRead: true,
+        unreadCount: 0,
+        lastMessageAt: latest?.timestamp || ticket.updatedAt || ticket.createdAt,
+        lastMessagePreview: latest?.text || ticket.title,
+        messages,
+        ticketTitle: ticket.title,
+        ticketStatus: ticket.status,
+      };
+    });
+    const unifiedConversations = [...conversations, ...ticketConversations].sort((a, b) => new Date(b.lastMessageAt || b.updatedAt || 0) - new Date(a.lastMessageAt || a.updatedAt || 0));
 
     const wonDeals = deals.filter((d) => d.stage === 'Won');
     const convertedRevenue = wonDeals.reduce((sum, d) => sum + (Number(d.dealValue) || 0), 0);
@@ -190,7 +227,7 @@ exports.getSalesDashboard = async (req, res) => {
         followUps,
         meetings,
         calls,
-        conversations,
+        conversations: unifiedConversations,
         notifications,
         products
       }
@@ -706,29 +743,45 @@ exports.createSalesQuotation = async (req, res) => {
     const {
       customerId,
       customerName,
+      customerPhone,
+      customerEmail,
       leadId,
       dealId,
       title,
       validDays = 15,
       lineItems = [],
+      items = [],
       termsAndConditions,
       deliveryDetails,
       submitForApproval = false
     } = req.body;
 
-    const leadDoc = leadId && mongoose.Types.ObjectId.isValid(leadId) ? await SalesLead.findById(leadId) : null;
+    const leadDoc = leadId && mongoose.Types.ObjectId.isValid(leadId)
+      ? await SalesLead.findOne({ _id: leadId, tenantId: req.tenantId, assignedTo: req.user._id })
+      : null;
+    if (leadId && !leadDoc) return res.status(404).json({ success: false, message: 'Linked lead was not found in your assigned workspace.' });
+    if (customerId && !mongoose.Types.ObjectId.isValid(customerId)) {
+      return res.status(400).json({ success: false, message: 'Select a valid customer account for this quotation.' });
+    }
+    if (customerId && !(await Customer.exists({ _id: customerId, tenantId: req.tenantId }))) {
+      return res.status(404).json({ success: false, message: 'Selected customer account was not found in this company.' });
+    }
     const customer = await ensureCustomerForLead({
       tenantId: req.tenantId,
       userId: req.user._id,
       customerId,
       leadDoc,
-      fallbackName: customerName || 'Enterprise Client'
+      fallbackName: customerName || 'Enterprise Client',
+      fallbackPhone: customerPhone,
+      fallbackEmail: customerEmail
     });
+
+    const quoteItems = Array.isArray(lineItems) && lineItems.length ? lineItems : (Array.isArray(items) ? items : []);
 
     let subtotal = 0;
     let discountTotal = 0;
     let taxTotal = 0;
-    const processed = (lineItems.length > 0 ? lineItems : [{ product: title || 'CRM License', quantity: 1, unitPrice: 50000, discount: 0, taxPercent: 18 }]).map((item) => {
+    const processed = (quoteItems.length > 0 ? quoteItems : [{ product: title || 'CRM License', quantity: 1, unitPrice: 50000, discount: 0, taxPercent: 18 }]).map((item) => {
       const qty = Math.max(1, Number(item.quantity) || 1);
       const price = Math.max(0, Number(item.unitPrice) || 0);
       const disc = Math.min(100, Math.max(0, Number(item.discount) || 0));
@@ -761,6 +814,9 @@ exports.createSalesQuotation = async (req, res) => {
       tenantId: req.tenantId,
       quotationNumber,
       title: title || `Proposal for ${customer.companyName || customer.name}`,
+      customerName: customer.companyName || customer.name || customerName,
+      customerEmail: customer.email || customerEmail,
+      customerPhone: customer.mobile || customer.phone || customerPhone,
       preparedByName: `${req.user.name} (${req.user.designation || 'Sales Executive'})`,
       customer: customer._id,
       ...(leadDoc ? { salesLead: leadDoc._id } : {}),
@@ -828,16 +884,23 @@ exports.salesQuotationAction = async (req, res) => {
     const quotation = await Quotation.findOne({ _id: req.params.id, tenantId: req.tenantId, createdBy: req.user._id });
     if (!quotation) return res.status(404).json({ success: false, message: 'Quotation not found.' });
 
-    const { action, notes, title, customerName, items, subtotal, discountAmount, taxAmount, totalAmount, deliveryDetails, termsAndConditions } = req.body;
-    const canSendDirect = req.user.role === 'Admin' || req.user.role === 'Sales Manager' || (req.user.permissions || []).includes('approve');
-
+    const { action, notes, title, customerId, customerName, customerPhone, customerEmail, items, subtotal, discountAmount, taxAmount, totalAmount, deliveryDetails, termsAndConditions } = req.body;
     if (action === 'edit') {
       if (title !== undefined) quotation.title = title;
       if (customerName !== undefined) quotation.customerName = customerName;
-      if (Array.isArray(items)) quotation.items = items;
+      if (customerId !== undefined) {
+        if (!mongoose.Types.ObjectId.isValid(customerId)) return res.status(400).json({ success: false, message: 'Select a valid customer account.' });
+        const selectedCustomer = await Customer.findOne({ _id: customerId, tenantId: req.tenantId }).lean();
+        if (!selectedCustomer) return res.status(404).json({ success: false, message: 'Selected customer account was not found in this company.' });
+        quotation.customer = selectedCustomer._id;
+        quotation.customerName = selectedCustomer.companyName || selectedCustomer.name || customerName;
+        quotation.customerEmail = selectedCustomer.email || customerEmail;
+        quotation.customerPhone = selectedCustomer.mobile || selectedCustomer.phone || customerPhone;
+      }
+      if (Array.isArray(items)) quotation.lineItems = items;
       if (subtotal !== undefined) quotation.subtotal = subtotal;
-      if (discountAmount !== undefined) quotation.discountAmount = discountAmount;
-      if (taxAmount !== undefined) quotation.taxAmount = taxAmount;
+      if (discountAmount !== undefined) quotation.discountTotal = discountAmount;
+      if (taxAmount !== undefined) quotation.taxTotal = taxAmount;
       if (totalAmount !== undefined) quotation.totalAmount = totalAmount;
       if (deliveryDetails !== undefined) quotation.deliveryDetails = deliveryDetails;
       if (termsAndConditions !== undefined) quotation.termsAndConditions = termsAndConditions;
@@ -848,13 +911,9 @@ exports.salesQuotationAction = async (req, res) => {
       quotation.status = 'Pending Approval';
       quotation.submittedForApprovalAt = new Date();
     } else if (action === 'send_customer') {
-      if (quotation.status !== 'Approved' && !canSendDirect) {
-        return res.status(403).json({
-          success: false,
-          message: 'Manager Approval is required before sending final quotation to customer.'
-        });
-      }
       quotation.status = 'Sent';
+      quotation.sentToClientAt = new Date();
+      quotation.sentToClientBy = req.user._id;
     } else if (action === 'request_revision') {
       quotation.status = 'Revision Requested';
       quotation.revisionNotes = notes || 'Sales revision requested';
@@ -872,6 +931,17 @@ exports.salesQuotationAction = async (req, res) => {
     }
 
     await quotation.save();
+    if (action === 'send_customer') {
+      await Activity.create({
+        tenantId: req.tenantId,
+        customer: quotation.customer,
+        type: 'Quotation',
+        title: `New quotation ${quotation.quotationNumber}`,
+        description: `Quotation ${quotation.quotationNumber} (${quotation.title || 'Commercial proposal'}) is now available in your customer portal. The sales representative prepared a ${String(req.body.deliveryChannel || 'portal').toUpperCase()} delivery handoff.`,
+        metadata: { quotationId: quotation._id.toString(), quotationNumber: quotation.quotationNumber, channel: req.body.deliveryChannel || 'portal' },
+        performedBy: req.user._id,
+      });
+    }
     res.status(200).json({ success: true, data: quotation });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -946,7 +1016,7 @@ exports.updateSalesTask = async (req, res) => {
  */
 exports.createFollowUp = async (req, res) => {
   try {
-    const { leadId, customerName, phone, followUpDate, followUpTime = '11:00 AM', followUpType = 'Phone Call', note, expectedOutcome, reminderMinutes = 15 } = req.body;
+    const { leadId, customerName, phone, followUpDate, followUpTime = '11:00 AM', followUpType = 'Phone Call', note, expectedOutcome, reminderMinutes = 15, isReminder = false, reminderDays } = req.body;
     if (!customerName && !leadId) return res.status(400).json({ success: false, message: 'Customer or Lead is required.' });
 
     const leadDoc = leadId && mongoose.Types.ObjectId.isValid(leadId) ? await SalesLead.findById(leadId) : null;
@@ -964,6 +1034,8 @@ exports.createFollowUp = async (req, res) => {
       followUpDate: fDate,
       followUpTime,
       followUpType,
+      isReminder: Boolean(isReminder),
+      ...(reminderDays !== undefined && reminderDays !== '' ? { reminderDays: Math.max(0, Math.min(365, Number(reminderDays) || 0)) } : {}),
       note,
       expectedOutcome,
       reminderMinutes: Number(reminderMinutes) || 15,
@@ -1121,11 +1193,24 @@ exports.salesMeetingAction = async (req, res) => {
     const meeting = await Meeting.findOne({ _id: req.params.id, tenantId: req.tenantId, assignedEmployee: req.user._id });
     if (!meeting) return res.status(404).json({ success: false, message: 'Meeting not found.' });
 
-    const { action, date, startTime, momSummary, outcome, reason } = req.body;
+    const { action, date, startTime, endTime, title, meetingType, location, agenda, onlineMeetingLink, momSummary, outcome, reason } = req.body;
     if (action === 'reschedule') {
       if (date) meeting.date = new Date(date);
       if (startTime) meeting.startTime = startTime;
+      if (endTime) meeting.endTime = endTime;
       meeting.status = 'Rescheduled';
+    } else if (action === 'edit') {
+      if (title !== undefined) meeting.title = String(title).trim();
+      if (meetingType !== undefined) meeting.meetingType = meetingType;
+      if (date) meeting.date = new Date(date);
+      if (startTime !== undefined) meeting.startTime = startTime;
+      if (endTime !== undefined) meeting.endTime = endTime;
+      if (location !== undefined) meeting.location = location;
+      if (onlineMeetingLink !== undefined) meeting.onlineMeetingLink = onlineMeetingLink;
+      if (agenda !== undefined) {
+        meeting.description = agenda;
+        meeting.agendaItems = agenda ? [{ topic: agenda, owner: req.user.name, durationMins: 30 }] : [];
+      }
     } else if (action === 'complete') {
       meeting.status = 'Completed';
       if (momSummary) meeting.momSummary = momSummary;
@@ -1346,7 +1431,7 @@ exports.changeEmployeePassword = async (req, res) => {
  */
 exports.aiSalesAssist = async (req, res) => {
   try {
-    const { leadId, conversationId, mode = 'summary' } = req.body;
+    const { leadId, conversationId, ticketId, mode = 'summary' } = req.body;
     if (leadId && mongoose.Types.ObjectId.isValid(leadId)) {
       const lead = await SalesLead.findOne({ _id: leadId, tenantId: req.tenantId, assignedTo: req.user._id }).lean();
       if (!lead) return res.status(404).json({ success: false, message: 'Lead not found.' });
@@ -1360,6 +1445,21 @@ exports.aiSalesAssist = async (req, res) => {
           : 'Schedule a 15-minute Product Demo + follow-up reminder.';
 
       return res.status(200).json({ success: true, data: { mode, summary, draft, nextBestAction } });
+    }
+
+    if (ticketId) {
+      const ticket = await SupportTicket.findOne({ tenantId: req.tenantId, ticketId }).lean();
+      if (!ticket) return res.status(404).json({ success: false, message: 'Customer conversation not found.' });
+      const latest = [...(ticket.replies || [])].reverse().find((reply) => !reply.isInternalNote);
+      return res.status(200).json({
+        success: true,
+        data: {
+          mode,
+          summary: `${ticket.ticketId} · ${ticket.title} · ${ticket.status}. Latest customer message: "${latest?.message || ticket.description || ''}"`,
+          suggestedReply: `Hello ${ticket.raisedByName || 'there'}, thank you for contacting us about ${ticket.title}. I’m reviewing this with our team and will follow up with the next steps shortly. Regards, ${req.user.name}`,
+          nextBestAction: 'Review the customer request, confirm the relevant details, and send an accurate reply.'
+        }
+      });
     }
 
     if (conversationId && mongoose.Types.ObjectId.isValid(conversationId)) {

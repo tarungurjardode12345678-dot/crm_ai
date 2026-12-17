@@ -2,6 +2,7 @@ export type SalesNavSection =
   | 'dashboard'
   | 'leads'
   | 'customers'
+  | 'documents'
   | 'inbox'
   | 'deals'
   | 'quotations'

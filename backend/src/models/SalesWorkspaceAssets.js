@@ -28,6 +28,8 @@ const followUpSchema = new mongoose.Schema(
       ],
       default: 'Phone Call'
     },
+    isReminder: { type: Boolean, default: false, index: true },
+    reminderDays: { type: Number, min: 0, max: 365 },
     reminderMinutes: { type: Number, default: 15 },
     note: { type: String },
     expectedOutcome: { type: String },

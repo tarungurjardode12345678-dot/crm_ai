@@ -6,7 +6,10 @@ const Project = require('../models/Project');
 const SupportTicket = require('../models/SupportTicket');
 const { Meeting, Task, Activity } = require('../models/CRMOperations');
 const Customer = require('../models/Customer');
+const SalesLead = require('../models/SalesLead');
+const User = require('../models/User');
 const { CustomerDocument, CustomerContract } = require('../models/CustomerAssets');
+const { EmployeeNotification } = require('../models/SalesWorkspaceAssets');
 
 /**
  * 3. Opportunity & Lead Operations (Section 3)
@@ -18,10 +21,34 @@ const { CustomerDocument, CustomerContract } = require('../models/CustomerAssets
 exports.createOpportunity = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const { customerId, title, productInterestedIn, budget, priority, stage, expectedTimeline } = req.body;
-    const targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
+    const {
+      customerId, title, productInterestedIn, budget, priority, stage, expectedTimeline,
+      targetTenantId, contactPerson, companyName, email, mobile
+    } = req.body;
+    const isPortalEnquiry = req.user?.role === 'Customer Portal User';
+    let leadTenantId = tenantId;
+
+    // Portal enquiries must be explicitly addressed to an active company.
+    // Never trust a tenant ID from the browser without checking it here.
+    if (isPortalEnquiry) {
+      const mongoose = require('mongoose');
+      if (!targetTenantId || !mongoose.Types.ObjectId.isValid(targetTenantId)) {
+        return res.status(400).json({ success: false, message: 'Select a valid company for this enquiry.' });
+      }
+      const Tenant = require('../models/Tenant');
+      const targetTenant = await Tenant.findOne({ _id: targetTenantId, status: 'active' }).select('_id').lean();
+      if (!targetTenant) {
+        return res.status(404).json({ success: false, message: 'The selected company is unavailable. Please choose another company.' });
+      }
+      leadTenantId = targetTenant._id;
+    }
+
+    const targetCustomerId = isPortalEnquiry
+      ? req.user.customerId
       : (customerId || req.user?.customerId);
+    if (isPortalEnquiry && !targetCustomerId) {
+      return res.status(400).json({ success: false, message: 'Your customer profile could not be verified. Please contact support.' });
+    }
 
     const count = await Opportunity.countDocuments({ tenantId });
     const opportunityId = `OPP-${(count + 2001)}`;
@@ -48,38 +75,62 @@ exports.createOpportunity = async (req, res) => {
       performedBy: req.user._id
     });
 
-    // Also route customer enquiry to Sales Manager's Lead Distribution queue
-    // Customer Portal se aayi enquiry ko SalesLead collection mein save karna
-    try {
-      const SalesLead = require('../models/SalesLead');
-      const leadTenantId = req.body.targetTenantId || tenantId;
-      const cust = targetCustomerId ? await Customer.findById(targetCustomerId).lean() : null;
-      const leadCount = await SalesLead.countDocuments({ tenantId: leadTenantId });
-      await SalesLead.create({
-        tenantId: leadTenantId,
-        leadId: `LD-${leadCount + 1001}`,
-        customerName: cust?.contactName || cust?.name || req.user?.name || 'Customer Enquiry',
-        companyName: cust?.companyName || '',
-        phone: cust?.mobile || cust?.phone || req.user?.mobile || 'N/A',
-        email: cust?.email || req.user?.email || undefined,
-        source: 'Website',
-        sourcePlatform: 'Customer Portal',
-        productInterestedIn: productInterestedIn || title || 'Enterprise CRM',
-        estimatedBudget: Number(budget) || 0,
-        expectedTimeline: expectedTimeline || '',
-        businessRequirements: req.body.requirementDescription || '',
-        priority: priority || 'High',
-        leadScore: Number(budget) >= 200000 ? 85 : 72,
-        lifecycleStage: 'New',
-        assignedTo: null,
-        assignedToName: 'Unassigned',
-        slaDeadlineAt: new Date(Date.now() + 30 * 60000),
-      });
-    } catch {
-      // non-blocking
+    // Add the enquiry to the selected company's lead queue. Admin and Owner
+    // dashboards both read SalesLead records scoped to this tenant.
+    const SalesLead = require('../models/SalesLead');
+    const cust = targetCustomerId
+      ? await Customer.findOne({ _id: targetCustomerId, tenantId }).lean()
+      : null;
+    const leadCount = await SalesLead.countDocuments({ tenantId: leadTenantId });
+    const routedLead = await SalesLead.create({
+      tenantId: leadTenantId,
+      leadId: `LD-${leadCount + 1001}-${Date.now().toString().slice(-4)}`,
+      customerName: String(contactPerson || cust?.contactName || cust?.name || req.user?.name || 'Customer Enquiry').trim(),
+      companyName: String(companyName || cust?.companyName || '').trim(),
+      phone: String(mobile || cust?.mobile || cust?.phone || req.user?.mobile || '').trim(),
+      email: String(email || cust?.email || req.user?.email || '').trim().toLowerCase() || undefined,
+      source: 'Website',
+      sourcePlatform: 'Customer Portal',
+      productInterestedIn: productInterestedIn || title || 'Enterprise CRM',
+      estimatedBudget: Number(budget) || 0,
+      expectedTimeline: expectedTimeline || '',
+      businessRequirements: req.body.requirementDescription || '',
+      originalInquiryMessage: req.body.requirementDescription || '',
+      priority: priority || 'High',
+      leadScore: Number(budget) >= 200000 ? 85 : 72,
+      lifecycleStage: 'New',
+      assignedTo: null,
+      assignedToName: 'Unassigned',
+      slaDeadlineAt: new Date(Date.now() + 30 * 60000),
+    });
+
+    if (isPortalEnquiry) {
+      try {
+        const User = require('../models/User');
+        const recipients = await User.find({
+          tenantId: leadTenantId,
+          role: { $in: ['Admin', 'Business Admin', 'Owner', 'Business Owner'] },
+          isActive: { $ne: false },
+        }).select('_id').lean();
+        if (recipients.length) {
+          await EmployeeNotification.insertMany(recipients.map((recipient) => ({
+            tenantId: leadTenantId,
+            employee: recipient._id,
+            notifId: `ENQ-${routedLead._id}-${recipient._id}`,
+            category: 'Lead',
+            title: 'New customer enquiry received',
+            message: `${routedLead.customerName} submitted “${routedLead.productInterestedIn}”. Assign it to a sales manager to begin follow-up.`,
+            relatedType: 'SalesLead',
+            relatedId: String(routedLead._id),
+            isRead: false,
+          })));
+        }
+      } catch (notificationError) {
+        console.error('Admin enquiry notification could not be created:', notificationError.message);
+      }
     }
 
-    res.status(201).json({ success: true, data: opportunity });
+    res.status(201).json({ success: true, data: opportunity, message: 'Opportunity created and enquiry routed to the selected company.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -885,7 +936,11 @@ exports.replyTicket = async (req, res) => {
     const resolvedName = (senderName || req.user?.name || customerRecord?.name || 'Customer').trim();
     const resolvedMobile = (senderMobile || req.user?.mobile || ticket.raisedByMobile || customerRecord?.mobile || '').trim();
     const resolvedEmail = (req.user?.email || customerRecord?.email || '').toLowerCase();
-    const senderRole = req.user.role === 'Customer Portal User' ? 'Customer' : 'Support Executive';
+    const senderRole = req.user.role === 'Customer Portal User'
+      ? 'Customer'
+      : ['Admin', 'Business Admin', 'Owner', 'Business Owner', 'Super Admin'].includes(req.user.role)
+        ? 'Admin'
+        : 'Support Executive';
 
     ticket.replies.push({
       sender: req.user._id,
@@ -1235,7 +1290,7 @@ exports.createDocument = async (req, res) => {
     } = req.body;
 
     let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
+      ? req.user.customerId
       : (customerId || req.user?.customerId);
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
@@ -1255,11 +1310,21 @@ exports.createDocument = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Customer could not be resolved for document upload.' });
     }
 
+    const visibility = await getDocumentVisibility(req);
+    if (!visibility || !visibility.customerIds.includes(String(targetCustomerId))) {
+      return res.status(403).json({ success: false, message: 'You do not have document access for this customer.' });
+    }
+    const safeFileUrl = String(fileUrl || '').trim();
+    if (!safeFileUrl || safeFileUrl.startsWith('https://vault.crm-ai.enterprise/')) {
+      return res.status(400).json({ success: false, message: 'Upload a file or provide a real secure cloud link.' });
+    }
+    if (!safeFileUrl.startsWith('data:') && !/^https:\/\//i.test(safeFileUrl)) {
+      return res.status(400).json({ success: false, message: 'Document links must use HTTPS.' });
+    }
+
     const count = await CustomerDocument.countDocuments({ tenantId });
     const documentId = `DOC-${count + 101}`;
-    const resolvedFileUrl =
-      (fileUrl && String(fileUrl).trim()) ||
-      `https://vault.crm-ai.enterprise/files/${documentId.toLowerCase()}-${Date.now()}.${String(fileType || 'pdf').toLowerCase()}`;
+    const resolvedFileUrl = safeFileUrl;
 
     const doc = await CustomerDocument.create({
       tenantId,
@@ -1296,6 +1361,69 @@ exports.createDocument = async (req, res) => {
     res.status(201).json({ success: true, data: doc });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// The same tenant and customer scope is used for repository listing and document operations.
+async function getDocumentVisibility(req) {
+  const tenantId = req.tenantId;
+  const role = req.user?.role;
+  if (!tenantId || !role) return null;
+  let customerFilter = { tenantId, isArchived: { $ne: true } };
+  if (role === 'Customer Portal User') {
+    if (!req.user.customerId) return { customerIds: [] };
+    customerFilter._id = req.user.customerId;
+  } else if (['Admin', 'Business Admin', 'Owner', 'Business Owner'].includes(role)) {
+    // Company administrators can review all customer documents within their tenant.
+  } else if (role === 'Sales Manager') {
+    const team = await User.find({ tenantId, role: 'Sales Executive', isActive: true, reportingManagerName: req.user.name }).select('_id').lean();
+    const teamIds = team.map((member) => member._id);
+    const handledCustomers = await SalesLead.find({ tenantId, assignedEmployee: { $in: teamIds }, customer: { $exists: true, $ne: null } }).distinct('customer');
+    customerFilter.$or = [
+      { assignedEmployee: { $in: [...teamIds, req.user._id] } },
+      { _id: { $in: handledCustomers } }
+    ];
+  } else if (role === 'Sales Executive') {
+    const assignedLeads = await SalesLead.find({ tenantId, assignedEmployee: req.user._id, customer: { $exists: true, $ne: null } }).distinct('customer');
+    customerFilter.$or = [{ assignedEmployee: req.user._id }, { _id: { $in: assignedLeads } }];
+  } else {
+    return null;
+  }
+  const customers = await Customer.find(customerFilter).select('_id').lean();
+  return { customerIds: customers.map((customer) => String(customer._id)) };
+}
+
+exports.listDocuments = async (req, res) => {
+  try {
+    const visibility = await getDocumentVisibility(req);
+    if (!visibility) return res.status(403).json({ success: false, message: 'Document repository access is not permitted.' });
+    const docs = await CustomerDocument.find({ tenantId: req.tenantId, customer: { $in: visibility.customerIds } })
+      .select('-fileUrl -versionHistory.fileUrl')
+      .populate('customer', 'name companyName customerId assignedEmployee')
+      .populate('uploadedBy', 'name role email')
+      .sort({ updatedAt: -1 }).limit(1000).lean();
+    const assignedIds = [...new Set(docs.map((doc) => doc.customer?.assignedEmployee).filter(Boolean).map(String))];
+    const employees = await User.find({ _id: { $in: assignedIds }, tenantId: req.tenantId }).select('name email role').lean();
+    const employeeMap = new Map(employees.map((employee) => [String(employee._id), employee]));
+    const data = docs.map((doc) => ({ ...doc, customer: doc.customer ? { ...doc.customer, assignedEmployee: employeeMap.get(String(doc.customer.assignedEmployee)) || null } : null }));
+    return res.json({ success: true, data });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getDocument = async (req, res) => {
+  try {
+    const mongoose = require('mongoose');
+    const visibility = await getDocumentVisibility(req);
+    if (!visibility) return res.status(403).json({ success: false, message: 'Document repository access is not permitted.' });
+    const id = req.params.id;
+    const doc = await CustomerDocument.findOne({ tenantId: req.tenantId, customer: { $in: visibility.customerIds }, $or: [...(mongoose.Types.ObjectId.isValid(id) ? [{ _id: id }] : []), { documentId: id }] })
+      .populate({ path: 'customer', select: 'name companyName customerId assignedEmployee', populate: { path: 'assignedEmployee', select: 'name email role' } }).populate('uploadedBy', 'name role email');
+    if (!doc) return res.status(404).json({ success: false, message: 'Document not found.' });
+    return res.json({ success: true, data: doc });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 

@@ -8,9 +8,11 @@ import {
   ClipboardList,
   Crown,
   FileCheck2,
+  FileText,
   LayoutDashboard,
   LogOut,
   Megaphone,
+  MessageCircle,
   PhoneCall,
   RefreshCw,
   Search,
@@ -20,6 +22,8 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import SupportHealthPanel from './SupportHealthPanel';
+import DocumentsRepositoryPanel from './DocumentsRepositoryPanel';
 
 interface SalesManagerPortalProps {
   apiBaseUrl: string;
@@ -36,7 +40,9 @@ type ManagerTab =
   | 'customers'
   | 'approvals'
   | 'activities'
-  | 'announcements';
+  | 'announcements'
+  | 'inbox'
+  | 'documents';
 
 const fmtINR = (v: number) => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
 
@@ -365,6 +371,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
           { id: 'routing' as any, label: 'Lead Routing Rules', icon: Target },
           { id: 'pipeline', label: 'Team Pipeline & Deals', icon: Briefcase, badge: deals.length },
           { id: 'customers', label: 'Team Customers', icon: ShieldCheck, badge: customers.length },
+          { id: 'documents', label: 'Team Customer Documents', icon: FileText },
         ],
       },
       {
@@ -381,6 +388,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
       {
         heading: 'ACTIVITIES & COMMS',
         items: [
+          { id: 'inbox', label: 'Customer Conversations', icon: MessageCircle, badge: data?.tickets?.length || 0 },
           { id: 'calls' as any, label: 'Team Calls', icon: PhoneCall, badge: calls.length },
           { id: 'followups' as any, label: 'Team Follow-ups', icon: Target, badge: kpis.overdueFollowUps },
           { id: 'announcements', label: 'Tasks & Broadcasts', icon: Megaphone },
@@ -3401,6 +3409,9 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
           )}
 
           {/* TAB 7: TASKS & ANNOUNCEMENTS */}
+          {tab === 'inbox' && <SupportHealthPanel defaultView="chats" tickets={data?.tickets || []} customers={customers} staff={[manager, ...teamMembers]} onReply={async (ticketId, message, isInternalNote = false) => { await mgrRequest(`/crm/tickets/${ticketId}/reply`, 'POST', { message, isInternalNote }); await loadManagerDashboard(); }} />}
+          {tab === 'documents' && <DocumentsRepositoryPanel apiBaseUrl={apiBaseUrl} token={token} title="Team customer documents" />}
+
           {tab === 'announcements' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>

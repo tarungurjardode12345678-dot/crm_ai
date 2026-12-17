@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const ticketReplySchema = new mongoose.Schema({
   sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  senderRole: { type: String, enum: ['Customer', 'Support Executive', 'Admin'], default: 'Support Executive' },
+  senderRole: { type: String, enum: ['Customer', 'Support Executive', 'Admin', 'AI'], default: 'Support Executive' },
   senderName: { type: String, trim: true },
   senderMobile: { type: String, trim: true },
   senderEmail: { type: String, lowercase: true, trim: true },

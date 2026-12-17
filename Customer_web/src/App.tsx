@@ -265,6 +265,19 @@ export default function App() {
 }
   };
 
+useEffect(() => {
+  if (!authToken || !currentUser) return;
+  const refreshPortal = () => {
+    if (document.visibilityState === 'visible') void fetchDashboard(authToken, currentUser);
+  };
+  const timer = window.setInterval(refreshPortal, 30_000);
+  window.addEventListener('focus', refreshPortal);
+  return () => {
+    window.clearInterval(timer);
+    window.removeEventListener('focus', refreshPortal);
+  };
+}, [authToken, currentUser]);
+
 const handleLoginSuccess = (user: any, token: string) => {
   setCurrentUser(user);
   setAuthToken(token);
@@ -1261,6 +1274,15 @@ const handleDeleteDocument = async (id: string) => {
   };
 
 const handleCreateEnquiry = async (payload: EnquiryPayload) => {
+  if (!authToken) {
+    alert('Please sign in again before submitting an enquiry.');
+    return;
+  }
+  if (!payload.targetTenantId) {
+    alert('Please select the company you want to send this enquiry to.');
+    return;
+  }
+
   const custId = currentUser?.customerId?._id || currentUser?.customerId?.customerId || currentUser?.customerId;
   const newTck = {
     _id: `tck_${Date.now()}`,
@@ -1273,78 +1295,91 @@ const handleCreateEnquiry = async (payload: EnquiryPayload) => {
     description: `Target Industry: ${payload.industrySector}\nScope: ${payload.serviceCategory}\nContact Person: ${payload.contactPerson}\nCompany: ${payload.companyName}\nEmail: ${payload.email} | Mobile: ${payload.mobile}\nBudget: ₹${payload.estimatedBudget.toLocaleString('en-IN')}\nTimeline: ${payload.expectedTimeline}\n\nRequirements:\n${payload.requirementDescription}`
   };
 
-  const updatedTickets = [newTck, ...(data.tickets || [])];
-  setData(prev => ({
-    ...prev,
-    tickets: updatedTickets,
-    kpis: { ...prev.kpis, openTicketsCount: (prev.kpis.openTicketsCount || 0) + 1 },
-  }));
-
-  // Save to user-scoped persistent cache so enquiry NEVER removes
   const userKey = currentUser?.email || currentUser?._id || 'guest_user';
+
+  let supportTicketSaved = false;
+  try {
+    // Persist the lead first. The backend verifies the selected active company
+    // and stores the lead in that company's tenant scope.
+    const opportunityRes = await fetch(`${API_BASE_URL}/crm/opportunities`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        customerId: custId,
+        targetTenantId: payload.targetTenantId,
+        contactPerson: payload.contactPerson,
+        companyName: payload.companyName,
+        email: payload.email,
+        mobile: payload.mobile,
+        title: payload.projectTitle,
+        productInterestedIn: `${payload.serviceCategory} (${payload.industrySector})`,
+        budget: payload.estimatedBudget,
+        priority: payload.priorityLevel,
+        stage: 'New Lead',
+        expectedTimeline: payload.expectedTimeline,
+        requirementDescription: newTck.description
+      }),
+    });
+    const opportunityJson = await opportunityRes.json().catch(() => ({}));
+    if (!opportunityRes.ok || !opportunityJson.success) {
+      throw new Error(opportunityJson.message || 'Could not route this enquiry to the selected company.');
+    }
+  } catch (err) {
+    console.error('[Enquiry Dispatch Error]', err);
+    alert(err instanceof Error ? err.message : 'Enquiry could not be submitted. Please try again.');
+    return;
+  }
+
+  // Keep the customer's portal support record in their own account, separate
+  // from the lead routed into the selected company's Admin/Owner dashboards.
+  try {
+    const ticketRes = await fetch(`${API_BASE_URL}/crm/tickets`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        customerId: custId,
+        title: `[${payload.industrySector}] ${payload.projectTitle}`,
+        subject: `[${payload.industrySector}] ${payload.projectTitle}`,
+        description: newTck.description,
+        category: 'General Enquiry',
+        priority: payload.priorityLevel,
+      }),
+    });
+    const ticketJson = await ticketRes.json().catch(() => ({}));
+    if (ticketRes.ok && ticketJson.success && ticketJson.data) {
+      supportTicketSaved = true;
+      setData((prev) => ({
+        ...prev,
+        tickets: [{ ...ticketJson.data, ...newTck, _id: ticketJson.data._id }, ...(prev.tickets || [])],
+        kpis: { ...prev.kpis, openTicketsCount: (prev.kpis.openTicketsCount || 0) + 1 },
+      }));
+    }
+  } catch (err) {
+    console.warn('[Enquiry Support Ticket Sync]', err);
+  }
+
+  if (!supportTicketSaved) {
+    setData((prev) => ({
+      ...prev,
+      tickets: [newTck, ...(prev.tickets || [])],
+      kpis: { ...prev.kpis, openTicketsCount: (prev.kpis.openTicketsCount || 0) + 1 },
+    }));
+  }
+  const updatedTickets = [newTck, ...(data.tickets || [])];
   try {
     localStorage.setItem(`crm_enquiries_${userKey}`, JSON.stringify(updatedTickets));
   } catch {
-    // ignore
-  }
-
-  try {
-    if (authToken) {
-      // 1. Log Lead / Opportunity in CRM Database
-      await fetch(`${API_BASE_URL}/crm/opportunities`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          customerId: custId,
-          title: payload.projectTitle,
-          productInterestedIn: `${payload.serviceCategory} (${payload.industrySector})`,
-          budget: payload.estimatedBudget,
-          priority: payload.priorityLevel,
-          stage: 'New Lead',
-          expectedTimeline: payload.expectedTimeline,
-          requirementDescription: newTck.description
-        }),
-      });
-
-      // 2. Also register official Support Enquiry Ticket in Database
-      const ticketRes = await fetch(`${API_BASE_URL}/crm/tickets`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          customerId: custId,
-          title: `[${payload.industrySector}] ${payload.projectTitle}`,
-          subject: `[${payload.industrySector}] ${payload.projectTitle}`,
-          description: newTck.description,
-          category: 'General Enquiry',
-          priority: payload.priorityLevel,
-        }),
-      });
-
-      if (ticketRes.ok) {
-        const ticketJson = await ticketRes.json();
-        if (ticketJson.success && ticketJson.data) {
-          // Replace temporary ID with real MongoDB Atlas ObjectId
-          setData((prev) => ({
-            ...prev,
-            tickets: prev.tickets.map((t) =>
-              t._id === newTck._id ? { ...ticketJson.data, ...t, _id: ticketJson.data._id } : t
-            ),
-          }));
-        }
-      }
-    }
-  } catch (err) {
-    console.log('[Enquiry Dispatch Note]', err);
+    // ignore cache quota or privacy errors
   }
 
   setTicketModalOpen(false);
-  alert(`Enquiry Submitted Successfully!\nYour project lead for "${payload.projectTitle}" has been logged in the CRM database and routed to your dedicated account manager.`);
+  alert(`Enquiry submitted successfully!\nYour enquiry for "${payload.projectTitle}" has been routed to the selected company's Admin and Owner.${supportTicketSaved ? '' : '\nThe company has received the lead; your portal ticket could not be synchronized.'}`);
 };
 
 const handleUpdateEnquiry = async (
@@ -2159,10 +2194,10 @@ return (
                 <div className="overview-header-row">
                   <div>
                     <h2 style={{ fontSize: 'clamp(18px, 2.2vw, 22px)', fontWeight: 900, color: '#0E1828', margin: 0 }}>
-                      Financial & Relationship Health
+                      Account Overview
                     </h2>
                     <p style={{ margin: '3px 0 0', fontSize: '13px', color: '#64748B' }}>
-                      Real-time delivery status, cash flow milestones, and project sprints
+                      Your active contracts, payments, and project status at a glance.
                     </p>
                   </div>
                   <span

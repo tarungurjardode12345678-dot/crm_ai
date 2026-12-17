@@ -83,14 +83,16 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   const [reschedReason, setReschedReason] = useState('Client requested follow-up reminder');
 
   const remindersOnly = useMemo(() => {
-    return followUps.filter(
-      (f) =>
-        f.followUpType === 'Reminder' ||
-        Boolean(f.isReminder) ||
-        Boolean(f.reminderDays) ||
-        String(f.note || '').toLowerCase().includes('remind')
+    const nextFollowUpByLead = new Map(
+      leads.filter((lead) => lead.nextFollowUpAt).map((lead) => [String(lead._id), new Date(lead.nextFollowUpAt).toDateString()])
     );
-  }, [followUps]);
+    return followUps.filter((f) => {
+      const explicitlyMarked = f.followUpType === 'Reminder' || Boolean(f.isReminder) || f.reminderDays !== undefined || String(f.note || '').toLowerCase().includes('remind');
+      const linkedLeadDate = f.lead ? nextFollowUpByLead.get(String(f.lead)) : undefined;
+      const isLeadNextFollowUp = Boolean(linkedLeadDate && f.followUpDate && new Date(f.followUpDate).toDateString() === linkedLeadDate);
+      return explicitlyMarked || isLeadNextFollowUp;
+    });
+  }, [followUps, leads]);
 
   const stats = useMemo(() => {
     const active = remindersOnly.filter((f) => f.status !== 'Completed');
@@ -127,7 +129,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       const hay = `${f.followUpId || ''} ${f.leadCode || ''} ${f.customerName || ''} ${f.phone || ''} ${f.note || ''}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [followUps, search, statusFilter, daysWindow]);
+  }, [remindersOnly, search, statusFilter, daysWindow]);
 
   const handleDaysInputChange = (val: string) => {
     setRemindDays(val);
@@ -145,7 +147,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   const submitCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.customerName.trim()) return;
-    await onCreateReminder(form);
+    await onCreateReminder({ ...form, isReminder: true, reminderDays: Number(remindDays) || 0 });
     setCreateOpen(false);
     setRemindDays('3');
     setForm({

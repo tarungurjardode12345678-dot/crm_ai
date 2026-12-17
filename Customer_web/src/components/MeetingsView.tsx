@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, CheckCircle2, Clock, Copy, ExternalLink, FolderKanban, Video } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Copy, ExternalLink, FolderKanban, Video, X, UserRound } from 'lucide-react';
 import { RealIcon } from './RealIcon';
 
 export interface CreateMeetingPayload {
@@ -104,6 +104,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedMeeting, setSelectedMeeting] = useState<any | null>(null);
 
   // Schedule Meeting Modal State
   const [createOpen, setCreateOpen] = useState(false);
@@ -584,6 +585,31 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
           )}
         </div>
       ) : (
+        <>
+        <div style={{ background: '#fff', border: '1px solid #eadce4', borderRadius: 18, overflow: 'hidden', boxShadow: '0 12px 32px rgba(62,16,62,.07)' }}>
+          <div style={{ padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: 'linear-gradient(110deg,#fff 0%,#fbf5f9 100%)', borderBottom: '1px solid #f0e6ec' }}>
+            <div><strong style={{ color: '#3e103e', fontSize: 15 }}>Meeting register</strong><div style={{ color: '#64748b', fontSize: 12, marginTop: 4 }}>Select a meeting row to review its full details and available actions.</div></div>
+            <span style={{ color: '#803160', background: '#f8edf4', borderRadius: 999, padding: '6px 11px', fontSize: 12, fontWeight: 800 }}>{filteredList.length} shown</span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead><tr style={{ background: '#f7f5fa', color: '#64748b', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.06em' }}>
+                {['Meeting / project', 'Date & time', 'Host', 'Platform', 'Status', ''].map((label, i) => <th key={i} style={{ padding: '13px 16px', fontWeight: 900 }}>{label}</th>)}
+              </tr></thead>
+              <tbody>{filteredList.map((mtg) => { const st = getStatusStyle(mtg.status); return (
+                <tr key={mtg._id} tabIndex={0} role="button" aria-label={`View details for ${mtg.title || 'meeting'}`} onClick={() => setSelectedMeeting(mtg)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedMeeting(mtg); } }} style={{ cursor: 'pointer', borderTop: '1px solid #f0e8ee', background: '#fff' }}>
+                  <td style={{ padding: '15px 16px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}><span style={{ color: '#803160', fontWeight: 900, fontSize: 11 }}>{mtg.meetingId || 'MTG-SYNC'}</span><span style={{ color: '#64748b', fontSize: 11 }}>{mtg.meetingType || 'Meeting'}</span></div><strong style={{ color: '#162033', fontSize: 14 }}>{mtg.title || 'Untitled meeting'}</strong><div style={{ color: '#64748b', fontSize: 12, marginTop: 4 }}>{mtg.projectName || mtg.projectCode || mtg.requestedByName || customer?.companyName || 'Customer meeting'}</div></td>
+                  <td style={{ padding: '15px 16px', color: '#334155', fontSize: 13, whiteSpace: 'nowrap' }}><div style={{ display: 'flex', gap: 7, alignItems: 'center' }}><Calendar size={14} color="#803160"/>{formatDateLabel(mtg.date)}</div><div style={{ margin: '5px 0 0 21px', color: '#64748b' }}>{mtg.startTime || 'Time TBD'}{mtg.endTime ? ` – ${mtg.endTime}` : ''}</div></td>
+                  <td style={{ padding: '15px 16px', color: '#334155', fontSize: 13 }}><div style={{ display: 'flex', alignItems: 'center', gap: 7 }}><UserRound size={14} color="#64748b"/>{mtg.hostName || 'Host not assigned'}</div></td>
+                  <td style={{ padding: '15px 16px', color: '#334155', fontSize: 13 }}><div style={{ display: 'flex', alignItems: 'center', gap: 7 }}><Video size={14} color="#2563eb"/>{mtg.platform || mtg.location || 'Not specified'}</div></td>
+                  <td style={{ padding: '15px 16px' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.bg, color: st.text, border: `1px solid ${st.border}`, padding: '6px 10px', borderRadius: 999, fontSize: 11, fontWeight: 850 }}><i style={{ width: 7, height: 7, borderRadius: '50%', background: st.dot }}/>{mtg.status}</span></td>
+                  <td style={{ padding: '15px 16px', color: '#4f46e5', fontSize: 12, fontWeight: 850, whiteSpace: 'nowrap' }}>View details →</td>
+                </tr>
+              ); })}</tbody>
+            </table>
+          </div>
+        </div>
+        <div style={{ display: 'none' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {filteredList.map((mtg) => {
             const st = getStatusStyle(mtg.status);
@@ -1056,7 +1082,42 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             );
           })}
         </div>
+        </div>
+        </>
       )}
+
+      {selectedMeeting && (() => {
+        const mtg = selectedMeeting;
+        const st = getStatusStyle(mtg.status);
+        const isClosed = mtg.status === 'Completed' || mtg.status === 'Cancelled';
+        const closeDetails = () => setSelectedMeeting(null);
+        return <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) closeDetails(); }} style={{ position: 'fixed', inset: 0, zIndex: 1300, padding: 20, background: 'rgba(15,23,42,.58)', backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="meeting-detail-title" style={{ width: 'min(780px, 100%)', maxHeight: 'min(88vh, 900px)', overflowY: 'auto', background: '#fff', borderRadius: 20, boxShadow: '0 28px 80px rgba(15,23,42,.3)' }}>
+            <header style={{ padding: '22px 24px', color: '#fff', background: 'linear-gradient(120deg,#3e103e,#803160)', display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start' }}>
+              <div><div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><span style={{ background: 'rgba(255,255,255,.16)', color: '#fde68a', padding: '5px 9px', borderRadius: 8, fontSize: 11, fontWeight: 900 }}>{mtg.meetingId || 'MTG-SYNC'}</span><span style={{ background: st.bg, color: st.text, borderRadius: 999, padding: '5px 10px', fontSize: 11, fontWeight: 850 }}>{mtg.status}</span></div><h2 id="meeting-detail-title" style={{ margin: '12px 0 4px', fontSize: 21, lineHeight: 1.3 }}>{mtg.title || 'Meeting details'}</h2><div style={{ color: 'rgba(255,255,255,.78)', fontSize: 13 }}>{mtg.meetingType || 'Meeting'}{mtg.projectName ? ` · ${mtg.projectName}` : ''}</div></div>
+              <button type="button" aria-label="Close details" onClick={closeDetails} style={{ border: '1px solid rgba(255,255,255,.35)', borderRadius: 10, background: 'rgba(255,255,255,.12)', color: '#fff', padding: 8, cursor: 'pointer' }}><X size={18}/></button>
+            </header>
+            <div style={{ padding: 24, display: 'grid', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }}>
+                {[['Date', formatDateLabel(mtg.date)], ['Time', `${mtg.startTime || 'TBD'}${mtg.endTime ? ` – ${mtg.endTime}` : ''} (${mtg.timezone || 'IST'})`], ['Host', mtg.hostName || 'Not assigned'], ['Platform', mtg.platform || mtg.location || 'Not specified']].map(([label, value]) => <div key={label} style={{ padding: '13px 14px', borderRadius: 12, background: '#faf8fb', border: '1px solid #eee5eb' }}><div style={{ color: '#7c6b7a', fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '.06em' }}>{label}</div><div style={{ color: '#192235', fontSize: 13, fontWeight: 750, marginTop: 6 }}>{value}</div></div>)}
+              </div>
+              {mtg.description && <div style={{ padding: 15, borderRadius: 12, background: '#f8f6ff', border: '1px solid #e8e4ff' }}><strong style={{ color: '#3e103e', fontSize: 12 }}>Description</strong><p style={{ margin: '6px 0 0', color: '#475569', fontSize: 13, lineHeight: 1.6 }}>{mtg.description}</p></div>}
+              {(mtg.requestedByName || mtg.requestedByMobile || customer?.companyName) && <div style={{ color: '#475569', fontSize: 13 }}><strong>Customer:</strong> {mtg.requestedByName || customer?.name || 'Customer'}{mtg.requestedByMobile ? ` · ${mtg.requestedByMobile}` : ''}{customer?.companyName ? ` · ${customer.companyName}` : ''}</div>}
+              {Array.isArray(mtg.agendaItems) && mtg.agendaItems.length > 0 && <div style={{ padding: 15, border: '1px solid #eee5eb', borderRadius: 12 }}><strong style={{ color: '#3e103e', fontSize: 12 }}>Agenda</strong><div style={{ display: 'grid', gap: 8, marginTop: 10 }}>{mtg.agendaItems.map((a: any, i: number) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: '#334155', fontSize: 13 }}><span>{i + 1}. {a.topic}</span><span style={{ color: '#64748b', whiteSpace: 'nowrap' }}>{a.durationMins || 15} min{a.owner ? ` · ${a.owner}` : ''}</span></div>)}</div></div>}
+              {mtg.momSummary && <div style={{ padding: 15, borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13 }}><strong>Minutes & outcome</strong><p style={{ margin: '6px 0' }}>{mtg.momSummary}</p>{mtg.outcome && <strong>Outcome: {mtg.outcome}</strong>}</div>}
+              {Array.isArray(mtg.actionItems) && mtg.actionItems.length > 0 && <div style={{ padding: 15, border: '1px solid #eee5eb', borderRadius: 12 }}><strong style={{ color: '#3e103e', fontSize: 12 }}>Action items</strong><div style={{ display: 'grid', gap: 8, marginTop: 9 }}>{mtg.actionItems.map((a: any, i: number) => <label key={i} style={{ display: 'flex', gap: 9, alignItems: 'center', color: a.completed ? '#64748b' : '#334155', fontSize: 13 }}><input type="checkbox" checked={Boolean(a.completed)} onChange={() => onRespondMeeting(mtg._id, { action: 'toggle_action_item', actionItemIndex: i })}/><span style={{ textDecoration: a.completed ? 'line-through' : 'none' }}>{a.task}{a.owner ? ` · ${a.owner}` : ''}</span></label>)}</div></div>}
+              {mtg.status === 'Cancelled' && mtg.cancellationReason && <div style={{ color: '#9f1239', background: '#fff1f2', padding: 12, borderRadius: 10, fontSize: 13 }}><strong>Cancellation reason:</strong> {mtg.cancellationReason}</div>}
+              {Array.isArray(mtg.rescheduleHistory) && mtg.rescheduleHistory.length > 0 && <div style={{ color: '#92400e', background: '#fffbeb', padding: 12, borderRadius: 10, fontSize: 12 }}><strong>Latest schedule change:</strong> {mtg.rescheduleHistory[mtg.rescheduleHistory.length - 1].actor} · {mtg.rescheduleHistory[mtg.rescheduleHistory.length - 1].newDate} {mtg.rescheduleHistory[mtg.rescheduleHistory.length - 1].newTime} · {mtg.rescheduleHistory[mtg.rescheduleHistory.length - 1].reason}</div>}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, borderTop: '1px solid #eee5eb', paddingTop: 15 }}>
+                {mtg.onlineMeetingLink && !isClosed && <><a href={mtg.onlineMeetingLink} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', background: '#2563eb', color: '#fff', padding: '10px 13px', borderRadius: 9, fontWeight: 800, fontSize: 12 }}>Join meeting ↗</a><button type="button" onClick={() => handleCopyLink(mtg._id, mtg.onlineMeetingLink)} style={{ background: '#fff', border: '1px solid #ddd', color: '#3e103e', padding: '9px 12px', borderRadius: 9, fontWeight: 750, cursor: 'pointer' }}>{copiedId === mtg._id ? 'Copied!' : 'Copy link'}</button></>}
+                {!isClosed && <a href={buildGoogleCalendarUrl(mtg)} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', background: '#fff', border: '1px solid #ddd', color: '#334155', padding: '9px 12px', borderRadius: 9, fontWeight: 750, fontSize: 12 }}>Add to calendar</a>}
+                {['Scheduled', 'Requested', 'Rescheduled'].includes(mtg.status) && <button type="button" onClick={() => { void onRespondMeeting(mtg._id, { action: 'confirm', actorName: customer?.name || 'Client Stakeholder' }); closeDetails(); }} style={{ background: '#059669', border: 0, color: '#fff', padding: '10px 12px', borderRadius: 9, fontWeight: 800, cursor: 'pointer' }}>Confirm attendance</button>}
+                {!isClosed && <><button type="button" onClick={() => { setNewDate(mtg.date ? new Date(mtg.date).toISOString().split('T')[0] : date); setNewStart('15:00'); setRescheduleReason(''); setRescheduleMtg(mtg); closeDetails(); }} style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '9px 12px', borderRadius: 9, fontWeight: 800, cursor: 'pointer' }}>Reschedule</button><button type="button" onClick={() => { setMomSummary(''); setMomMtg(mtg); closeDetails(); }} style={{ background: '#faf3f7', border: '1px solid #dfc9d6', color: '#803160', padding: '9px 12px', borderRadius: 9, fontWeight: 800, cursor: 'pointer' }}>Complete & log MoM</button><button type="button" onClick={() => { setCancelReason(''); setCancelMtg(mtg); closeDetails(); }} style={{ background: '#fff1f2', border: '1px solid #fecdd3', color: '#e11d48', padding: '9px 12px', borderRadius: 9, fontWeight: 800, cursor: 'pointer' }}>Cancel meeting</button></>}
+              </div>
+            </div>
+          </section>
+        </div>;
+      })()}
 
       {/* MODAL 1: Schedule Sync / Meeting */}
       {createOpen && (

@@ -97,7 +97,7 @@ const STAGE_STYLES: Record<string, { bg: string; color: string }> = {
   Lost: { bg: '#FFE4E6', color: '#BE123C' },
 };
 
-const formatINR = (v: number) => `â‚¹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
+const formatINR = (v: number) => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
 
 const formatWhatsAppNumber = (rawPhone?: string) => {
   const digits = String(rawPhone || '').replace(/\D/g, '');
@@ -395,12 +395,12 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         ? [
             {
               key: '360',
-              label: '360Â°',
+              label: '360°',
               icon: Sparkles,
               bg: 'linear-gradient(135deg, #803160 0%, #3E103E 100%)',
               shadow: '0 3px 10px rgba(62, 16, 62, 0.3)',
               color: '#FDE68A',
-              title: `Open 360Â° Lead Details for ${lead.customerName}`,
+              title: `Open 360° Lead Details for ${lead.customerName}`,
               onClick: () => {
                 setActiveLeadId(lead._id);
                 setAiResult(null);
@@ -759,7 +759,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             {l.customerName}
                           </button>
                           <div style={{ fontSize: '11px', color: '#64748B' }}>
-                            {l.companyName || 'Direct Prospect'} â€¢ {formatAge(l.createdAt)}
+                            {l.companyName || 'Direct Prospect'} • {formatAge(l.createdAt)}
                           </div>
                         </div>
                       </div>
@@ -824,7 +824,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             color: l.priority === 'Urgent' || l.priority === 'High' ? '#E11D48' : '#475569',
                           }}
                         >
-                          {l.priority} â€¢ {score}/100
+                          {l.priority} • {score}/100
                         </span>
                         <div style={{ width: '100%', height: '5px', backgroundColor: '#F1E8EE', borderRadius: '999px', overflow: 'hidden' }}>
                           <div
@@ -965,7 +965,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             {l.customerName}
                           </h3>
                           <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {l.companyName || 'Direct Prospect'} â€¢ {formatAge(l.createdAt)}
+                            {l.companyName || 'Direct Prospect'} • {formatAge(l.createdAt)}
                           </div>
                         </div>
                       </div>
@@ -998,7 +998,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       </select>
 
                       <span style={{ backgroundColor: l.priority === 'Urgent' || l.priority === 'High' ? '#FFF1F2' : '#FAF5EA', color: l.priority === 'Urgent' || l.priority === 'High' ? '#E11D48' : '#803160', fontSize: '10.5px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px' }}>
-                        {l.priority} â€¢ Score {score}
+                        {l.priority} • Score {score}
                       </span>
 
                       {isOverdue && (
@@ -1047,7 +1047,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             <div style={{ background: commModal.channel === 'email' ? 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)' : 'linear-gradient(135deg, #064E3B 0%, #059669 100%)', color: '#FFFFFF', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '10.5px', fontWeight: 800, opacity: 0.9 }}>
-                  {commModal.lead.leadId} â€¢ DIRECT {commModal.channel === 'email' ? 'EMAIL COMPOSER' : 'WHATSAPP CHAT'}
+                  {commModal.lead.leadId} • DIRECT {commModal.channel === 'email' ? 'EMAIL COMPOSER' : 'WHATSAPP CHAT'}
                 </div>
                 <h3 style={{ margin: '2px 0 0', fontSize: '16px', fontWeight: 900 }}>
                   {commModal.lead.customerName} ({commModal.channel === 'email' ? (commModal.lead.email || 'No Email') : `+${formatWhatsAppNumber(commModal.lead.phone)}`})
@@ -1170,14 +1170,14 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         </div>
       )}
 
-      {/* LEAD 360Â° DETAIL MODAL */}
+      {/* LEAD 360° DETAIL MODAL */}
       {activeLead && (
         <div className="sales-modal-backdrop">
           <div className="sales-modal-card" style={{ maxWidth: '880px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ background: 'linear-gradient(135deg, #3E103E 0%, #803160 100%)', color: '#FFFFFF', padding: '16px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
-                  {activeLead.leadId} â€¢ {activeLead.source || activeLead.leadSource || 'CRM'} â€¢ Score {activeLead.leadScore || 65}/100
+                  {activeLead.leadId} • {activeLead.source || activeLead.leadSource || 'CRM'} • Score {activeLead.leadScore || 65}/100
                 </div>
                 <h3 style={{ margin: '2px 0 0', fontSize: '17px', fontWeight: 900 }}>
                   {activeLead.customerName} {activeLead.companyName ? `(${activeLead.companyName})` : ''}
@@ -1307,7 +1307,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       <div key={n._id} style={{ backgroundColor: n.isPinned ? '#FEFCE8' : '#FAF8FA', padding: '8px 10px', borderRadius: '8px', fontSize: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
                           <div>{n.content}</div>
-                          <div style={{ fontSize: '10px', color: '#64748B' }}>{n.authorName} â€¢ {n.isInternal ? 'Internal' : 'Shared'}</div>
+                          <div style={{ fontSize: '10px', color: '#64748B' }}>{n.authorName} • {n.isInternal ? 'Internal' : 'Shared'}</div>
                         </div>
                         <div style={{ display: 'flex', gap: '4px' }}>
                           <button type="button" onClick={() => onManageNote(activeLead._id, { action: 'toggle_pin', noteId: n._id })} style={{ border: 'none', background: 'none', cursor: 'pointer' }}>
@@ -1383,7 +1383,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 <input type="text" value={newLead.productInterestedIn} onChange={(e) => setNewLead({ ...newLead, productInterestedIn: e.target.value })} placeholder="Enterprise CRM Suite" className="sales-input" />
               </div>
               <div>
-                <label className="sales-field-label">Est. Budget (â‚¹)</label>
+                <label className="sales-field-label">Est. Budget (₹)</label>
                 <input type="number" value={newLead.estimatedBudget} onChange={(e) => setNewLead({ ...newLead, estimatedBudget: e.target.value })} placeholder="150000" className="sales-input" />
               </div>
               <div style={{ gridColumn: '1 / -1' }}>

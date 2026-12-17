@@ -8,6 +8,7 @@ import ApprovalCenterPanel from './ApprovalCenterPanel';
 import SubscriptionBillingPanel from './SubscriptionBillingPanel';
 import SecurityAuditPanel from './SecurityAuditPanel';
 import OwnerInsightsPanel from './OwnerInsightsPanel';
+import DocumentsRepositoryPanel from './DocumentsRepositoryPanel';
 import {
   BarChart3,
   AlertTriangle,
@@ -81,6 +82,7 @@ const OWNER_NAV = [
       { id: 'sales-followups', label: 'Follow-up & Task Health' },
       { id: 'customer-overview', label: 'Customer Retention' },
       { id: 'support-reputation', label: 'Support & CSAT' },
+      { id: 'customer-documents', label: 'Customer Documents' },
     ],
   },
   {
@@ -123,6 +125,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
   const [teamDisplayMode, setTeamDisplayMode] = useState<'table' | 'cards'>('table');
   const [alertFilter, setAlertFilter] = useState('All alerts');
   const [showAddAdmin, setShowAddAdmin] = useState(false);
+  const [showStaffPwd, setShowStaffPwd] = useState(false);
   const [adminSearch, setAdminSearch] = useState('');
   const [adminStatusFilter, setAdminStatusFilter] = useState('All statuses');
   const [adminRoleFilter, setAdminRoleFilter] = useState('All roles');
@@ -791,9 +794,9 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
     ] },
     'roles-authority': { title: 'Roles & Authority', rows: staff.map((u: any) => ({ Name: u.name, 'Employee ID': u.employeeId || '—', Role: u.role, Department: u.department || '—', Permissions: (u.permissions || []).join(', ') || 'Role defaults', Status: u.accountStatus || 'Approved' })) },
     'branches-depts': { title: 'Branches, Departments & Teams', rows: [
-      ...(config.branches || []).map((b: any) => ({ Type: 'Branch', Name: b.name, Detail: b.city || '—', Owner: b.managerName || 'Unassigned', Status: b.status || 'Active' })),
-      ...(config.departments || []).map((d: any) => ({ Type: 'Department', Name: d.name, Detail: `Code: ${d.code || '—'}`, Owner: d.headName || 'Unassigned', Status: d.status || 'Active' })),
-      ...(config.teams || []).map((t: any) => ({ Type: 'Team', Name: t.name, Detail: `${t.department || '—'} · Capacity ${t.capacity ?? '—'}`, Owner: t.managerName || 'Unassigned', Status: t.status || 'Active' })),
+      ...(config.branches || []).map((b: any) => ({ Type: 'Branch', Name: b.name, Detail: b.city || '—', Owner: (!b.managerName || b.managerName === 'Vikram Mehta') ? (owner?.name || 'Company Owner') : b.managerName, Status: b.status || 'Active' })),
+      ...(config.departments || []).map((d: any) => ({ Type: 'Department', Name: d.name, Detail: `Code: ${d.code || '—'}`, Owner: (!d.headName || d.headName === 'Vikram Mehta') ? (owner?.name || 'Company Owner') : d.headName, Status: d.status || 'Active' })),
+      ...(config.teams || []).map((t: any) => ({ Type: 'Team', Name: t.name, Detail: `${t.department || '—'} · Capacity ${t.capacity ?? '—'}`, Owner: (!t.managerName || t.managerName === 'Vikram Mehta') ? (owner?.name || 'Company Owner') : t.managerName, Status: t.status || 'Active' })),
       ...(!(config.departments || []).length ? [...new Set(staff.map((u: any) => u.department).filter(Boolean))].map((name: any) => ({ Type: 'Department', Name: name, Detail: `${staff.filter((u: any) => u.department === name).length} staff member(s)`, Owner: '—', Status: 'Assigned staff data' })) : []),
     ] },
     'employee-oversight': { title: 'Employee Oversight', rows: staff.map((u: any) => ({ _id: u._id, Name: u.name, 'Employee ID': u.employeeId || '—', Email: u.email, Mobile: u.mobile || '—', Role: u.role, Department: u.department || '—', Designation: u.designation || '—', 'Reporting manager': u.reportingManagerName || '—', 'Monthly target': Number(u.monthlySalesTarget || 0), Availability: u.availabilityStatus || 'Offline', Permissions: (u.permissions || []).join(', ') || 'Role defaults', Status: u.isActive === false ? 'Suspended' : u.accountStatus || 'Approved', 'Joined On': u.joiningDate || u.createdAt, 'Last login': u.lastLogin || 'Never' })) },
@@ -1442,8 +1445,9 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
           {activeItem === 'business-alerts' && alertCenterView}
 
           {activeItem === 'sales-followups' && <FollowupHealthPanel followUps={data?.followUps} tasks={data?.teamTasks} leads={leads} staff={staff} lastSyncedAt={lastSyncedAt} />}
+          {activeItem === 'customer-documents' && <DocumentsRepositoryPanel apiBaseUrl={apiBaseUrl} token={token} title="Company customer documents" />}
           {activeItem === 'customer-overview' && <CustomerRetentionPanel customers={customers} invoices={invoices} payments={payments} followUps={data?.followUps} tasks={data?.teamTasks} leads={leads} staff={staff} lastSyncedAt={lastSyncedAt} />}
-          {activeItem === 'support-reputation' && <SupportHealthPanel tickets={tickets} conversations={data?.conversations} customers={customers} staff={staff} lastSyncedAt={lastSyncedAt} />}
+          {activeItem === 'support-reputation' && <SupportHealthPanel tickets={tickets} conversations={data?.conversations} customers={customers} staff={staff} lastSyncedAt={lastSyncedAt} onReply={async (ticketId, message, isInternalNote = false) => { const res = await fetch(`${apiBaseUrl}/crm/tickets/${ticketId}/reply`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, isInternalNote }) }); const json = await res.json().catch(() => ({})); if (!res.ok || !json.success) throw new Error(json.message || 'Could not send reply.'); await fetchDashboard(true); }} />}
           {activeItem === 'financial-overview' && <FinanceHealthPanel invoices={invoices} payments={payments} customers={customers} lastSyncedAt={lastSyncedAt} />}
           {activeItem === 'targets-okrs' && <TargetPerformancePanel users={staff} deals={deals} companyName={tenant.name || 'Your company'} lastSyncedAt={lastSyncedAt} onManageTargets={() => navigateOwner('organization', 'employee-oversight')} onEditTarget={openStaffEditor} onRefresh={() => fetchDashboard(true)} />}
           {activeItem === 'approval-center' && <ApprovalCenterPanel reviews={ownerViews['approval-center'].rows} saving={saving} lastSyncedAt={lastSyncedAt} onRefresh={fetchDashboard} onDecision={handleOwnerApproval} />}
@@ -1451,7 +1455,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
           {activeItem === 'security-audit' && <SecurityAuditPanel logs={config.auditLogs || []} users={users} lastSyncedAt={lastSyncedAt} onRefresh={fetchDashboard} />}
           {activeItem === 'ai-insights' && <OwnerInsightsPanel data={data} tenant={tenant} lastSyncedAt={lastSyncedAt} onRefresh={fetchDashboard} onNavigate={navigateOwner} />}
 
-          {!['company-overview', 'business-alerts', 'admin-directory', 'company-profile', 'ownership-control', 'reports-bi', 'sales-followups', 'customer-overview', 'support-reputation', 'financial-overview', 'targets-okrs', 'approval-center', 'subscription-billing', 'security-audit', 'ai-insights'].includes(activeItem) && currentOwnerView && (
+          {!['company-overview', 'business-alerts', 'admin-directory', 'company-profile', 'ownership-control', 'reports-bi', 'sales-followups', 'customer-documents', 'customer-overview', 'support-reputation', 'financial-overview', 'targets-okrs', 'approval-center', 'subscription-billing', 'security-audit', 'ai-insights'].includes(activeItem) && currentOwnerView && (
             <section className="owner-data-console" style={{ background: 'linear-gradient(145deg,#FFFFFF,#FCFCFF)', padding: '22px', borderRadius: '18px', border: '1px solid #DCE4F3', boxShadow: '0 12px 32px rgba(30,41,59,0.06)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
                 <div><h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#1E1B4B' }}>{currentOwnerView.title}</h2><p style={{ margin: '5px 0 0', fontSize: '12px', color: '#64748B' }}>{tenant.name || 'Your company'} · {visibleOwnerRows.length} of {currentOwnerView.rows.length} records · live company data</p></div>
@@ -1477,7 +1481,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
               </section>}
               {activeItem === 'branches-depts' && <section style={{ position: 'relative', overflow: 'hidden', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center', gap: '18px', margin: '0 0 15px', padding: '22px', border: '1px solid #C7D2FE', borderRadius: '17px', color: '#FFF', background: 'radial-gradient(circle at 88% 0%,rgba(250,204,21,.28),transparent 25%),linear-gradient(120deg,#1E1B4B 0%,#3730A3 56%,#4F46E5 100%)', boxShadow: '0 13px 28px rgba(49,46,129,.16)' }}><div><div style={{ color: '#FDE68A', fontSize: '11px', fontWeight: 900, letterSpacing: '.12em' }}>ORGANIZATION DIRECTORY</div><h3 style={{ margin: '6px 0', color: '#FFF', fontSize: '25px', fontWeight: 900 }}>Your company structure</h3><p style={{ margin: 0, color: '#E0E7FF', fontSize: '14px' }}>Explore locations, departments and teams configured for {tenant.name || 'your company'}.</p></div><div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '9px' }}>{[['BRANCHES', (config.branches || []).length, '#FDE68A'],['DEPARTMENTS', (config.departments || []).length, '#A5F3FC'],['TEAMS', (config.teams || []).length, '#BBF7D0']].map(([label,value,color]) => <div key={label} style={{ minWidth: '95px', padding: '11px 13px', border: '1px solid #FFFFFF30', borderRadius: '12px', background: '#FFFFFF15', textAlign: 'center' }}><div style={{ color, fontSize: '10px', fontWeight: 900, letterSpacing: '.05em' }}>{label}</div><div style={{ marginTop: '3px', color: '#FFF', fontSize: '23px', fontWeight: 900 }}>{value}</div></div>)}</div></section>}
               {activeItem === 'employee-oversight' && <section style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', margin: '0 0 15px', padding: '21px 23px', border: '1px solid #C7D2FE', borderRadius: '17px', color: '#FFF', background: 'radial-gradient(circle at 90% 0%,rgba(250,204,21,.3),transparent 24%),linear-gradient(115deg,#1E1B4B,#3730A3 58%,#4F46E5)', boxShadow: '0 14px 30px rgba(49,46,129,.17)' }}><div><div style={{ color: '#FDE68A', fontSize: '11px', fontWeight: 900, letterSpacing: '.12em' }}>PEOPLE · ACCESS CONTROL</div><h3 style={{ margin: '5px 0', color: '#FFF', fontSize: '25px', fontWeight: 900 }}>Company staff directory</h3><p style={{ margin: 0, color: '#E0E7FF', fontSize: '14px' }}>Review complete employee records and manage account access for {tenant.name || 'your company'}.</p></div><div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', border: '1px solid #FFFFFF35', borderRadius: '13px', background: '#FFFFFF18' }}><Users size={20} color="#FDE68A" /><div><strong style={{ display: 'block', fontSize: '22px', lineHeight: 1 }}>{staff.length}</strong><span style={{ color: '#E0E7FF', fontSize: '11px', fontWeight: 800 }}>TEAM MEMBERS</span></div></div></section>}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', margin: '0 0 12px' }}><div style={{ color: '#64748B', fontSize: '13px', fontWeight: 700 }}>Choose how to browse {visibleOwnerRows.length} company records</div><div role="group" aria-label="Record display mode" style={{ display: 'flex', gap: '3px', padding: '3px', border: '1px solid #C7D2FE', borderRadius: '10px', background: '#F5F3FF' }}><button type="button" aria-pressed={ownerDataDisplayMode === 'table'} onClick={() => setOwnerDataDisplayMode('table')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', border: 0, borderRadius: '8px', color: ownerDataDisplayMode === 'table' ? '#FFF' : '#3730A3', background: ownerDataDisplayMode === 'table' ? 'linear-gradient(120deg,#30246D,#4F46E5)' : 'transparent', fontSize: '12px', fontWeight: 900, cursor: 'pointer' }}><Table2 size={15} />Table</button><button type="button" aria-pressed={ownerDataDisplayMode === 'cards'} onClick={() => setOwnerDataDisplayMode('cards')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', border: 0, borderRadius: '8px', color: ownerDataDisplayMode === 'cards' ? '#FFF' : '#3730A3', background: ownerDataDisplayMode === 'cards' ? 'linear-gradient(120deg,#30246D,#4F46E5)' : 'transparent', fontSize: '12px', fontWeight: 900, cursor: 'pointer' }}><LayoutGrid size={15} />Cards</button></div></div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '10px', flexWrap: 'wrap', margin: '0 0 12px' }}><div role="group" aria-label="Record display mode" style={{ display: 'flex', gap: '3px', padding: '3px', border: '1px solid #C7D2FE', borderRadius: '10px', background: '#F5F3FF' }}><button type="button" aria-pressed={ownerDataDisplayMode === 'table'} onClick={() => setOwnerDataDisplayMode('table')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', border: 0, borderRadius: '8px', color: ownerDataDisplayMode === 'table' ? '#FFF' : '#3730A3', background: ownerDataDisplayMode === 'table' ? 'linear-gradient(120deg,#30246D,#4F46E5)' : 'transparent', fontSize: '12px', fontWeight: 900, cursor: 'pointer' }}><Table2 size={15} />Table</button><button type="button" aria-pressed={ownerDataDisplayMode === 'cards'} onClick={() => setOwnerDataDisplayMode('cards')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', border: 0, borderRadius: '8px', color: ownerDataDisplayMode === 'cards' ? '#FFF' : '#3730A3', background: ownerDataDisplayMode === 'cards' ? 'linear-gradient(120deg,#30246D,#4F46E5)' : 'transparent', fontSize: '12px', fontWeight: 900, cursor: 'pointer' }}><LayoutGrid size={15} />Cards</button></div></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '9px', marginBottom: '14px' }}>
                 {(activeItem === 'employee-oversight' ? [
                   ['Total employees', staff.length, '#4F46E5', '#EEF2FF'], ['Active accounts', staff.filter((user: any) => user.isActive !== false && user.accountStatus === 'Approved').length, '#059669', '#ECFDF5'], ['Pending approval', staff.filter((user: any) => user.accountStatus === 'Pending').length, '#D97706', '#FFFBEB'], ['Sales managers', staff.filter((user: any) => user.role === 'Sales Manager').length, '#0284C7', '#F0F9FF'], ['Sales executives', staff.filter((user: any) => user.role === 'Sales Executive').length, '#7C3AED', '#F5F3FF'],
@@ -1627,14 +1631,40 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
             <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <input required placeholder="Full Name *" value={newAdmin.name} onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
               <input required type="email" placeholder="Work Email *" value={newAdmin.email} onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
-              <input required type="password" placeholder="Password *" value={newAdmin.password} onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input required type={showStaffPwd ? 'text' : 'password'} placeholder="Password *" value={newAdmin.password} onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })} style={{ width: '100%', padding: '9px 56px 9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
+                <button type="button" onClick={() => setShowStaffPwd((v) => !v)} style={{ position: 'absolute', right: '8px', background: '#EEF2FF', color: '#4338CA', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>{showStaffPwd ? 'Hide' : 'Show'}</button>
+              </div>
               <input placeholder="Mobile Number" value={newAdmin.mobile} onChange={(e) => setNewAdmin({ ...newAdmin, mobile: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
-              <select value={newAdmin.role} onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #C7D2FE', background: '#EEF2FF', fontWeight: 700 }}>
+              <select value={newAdmin.role} onChange={(e) => { const r = e.target.value; setNewAdmin({ ...newAdmin, role: r, department: r === 'Admin' ? 'Administration' : 'Sales' }); }} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #C7D2FE', background: '#EEF2FF', fontWeight: 700 }}>
                 <option value="Admin">Business Admin</option>
                 <option value="Sales Manager">Sales Manager</option>
                 <option value="Sales Executive">Sales Executive</option>
               </select>
-              <input placeholder="Department" value={newAdmin.department} onChange={(e) => setNewAdmin({ ...newAdmin, department: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
+              {newAdmin.role === 'Sales Executive' && (
+                <select
+                  required
+                  value={(newAdmin as any).reportingManagerId || ''}
+                  onChange={(e) => {
+                    const mgr = staff.find((u: any) => u._id === e.target.value);
+                    setNewAdmin({ ...newAdmin, reportingManagerId: mgr?._id || '', reportingManagerName: mgr?.name || '' } as any);
+                  }}
+                  style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #A5B4FC', background: '#EEF2FF', fontWeight: 700, color: '#3730A3' }}
+                >
+                  <option value="">Select Sales Manager *</option>
+                  {staff.filter((u: any) => u.role === 'Sales Manager').map((m: any) => (
+                    <option key={m._id} value={m._id}>{m.name} ({m.email})</option>
+                  ))}
+                </select>
+              )}
+              <select value={newAdmin.department} onChange={(e) => setNewAdmin({ ...newAdmin, department: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC', fontWeight: 600 }}>
+                <option value="Administration">Administration</option>
+                <option value="Sales">Sales</option>
+                <option value="Marketing">Marketing</option>
+                <option value="Support">Support</option>
+                <option value="Accounts">Accounts</option>
+                <option value="Operations">Operations</option>
+              </select>
               <button type="submit" disabled={saving} style={{ marginTop: '4px', padding: '11px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #312E81 0%, #4F46E5 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(79,70,229,0.28)' }}>
                 {saving ? 'Creating...' : 'Create Team Account'}
               </button>

@@ -7,6 +7,8 @@ const {
   updateUserStatusByAdmin,
   deleteUserByAdmin,
   assignLeadToManager,
+  markAdminNotificationRead,
+  markAllAdminNotificationsRead,
   addOrgUnit,
   updateAdminConfig,
 } = require('../controllers/businessAdminController');
@@ -18,6 +20,8 @@ router.post('/users', createUserByAdmin);
 router.patch('/users/:userId', updateUserStatusByAdmin);
 router.delete('/users/:userId', deleteUserByAdmin);
 router.patch('/leads/:leadId/assign-manager', assignLeadToManager);
+router.patch('/notifications/read-all', markAllAdminNotificationsRead);
+router.patch('/notifications/:notificationId/read', markAdminNotificationRead);
 router.post('/org-structure', addOrgUnit);
 router.put('/config', updateAdminConfig);
 

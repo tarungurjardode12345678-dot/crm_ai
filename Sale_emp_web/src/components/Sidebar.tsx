@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Clock,
   HelpCircle,
+  FileText,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -112,6 +113,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: Users,
           color: '#2563EB',
           bg: '#EFF6FF',
+        },
+        {
+          id: 'documents',
+          label: 'Customer Documents',
+          hint: 'Assigned account files',
+          icon: FileText,
+          color: '#0F766E',
+          bg: '#CCFBF1',
         },
         {
           id: 'deals',

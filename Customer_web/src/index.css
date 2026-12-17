@@ -869,3 +869,59 @@ input, textarea {
     font-size: 10.5px !important;
   }
 }
+
+/* === Customer Web: Simple, Friendly & Attractive Sidebar Polish === */
+aside nav button {
+  border-radius: 12px !important;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease !important;
+}
+aside nav button:hover {
+  transform: translateX(4px);
+  background: rgba(109, 40, 217, 0.06) !important;
+}
+
+/* === Customer Web: Clean Uniform Professional Sidebar Icons === */
+aside nav button > div:first-child,
+aside nav button > span:first-child {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+aside nav button[aria-current="page"] > div:first-child,
+aside nav button[aria-current="page"] > span:first-child {
+  background: #5b21b6 !important;
+  color: #ffffff !important;
+  border-color: #5b21b6 !important;
+}
+
+/* === Force Clean Uniform Sidebar Icons (Override Inline Pastel Colors) === */
+aside button > span:first-child,
+aside button > div:first-child {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+aside button > span:first-child svg,
+aside button > div:first-child svg {
+  color: #475569 !important;
+  stroke: #475569 !important;
+}
+
+
+
+/* === Customer Web: Hide Sidebar Subtitles & Unify Icon Colors === */
+aside nav button small,
+aside nav button div > div:nth-child(2) {
+  display: none !important;
+}
+aside nav button [class*="rounded"] {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border-color: #e2e8f0 !important;
+}
+aside nav button [class*="rounded"] svg {
+  color: #475569 !important;
+  stroke: #475569 !important;
+}
+
+

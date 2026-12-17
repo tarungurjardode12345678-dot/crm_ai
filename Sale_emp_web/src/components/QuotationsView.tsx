@@ -23,9 +23,9 @@ import {
 interface QuotationsViewProps {
   quotations: any[];
   products: any[];
+  customers: any[];
   leads: any[];
   deals: any[];
-  employeeRole: string;
   onCreateQuotation: (payload: any) => Promise<void>;
   onQuotationAction: (
     id: string,
@@ -131,9 +131,9 @@ const STATUS_BADGES: Record<string, { bg: string; color: string; border: string 
 export const QuotationsView: React.FC<QuotationsViewProps> = ({
   quotations,
   products,
+  customers,
   leads,
   deals,
-  employeeRole,
   onCreateQuotation,
   onQuotationAction,
   prefillContext,
@@ -153,6 +153,12 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
   const [customerName, setCustomerName] = useState(
     prefillContext?.deal?.customerName || prefillContext?.lead?.customerName || ''
   );
+  const [customerId, setCustomerId] = useState(() => {
+    const linkedId = String(prefillContext?.lead?.customer?._id || prefillContext?.lead?.customer || prefillContext?.deal?.customer?._id || prefillContext?.deal?.customer || '');
+    const linkedCustomer = customers.find((c) => String(c._id) === linkedId)
+      || customers.find((c) => (prefillContext?.lead?.email || prefillContext?.deal?.email) && String(c.email || '').toLowerCase() === String(prefillContext?.lead?.email || prefillContext?.deal?.email).toLowerCase());
+    return String(linkedCustomer?._id || linkedId);
+  });
   const [customerPhone, setCustomerPhone] = useState(
     prefillContext?.lead?.phone || ''
   );
@@ -167,8 +173,6 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
   const [lineItems, setLineItems] = useState<Array<{ product: string; quantity: number; unitPrice: number; discount: number; taxPercent: number }>>([
     { product: 'Enterprise CRM Core Suite (Annual)', quantity: 1, unitPrice: 120000, discount: 5, taxPercent: 18 },
   ]);
-
-  const canSendDirect = employeeRole === 'Admin' || employeeRole === 'Sales Manager';
 
   const kpis = useMemo(() => {
     const totalVal = quotations.reduce((s, q) => s + Number(q.totalAmount || 0), 0);
@@ -212,6 +216,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
     setEditingQuoteId(null);
     setTitle('Enterprise CRM Deployment Proposal');
     setCustomerName('');
+    setCustomerId('');
     setLeadId('');
     setDealId('');
     setLineItems([{ product: 'Enterprise CRM Core Suite (Annual)', quantity: 1, unitPrice: 120000, discount: 5, taxPercent: 18 }]);
@@ -222,6 +227,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
     setEditingQuoteId(q._id);
     setTitle(q.title || 'Enterprise CRM Deployment Proposal');
     setCustomerName(q.customerName || '');
+    setCustomerId(String(q.customer?._id || q.customer || ''));
     setDeliveryDetails(q.deliveryDetails || 'Cloud SaaS provisioning within 5 business days of PO');
     setTerms(q.termsAndConditions || '50% advance with Purchase Order, 50% on UAT sign-off. GST 18% applicable.');
     setLineItems(
@@ -239,11 +245,17 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
   };
 
   const handleSaveQuotation = async (submitForApproval: boolean): Promise<any | null> => {
-    if (!customerName.trim()) return null;
+    if (!customerName.trim() || (!customerId && !leadId && !customerEmail.trim())) {
+      window.alert('Select a customer account or link a lead with the customer’s email before saving this quotation.');
+      return null;
+    }
     if (editingQuoteId) {
-      await onQuotationAction(editingQuoteId, 'edit', {
+      const out: any = await onQuotationAction(editingQuoteId, 'edit', {
         title,
+        customerId,
         customerName: customerName.trim(),
+        customerPhone,
+        customerEmail,
         items: lineItems,
         ...totals,
         deliveryDetails,
@@ -261,12 +273,15 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
         setSaveSuccess(true);
         window.setTimeout(() => setSaveSuccess(false), 3000);
       }
-      return null;
+      return out?.data || null;
     }
 
     const out: any = await onCreateQuotation({
       title,
       customerName: customerName.trim(),
+      customerId: customerId || undefined,
+      customerPhone,
+      customerEmail,
       leadId: leadId || undefined,
       dealId: dealId || undefined,
       items: lineItems,
@@ -293,43 +308,87 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
     await onQuotationAction(q._id, 'delete');
   };
 
-  const shareViaWhatsApp = (q: any) => {
+  const getQuoteContact = (q: any) => {
+    const linkedCustomerId = String(q.customer?._id || q.customer || q.customerId || '');
+    const linkedCustomer = customers.find((c) => String(c._id) === linkedCustomerId);
+    const linkedLeadId = String(q.salesLead?._id || q.salesLead || q.lead?._id || q.lead || '');
+    const linkedLead = leads.find((l) => String(l._id) === linkedLeadId);
+    return {
+      phone: q.customerPhone || linkedCustomer?.mobile || linkedCustomer?.phone || linkedLead?.phone || '',
+      email: q.customerEmail || linkedCustomer?.email || linkedLead?.email || '',
+    };
+  };
+
+  const shareViaWhatsApp = async (q: any, alreadyMarkedSent = false, deliveryWindow?: Window | null) => {
+    const contact = getQuoteContact(q);
+    const rawPhone = String(contact.phone || '').replace(/\D/g, '');
+    if (!rawPhone) { window.alert('This customer account does not have a phone number saved.'); return; }
+    if (!alreadyMarkedSent) {
+      const out: any = await onQuotationAction(q._id, 'send_customer', { deliveryChannel: 'whatsapp' });
+      if (!out?.data) return;
+    }
     downloadQuotationPdf(q);
-    const matchedLead = leads.find((l) => l._id === q.lead || l.customerName === q.customerName);
-    const rawPhone = String(q.customerPhone || matchedLead?.phone || '').replace(/\D/g, '');
     const waNum = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
     const text = encodeURIComponent(
       `Hello ${q.customerName},\n\nSharing your Commercial Quotation *${q.quotationNumber}* (${q.title}).\nGrand Total (incl. GST): *${fmtINR(q.totalAmount)}*\n\nDelivery: ${q.deliveryDetails || 'Standard SLA'}\nTerms: ${q.termsAndConditions || 'Standard terms'}\n\n(PDF ${q.quotationNumber || 'Quotation'}.pdf downloaded — please attach it here.)\n\nRegards,\nBalaji Enterprise CRM`
     );
-    window.open(`https://wa.me/${waNum}?text=${text}`, '_blank', 'noopener,noreferrer');
+    const url = `https://wa.me/${waNum}?text=${text}`;
+    if (deliveryWindow) deliveryWindow.location.href = url;
+    else window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const shareViaEmail = (q: any) => {
+  const shareViaEmail = async (q: any, alreadyMarkedSent = false, deliveryWindow?: Window | null) => {
+    const contact = getQuoteContact(q);
+    const toEmail = contact.email;
+    if (!toEmail) { window.alert('This customer account does not have an email address saved.'); return; }
+    if (!alreadyMarkedSent) {
+      const out: any = await onQuotationAction(q._id, 'send_customer', { deliveryChannel: 'email' });
+      if (!out?.data) return;
+    }
     downloadQuotationPdf(q);
-    const matchedLead = leads.find((l) => l._id === q.lead || l.customerName === q.customerName);
-    const toEmail = q.customerEmail || matchedLead?.email || '';
     const subject = encodeURIComponent(`Commercial Quotation ${q.quotationNumber} — ${q.title}`);
     const body = encodeURIComponent(
       `Dear ${q.customerName},\n\nPlease find the summary of your Commercial Quotation ${q.quotationNumber} (${q.title}):\n\nGrand Total (incl. GST): ${fmtINR(q.totalAmount)}\nDelivery: ${q.deliveryDetails || 'Standard SLA'}\nTerms: ${q.termsAndConditions || 'Standard terms'}\n\n(PDF ${q.quotationNumber || 'Quotation'}.pdf has been downloaded to your device for attachment.)\n\nBest regards,\nBalaji Enterprise CRM`
     );
-    window.location.href = `mailto:${toEmail}?subject=${subject}&body=${body}`;
+    const url = `mailto:${toEmail}?subject=${subject}&body=${body}`;
+    if (deliveryWindow) deliveryWindow.location.href = url;
+    else window.location.href = url;
   };
 
   const handleSaveAndSendToClient = async (channel: 'whatsapp' | 'email') => {
-    if (!customerName.trim()) return;
+    if (!customerName.trim() || (!customerId && !leadId && !customerEmail.trim())) {
+      window.alert('Select the intended customer account before sending this quotation.');
+      return;
+    }
+    const currentContact = getQuoteContact({ customerId, customer: customerId, customerPhone, customerEmail });
+    if (channel === 'whatsapp' && !String(currentContact.phone || '').replace(/\D/g, '')) {
+      window.alert('This customer account does not have a phone number saved.');
+      return;
+    }
+    if (channel === 'email' && !currentContact.email) {
+      window.alert('This customer account does not have an email address saved.');
+      return;
+    }
+    const deliveryWindow = window.open('about:blank', '_blank');
     const saved = await handleSaveQuotation(false);
+    if (!saved) { deliveryWindow?.close(); return; }
+    const sent: any = await onQuotationAction(saved._id, 'send_customer', { deliveryChannel: channel });
+    if (!sent?.data) { deliveryWindow?.close(); return; }
     const q = {
+      ...saved,
+      ...sent.data,
       quotationNumber: saved?.quotationNumber || 'DRAFT',
       title,
       customerName: customerName.trim(),
+      customerId: customerId || undefined,
       customerPhone,
       customerEmail,
       totalAmount: totals.totalAmount,
       deliveryDetails,
       termsAndConditions: terms,
     };
-    if (channel === 'whatsapp') shareViaWhatsApp(q);
-    else shareViaEmail(q);
+    if (channel === 'whatsapp') await shareViaWhatsApp(q, true, deliveryWindow);
+    else await shareViaEmail(q, true, deliveryWindow);
   };
 
   return (
@@ -714,7 +773,19 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#64748B', marginBottom: '4px' }}>Customer / Account Name *</label>
-                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer / Account Name *" className="sales-input" />
+                  <select value={customerId} onChange={(e) => {
+                    const selected = customers.find((c) => String(c._id) === e.target.value);
+                    setCustomerId(e.target.value);
+                    if (selected) {
+                      setCustomerName(selected.companyName || selected.name || '');
+                      setCustomerPhone(selected.mobile || selected.phone || '');
+                      setCustomerEmail(selected.email || '');
+                    }
+                  }} className="sales-input" required>
+                    <option value="">Select the customer account that should receive this quote</option>
+                    {customerId && !customers.some((c) => String(c._id) === customerId) && <option value={customerId}>{customerName || 'Linked customer account'}</option>}
+                    {customers.map((c) => <option key={c._id} value={c._id}>{c.companyName || c.name || 'Customer'}{c.email ? ` · ${c.email}` : ''}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#64748B', marginBottom: '4px' }}>Client WhatsApp / Phone</label>
@@ -732,7 +803,23 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                       onChange={(e) => {
                         const l = leads.find((x) => x._id === e.target.value);
                         setLeadId(e.target.value);
-                        if (l && !customerName) setCustomerName(l.customerName);
+                        if (l) {
+                          const linkedId = String(l.customer?._id || l.customer || '');
+                          const linkedCustomer = customers.find((c) => String(c._id) === linkedId)
+                            || customers.find((c) => l.email && String(c.email || '').toLowerCase() === String(l.email).toLowerCase());
+                          if (linkedCustomer) {
+                            setCustomerId(String(linkedCustomer._id));
+                            setCustomerName(linkedCustomer.companyName || linkedCustomer.name || l.customerName || '');
+                            setCustomerPhone(linkedCustomer.mobile || l.phone || '');
+                            setCustomerEmail(linkedCustomer.email || l.email || '');
+                          } else if (!customerName) {
+                            setCustomerName(l.customerName || '');
+                          }
+                          if (!linkedCustomer) {
+                            setCustomerPhone(l.phone || '');
+                            setCustomerEmail(l.email || '');
+                          }
+                        }
                       }}
                       className="sales-input"
                     >
@@ -749,7 +836,16 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                       onChange={(e) => {
                         const d = deals.find((x) => x._id === e.target.value);
                         setDealId(e.target.value);
-                        if (d && !customerName) setCustomerName(d.customerName);
+                        if (d) {
+                          const linkedId = String(d.customer?._id || d.customer || '');
+                          const linkedCustomer = customers.find((c) => String(c._id) === linkedId);
+                          if (linkedCustomer) {
+                            setCustomerId(String(linkedCustomer._id));
+                            setCustomerName(linkedCustomer.companyName || linkedCustomer.name || d.customerName || '');
+                            setCustomerPhone(linkedCustomer.mobile || linkedCustomer.phone || '');
+                            setCustomerEmail(linkedCustomer.email || '');
+                          } else if (!customerName) setCustomerName(d.customerName || '');
+                        }
                       }}
                       className="sales-input"
                     >
@@ -881,11 +977,9 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                 </div>
               </div>
 
-              {!canSendDirect && (
-                <div style={{ fontSize: '11.5px', color: '#B45309', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <ShieldAlert size={14} /> Policy Notice: Final customer dispatch requires Manager/Admin approval.
-                </div>
-              )}
+              <div style={{ fontSize: '11.5px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <ShieldAlert size={14} /> WhatsApp and email open your configured app with the quote details; confirm Send there to deliver it.
+              </div>
             </div>
           </div>
         </div>,

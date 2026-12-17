@@ -75,6 +75,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('All');
   const [submitting, setSubmitting] = useState(false);
+  const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
 
   // Request New Quote Modal State
   const [createOpen, setCreateOpen] = useState(false);
@@ -597,486 +598,59 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
           )}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {filteredQuotes.map((qtn) => {
-            const palette = getStatusPalette(qtn.status);
-            const items = Array.isArray(qtn.lineItems) && qtn.lineItems.length > 0
-              ? qtn.lineItems
-              : [
-                  {
-                    product: qtn.product || qtn.title || 'Enterprise Solution Package',
-                    description: 'Custom software engineering, integration & deployment',
-                    quantity: 1,
-                    unitPrice: Number(qtn.subtotal) || Number(qtn.totalAmount) || 0,
-                    discount: 0,
-                    taxPercent: qtn.taxTotal ? 18 : 0,
-                    total: Number(qtn.totalAmount) || 0,
-                  },
-                ];
-            const milestones =
-              Array.isArray(qtn.paymentMilestones) && qtn.paymentMilestones.length > 0
-                ? qtn.paymentMilestones
-                : [
-                    {
-                      title: '40% Project Kickoff & Architecture Advance',
-                      percentage: 40,
-                      amount: Math.round((Number(qtn.totalAmount) || 0) * 0.4),
-                      dueUpon: 'On Quote E-Sign Acceptance',
-                    },
-                    {
-                      title: '40% Core Delivery & UAT Milestone',
-                      percentage: 40,
-                      amount: Math.round((Number(qtn.totalAmount) || 0) * 0.4),
-                      dueUpon: 'Upon Staging UAT Sign-off',
-                    },
-                    {
-                      title: '20% Final Production Go-Live & Handover',
-                      percentage: 20,
-                      amount: Math.round((Number(qtn.totalAmount) || 0) * 0.2),
-                      dueUpon: 'Upon Production Launch',
-                    },
-                  ];
-            const canAct = qtn.status === 'Sent' || qtn.status === 'Revised' || qtn.status === 'Draft';
-
-            return (
-              <div
-                key={qtn._id}
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '18px',
-                  border: '1px solid #EFE4EA',
-                  boxShadow: '0 8px 24px rgba(62, 16, 62, 0.06)',
-                  overflow: 'hidden',
-                }}
-              >
-                {/* Top Card Header */}
-                <div
-                  style={{
-                    padding: '18px 22px',
-                    backgroundColor: '#FCF9FB',
-                    borderBottom: '1px solid #F1E6ED',
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '14px',
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                      <span
-                        style={{
-                          backgroundColor: '#3E103E',
-                          color: '#FDE68A',
-                          fontSize: '12px',
-                          fontWeight: 900,
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          letterSpacing: '0.4px',
-                        }}
-                      >
-                        {qtn.quotationNumber}
-                      </span>
-                      <span
-                        style={{
-                          backgroundColor: palette.bg,
-                          color: palette.text,
-                          border: `1px solid ${palette.border}`,
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          padding: '4px 10px',
-                          borderRadius: '999px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                        }}
-                      >
-                        <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: palette.dot }} />
-                        {palette.label}
-                      </span>
-                      {qtn.status === 'Accepted' && (
-                        <span
-                          style={{
-                            backgroundColor: '#EFF6FF',
-                            color: '#1D4ED8',
-                            border: '1px solid #BFDBFE',
-                            fontSize: '11px',
-                            fontWeight: 800,
-                            padding: '4px 10px',
-                            borderRadius: '999px',
-                          }}
-                        >
-                          Project & Invoice Linked
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 style={{ margin: '10px 0 4px', fontSize: '18px', fontWeight: 900, color: '#0E1828' }}>
-                      {qtn.title || qtn.product || 'Commercial Software Proposal'}
-                    </h3>
-                    <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
-                      <span>
-                        Prepared by: <strong style={{ color: '#334155' }}>{qtn.preparedByName || 'Vikram Mehta (Account Director)'}</strong>
-                      </span>
-                      <span>
-                        Issued: <strong style={{ color: '#334155' }}>{formatDateShort(qtn.quotationDate)}</strong>
-                      </span>
-                      <span>
-                        Valid Until: <strong style={{ color: '#B45309' }}>{formatDateShort(qtn.validUntil)}</strong>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>
-                      Grand Commercial Total (Incl. GST)
-                    </div>
-                    <div style={{ fontSize: '28px', fontWeight: 900, color: '#3E103E', marginTop: '2px' }}>
-                      {formatINR(qtn.totalAmount)}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card Body */}
-                <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                  {/* Line Items Table */}
-                  <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid #F0E6EC' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#FAF5F8', color: '#5B2149', textAlign: 'left', fontSize: '11px', textTransform: 'uppercase' }}>
-                          <th style={{ padding: '10px 14px', fontWeight: 800 }}>Deliverable / Solution Module</th>
-                          <th style={{ padding: '10px 12px', fontWeight: 800, textAlign: 'center' }}>Qty</th>
-                          <th style={{ padding: '10px 12px', fontWeight: 800, textAlign: 'right' }}>Unit Rate</th>
-                          <th style={{ padding: '10px 12px', fontWeight: 800, textAlign: 'center' }}>Disc %</th>
-                          <th style={{ padding: '10px 12px', fontWeight: 800, textAlign: 'center' }}>GST %</th>
-                          <th style={{ padding: '10px 14px', fontWeight: 800, textAlign: 'right' }}>Line Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item: any, idx: number) => (
-                          <tr key={`${qtn._id}_item_${idx}`} style={{ borderTop: '1px solid #F3EAEF' }}>
-                            <td style={{ padding: '12px 14px' }}>
-                              <div style={{ fontWeight: 800, color: '#0E1828' }}>{item.product}</div>
-                              {item.description && (
-                                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
-                                  {item.description}
-                                </div>
-                              )}
-                            </td>
-                            <td style={{ padding: '12px', textAlign: 'center', fontWeight: 700, color: '#334155' }}>
-                              {item.quantity || 1}
-                            </td>
-                            <td style={{ padding: '12px', textAlign: 'right', fontWeight: 700, color: '#334155' }}>
-                              {formatINR(item.unitPrice)}
-                            </td>
-                            <td style={{ padding: '12px', textAlign: 'center', color: '#64748B' }}>
-                              {item.discount || 0}%
-                            </td>
-                            <td style={{ padding: '12px', textAlign: 'center', color: '#64748B' }}>
-                              {item.taxPercent ?? 18}%
-                            </td>
-                            <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 900, color: '#0E1828' }}>
-                              {formatINR(item.total)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Two-Column Breakdown: Milestones & Tax Summary */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
-                    {/* Payment Milestones */}
-                    <div
-                      style={{
-                        backgroundColor: '#FAF8FA',
-                        borderRadius: '12px',
-                        padding: '14px 16px',
-                        border: '1px solid #EFE4EA',
-                      }}
-                    >
-                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#3E103E', marginBottom: '10px', textTransform: 'uppercase' }}>
-                        Milestone Payment Schedule
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {milestones.map((m: any, mIdx: number) => (
-                          <div
-                            key={`${qtn._id}_ms_${mIdx}`}
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              fontSize: '12.5px',
-                              paddingBottom: mIdx < milestones.length - 1 ? '8px' : 0,
-                              borderBottom: mIdx < milestones.length - 1 ? '1px dashed #E4D5DF' : 'none',
-                            }}
-                          >
-                            <div>
-                              <div style={{ fontWeight: 800, color: '#0E1828' }}>{m.title}</div>
-                              <div style={{ fontSize: '11px', color: '#64748B' }}>{m.dueUpon}</div>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <div style={{ fontWeight: 900, color: '#803160' }}>{formatINR(m.amount)}</div>
-                              <div style={{ fontSize: '11px', color: '#64748B' }}>{m.percentage}%</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Tax Summary & Terms */}
-                    <div
-                      style={{
-                        backgroundColor: '#FAF8FA',
-                        borderRadius: '12px',
-                        padding: '14px 16px',
-                        border: '1px solid #EFE4EA',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
-                          <span>Taxable Subtotal</span>
-                          <strong>{formatINR(qtn.subtotal ?? qtn.totalAmount)}</strong>
-                        </div>
-                        {(Number(qtn.discountTotal) || 0) > 0 && (
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669' }}>
-                            <span>Commercial Discount</span>
-                            <strong>- {formatINR(qtn.discountTotal)}</strong>
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
-                          <span>GST Tax Breakdown</span>
-                          <strong>{formatINR(qtn.taxTotal ?? 0)}</strong>
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            borderTop: '1px solid #E2D5DD',
-                            paddingTop: '8px',
-                            marginTop: '4px',
-                            fontSize: '14px',
-                            color: '#3E103E',
-                          }}
-                        >
-                          <strong>Net Payable Proposal Value</strong>
-                          <strong>{formatINR(qtn.totalAmount)}</strong>
-                        </div>
-                      </div>
-                      {qtn.termsAndConditions && (
-                        <div style={{ fontSize: '11.5px', color: '#475569', backgroundColor: '#FFFFFF', padding: '10px', borderRadius: '8px', border: '1px solid #EFE4EA' }}>
-                          <strong style={{ color: '#3E103E' }}>Terms & SLA: </strong>
-                          {qtn.termsAndConditions}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Audit Trail: Signature / Revision History / Rejection */}
-                  {qtn.clientSignature?.signedByName && qtn.status === 'Accepted' && (
-                    <div
-                      style={{
-                        backgroundColor: '#ECFDF5',
-                        border: '1px solid #A7F3D0',
-                        borderRadius: '12px',
-                        padding: '12px 16px',
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '12px',
-                      }}
-                    >
-                      <div style={{ fontSize: '12.5px', color: '#065F46' }}>
-                        <strong>Digitally E-Signed & Accepted</strong> by{' '}
-                        <strong>{qtn.clientSignature.signedByName}</strong>
-                        {qtn.clientSignature.signedByMobile ? ` (${qtn.clientSignature.signedByMobile})` : ''}
-                        {qtn.clientSignature.signedAt ? ` on ${formatDateShort(qtn.clientSignature.signedAt)}` : ''}
-                        {qtn.clientSignature.remarks ? ` — "${qtn.clientSignature.remarks}"` : ''}
-                      </div>
-                      {onNavigateToWorkspace && (
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            onClick={() => onNavigateToWorkspace('projects')}
-                            style={{
-                              backgroundColor: '#059669',
-                              color: '#FFFFFF',
-                              border: 'none',
-                              padding: '7px 12px',
-                              borderRadius: '8px',
-                              fontSize: '11.5px',
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            View Delivery Project →
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onNavigateToWorkspace('billing')}
-                            style={{
-                              backgroundColor: '#FFFFFF',
-                              color: '#059669',
-                              border: '1px solid #6EE7B7',
-                              padding: '7px 12px',
-                              borderRadius: '8px',
-                              fontSize: '11.5px',
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            View Kickoff Invoice →
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {Array.isArray(qtn.negotiationHistory) && qtn.negotiationHistory.length > 0 && (
-                    <div
-                      style={{
-                        backgroundColor: '#EFF6FF',
-                        border: '1px solid #BFDBFE',
-                        borderRadius: '12px',
-                        padding: '12px 16px',
-                      }}
-                    >
-                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase', marginBottom: '6px' }}>
-                        Negotiation & Revision Audit Log
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {qtn.negotiationHistory.map((log: any, lIdx: number) => (
-                          <div key={`${qtn._id}_log_${lIdx}`} style={{ fontSize: '12px', color: '#1E3A8A' }}>
-                            <strong>{log.actor}:</strong> {log.note}
-                            {log.targetBudget ? ` (Target Budget: ${formatINR(log.targetBudget)})` : ''}
-                            {log.timestamp ? ` • ${formatDateShort(log.timestamp)}` : ''}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {qtn.status === 'Rejected' && qtn.rejectionReason && (
-                    <div
-                      style={{
-                        backgroundColor: '#FFF1F2',
-                        border: '1px solid #FECDD3',
-                        borderRadius: '12px',
-                        padding: '12px 16px',
-                        fontSize: '12.5px',
-                        color: '#9F1239',
-                      }}
-                    >
-                      <strong>Decline Reason:</strong> {qtn.rejectionReason}
-                    </div>
-                  )}
-
-                  {/* Card Footer Action Buttons */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '10px',
-                      paddingTop: '12px',
-                      borderTop: '1px solid #F3EAEF',
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPreviewQuote(qtn)}
-                      style={{
-                        backgroundColor: '#FAF7F9',
-                        color: '#3E103E',
-                        border: '1px solid #DECBD7',
-                        padding: '9px 15px',
-                        borderRadius: '10px',
-                        fontSize: '12.5px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Preview Formal Quote / Print PDF
-                    </button>
-
-                    {canAct && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSignName(customer?.name || '');
-                            setSignMobile(customer?.mobile || '');
-                            setAcceptQuote(qtn);
-                          }}
-                          style={{
-                            backgroundColor: '#16A36A',
-                            color: '#FFFFFF',
-                            border: 'none',
-                            padding: '10px 18px',
-                            borderRadius: '10px',
-                            fontSize: '12.5px',
-                            fontWeight: 900,
-                            cursor: 'pointer',
-                            boxShadow: '0 4px 12px rgba(22, 163, 106, 0.24)',
-                          }}
-                        >
-                          E-Sign & Accept Proposal
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReviseNote('');
-                            setReviseTargetBudget(String(Math.round((Number(qtn.totalAmount) || 0) * 0.9)));
-                            setReviseQuote(qtn);
-                          }}
-                          style={{
-                            backgroundColor: '#EFF6FF',
-                            color: '#1D4ED8',
-                            border: '1px solid #BFDBFE',
-                            padding: '10px 16px',
-                            borderRadius: '10px',
-                            fontSize: '12.5px',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Request Revision
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRejectReason('');
-                            setRejectQuote(qtn);
-                          }}
-                          style={{
-                            backgroundColor: '#FFF1F2',
-                            color: '#E11D48',
-                            border: '1px solid #FECDD3',
-                            padding: '10px 16px',
-                            borderRadius: '10px',
-                            fontSize: '12.5px',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div style={{ overflowX: 'auto', background: '#FFFFFF', border: '1px solid #EFE4EA', borderRadius: '16px', boxShadow: '0 8px 24px rgba(62,16,62,.05)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: '#5B2149', background: '#FAF5F8', textTransform: 'uppercase', fontSize: '11px' }}>
+                <th style={{ padding: '14px 18px' }}>Quote / Proposal</th>
+                <th style={{ padding: '14px 12px' }}>Issued</th>
+                <th style={{ padding: '14px 12px' }}>Valid until</th>
+                <th style={{ padding: '14px 12px' }}>Status</th>
+                <th style={{ padding: '14px 12px', textAlign: 'right' }}>Total</th>
+                <th style={{ padding: '14px 18px', textAlign: 'right' }}>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredQuotes.map((qtn) => {
+                const palette = getStatusPalette(qtn.status);
+                return (
+                  <tr key={qtn._id || qtn.quotationNumber} onClick={() => setSelectedQuote(qtn)} onKeyDown={(event) => { if (event.key === 'Enter') setSelectedQuote(qtn); }} tabIndex={0} role="button" style={{ cursor: 'pointer', borderTop: '1px solid #F1E6ED' }}>
+                    <td style={{ padding: '15px 18px' }}>
+                      <strong style={{ color: '#3E103E', display: 'block' }}>{qtn.quotationNumber || 'Quotation'}</strong>
+                      <span style={{ color: '#334155' }}>{qtn.title || qtn.product || 'Commercial proposal'}</span>
+                    </td>
+                    <td style={{ padding: '15px 12px', color: '#64748B' }}>{formatDateShort(qtn.quotationDate)}</td>
+                    <td style={{ padding: '15px 12px', color: '#64748B' }}>{formatDateShort(qtn.validUntil)}</td>
+                    <td style={{ padding: '15px 12px' }}><span style={{ background: palette.bg, color: palette.text, border: `1px solid ${palette.border}`, borderRadius: '999px', padding: '5px 10px', fontWeight: 800, whiteSpace: 'nowrap' }}>{palette.label}</span></td>
+                    <td style={{ padding: '15px 12px', textAlign: 'right', fontWeight: 900, color: '#3E103E' }}>{formatINR(qtn.totalAmount)}</td>
+                    <td style={{ padding: '15px 18px', textAlign: 'right' }}><button type="button" onClick={(event) => { event.stopPropagation(); setSelectedQuote(qtn); }} style={{ border: '1px solid #DECBD7', borderRadius: '9px', padding: '8px 12px', color: '#5B2149', background: '#FFF', fontWeight: 800, cursor: 'pointer' }}>View details</button></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
+      {selectedQuote && (() => {
+        const qtn = selectedQuote;
+        const palette = getStatusPalette(qtn.status);
+        const items = Array.isArray(qtn.lineItems) && qtn.lineItems.length ? qtn.lineItems : [{ product: qtn.product || qtn.title || 'Commercial proposal', quantity: 1, unitPrice: Number(qtn.subtotal) || Number(qtn.totalAmount) || 0, discount: 0, taxPercent: qtn.taxTotal ? 18 : 0, total: Number(qtn.totalAmount) || 0 }];
+        const canAct = qtn.status === 'Sent' || qtn.status === 'Viewed' || qtn.status === 'Revised';
+        return <div onClick={() => setSelectedQuote(null)} style={{ position: 'fixed', inset: 0, zIndex: 1400, background: 'rgba(14,24,40,.55)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', backdropFilter: 'blur(3px)' }}>
+          <section role="dialog" aria-modal="true" aria-label={`Quotation ${qtn.quotationNumber} details`} onClick={(event) => event.stopPropagation()} style={{ width: 'min(920px, 100%)', maxHeight: '90vh', overflowY: 'auto', background: '#FFF', borderRadius: '18px', boxShadow: '0 24px 70px rgba(14,24,40,.25)' }}>
+            <header style={{ padding: '22px 24px', background: 'linear-gradient(120deg,#3E103E,#803160)', color: '#FFF', display: 'flex', justifyContent: 'space-between', gap: '18px', alignItems: 'flex-start' }}>
+              <div><div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}><strong style={{ color: '#FDE68A' }}>{qtn.quotationNumber}</strong><span style={{ background: palette.bg, color: palette.text, borderRadius: '999px', padding: '5px 10px', fontSize: '12px', fontWeight: 800 }}>{palette.label}</span></div><h2 style={{ margin: '10px 0 6px', fontSize: '21px' }}>{qtn.title || qtn.product || 'Commercial proposal'}</h2><div style={{ opacity: .85, fontSize: '13px' }}>Prepared by {qtn.preparedByName || 'Sales team'} ? Issued {formatDateShort(qtn.quotationDate)} ? Valid until {formatDateShort(qtn.validUntil)}</div></div>
+              <button type="button" onClick={() => setSelectedQuote(null)} aria-label="Close details" style={{ border: '1px solid rgba(255,255,255,.35)', color: '#FFF', background: 'rgba(255,255,255,.12)', borderRadius: '9px', padding: '8px 12px', cursor: 'pointer', fontWeight: 800 }}>Close</button>
+            </header>
+            <div style={{ padding: '22px 24px', display: 'grid', gap: '18px' }}>
+              <div style={{ overflowX: 'auto', border: '1px solid #EFE4EA', borderRadius: '12px' }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '600px', fontSize: '13px' }}><thead><tr style={{ textAlign: 'left', background: '#FAF5F8', color: '#5B2149', textTransform: 'uppercase', fontSize: '11px' }}><th style={{ padding: '12px' }}>Deliverable</th><th style={{ padding: '12px', textAlign: 'center' }}>Qty</th><th style={{ padding: '12px', textAlign: 'right' }}>Unit rate</th><th style={{ padding: '12px', textAlign: 'center' }}>Discount</th><th style={{ padding: '12px', textAlign: 'center' }}>GST</th><th style={{ padding: '12px', textAlign: 'right' }}>Line total</th></tr></thead><tbody>{items.map((item: any, index: number) => <tr key={`${qtn._id}-detail-${index}`} style={{ borderTop: '1px solid #F1E6ED' }}><td style={{ padding: '12px' }}><strong>{item.product || item.title || 'Item'}</strong>{item.description && <div style={{ color: '#64748B', marginTop: '3px' }}>{item.description}</div>}</td><td style={{ padding: '12px', textAlign: 'center' }}>{item.quantity || 1}</td><td style={{ padding: '12px', textAlign: 'right' }}>{formatINR(item.unitPrice)}</td><td style={{ padding: '12px', textAlign: 'center' }}>{item.discount || 0}%</td><td style={{ padding: '12px', textAlign: 'center' }}>{item.taxPercent ?? 18}%</td><td style={{ padding: '12px', textAlign: 'right', fontWeight: 800 }}>{formatINR(item.total)}</td></tr>)}</tbody></table></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: '14px' }}><div style={{ padding: '16px', background: '#FAF8FA', border: '1px solid #EFE4EA', borderRadius: '12px', lineHeight: 1.9 }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><strong>{formatINR(qtn.subtotal ?? qtn.totalAmount)}</strong></div><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Discount</span><strong>{formatINR(qtn.discountTotal || 0)}</strong></div><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>GST</span><strong>{formatINR(qtn.taxTotal || 0)}</strong></div><div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E4D5DF', marginTop: '8px', paddingTop: '8px', color: '#3E103E', fontSize: '16px' }}><strong>Total</strong><strong>{formatINR(qtn.totalAmount)}</strong></div></div>{qtn.termsAndConditions && <div style={{ padding: '16px', background: '#FAF8FA', border: '1px solid #EFE4EA', borderRadius: '12px' }}><strong style={{ color: '#3E103E' }}>Terms & conditions</strong><p style={{ margin: '8px 0 0', color: '#475569', lineHeight: 1.6 }}>{qtn.termsAndConditions}</p></div>}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', borderTop: '1px solid #F1E6ED', paddingTop: '16px' }}><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}><button type="button" onClick={() => setPreviewQuote(qtn)} style={{ border: '1px solid #DECBD7', borderRadius: '9px', padding: '10px 14px', color: '#5B2149', background: '#FFF', fontWeight: 800, cursor: 'pointer' }}>Preview / Print</button>{qtn.status === 'Accepted' && onNavigateToWorkspace && <><button type="button" onClick={() => onNavigateToWorkspace('projects')} style={{ border: '1px solid #A7F3D0', borderRadius: '9px', padding: '10px 14px', color: '#047857', background: '#ECFDF5', fontWeight: 800, cursor: 'pointer' }}>View project</button><button type="button" onClick={() => onNavigateToWorkspace('billing')} style={{ border: '1px solid #A7F3D0', borderRadius: '9px', padding: '10px 14px', color: '#047857', background: '#FFF', fontWeight: 800, cursor: 'pointer' }}>View invoice</button></>}</div>{canAct && <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}><button type="button" onClick={() => { setSignName(customer?.name || ''); setSignMobile(customer?.mobile || ''); setAcceptQuote(qtn); }} style={{ border: 0, borderRadius: '9px', padding: '10px 14px', color: '#FFF', background: '#059669', fontWeight: 800, cursor: 'pointer' }}>Accept & e-sign</button><button type="button" onClick={() => { setReviseNote(''); setReviseTargetBudget(String(Math.round((Number(qtn.totalAmount) || 0) * .9))); setReviseQuote(qtn); }} style={{ border: '1px solid #BFDBFE', borderRadius: '9px', padding: '10px 14px', color: '#1D4ED8', background: '#EFF6FF', fontWeight: 800, cursor: 'pointer' }}>Request revision</button><button type="button" onClick={() => { setRejectReason(''); setRejectQuote(qtn); }} style={{ border: '1px solid #FECDD3', borderRadius: '9px', padding: '10px 14px', color: '#BE123C', background: '#FFF1F2', fontWeight: 800, cursor: 'pointer' }}>Decline</button></div>}</div>
+            </div>
+          </section>
+        </div>;
+      })()}
       {/* MODAL 1: Request New Commercial Quote */}
       {createOpen && (
         <div

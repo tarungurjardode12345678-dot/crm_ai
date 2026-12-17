@@ -18,6 +18,9 @@ const quotationSchema = new mongoose.Schema(
     quotationNumber: { type: String, required: true }, // QTN-1001
     version: { type: Number, default: 1 },
     title: { type: String, trim: true },
+    customerName: { type: String, trim: true },
+    customerEmail: { type: String, trim: true, lowercase: true },
+    customerPhone: { type: String, trim: true },
     preparedByName: { type: String, default: 'Vikram Mehta (Commercial Director)' },
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     opportunity: { type: mongoose.Schema.Types.ObjectId, ref: 'Opportunity' },

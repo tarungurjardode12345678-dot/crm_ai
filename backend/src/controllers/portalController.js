@@ -54,7 +54,11 @@ exports.getCustomerPortalDashboard = async (req, res) => {
     ] = await Promise.all([
       Project.find({ tenantId, customer: customer._id, status: { $ne: 'Completed' } }).sort({ createdAt: -1 }).lean(),
       Project.find({ tenantId, customer: customer._id, status: 'Completed' }).lean(),
-      Quotation.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean(),
+      Quotation.find({
+        tenantId,
+        customer: customer._id,
+        status: { $in: ['Sent', 'Viewed', 'Accepted', 'Rejected', 'Revision Requested', 'Revised', 'Expired', 'Cancelled'] },
+      }).sort({ createdAt: -1 }).lean(),
       Invoice.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean(),
       Payment.find({ tenantId, customer: customer._id }).sort({ paymentDate: -1 }).lean(),
       Meeting.find({ tenantId, customer: customer._id }).sort({ date: -1, createdAt: -1 }).lean(),
@@ -112,7 +116,7 @@ exports.getCustomerPortalDashboard = async (req, res) => {
           pendingAmount,
           activeProjectsCount: activeProjects.length,
           completedProjectsCount: completedProjects.length,
-          pendingQuotationsCount: quotations.filter(q => q.status === 'Sent' || q.status === 'Draft').length,
+          pendingQuotationsCount: quotations.filter(q => ['Sent', 'Viewed', 'Revision Requested', 'Revised'].includes(q.status)).length,
           openTicketsCount: tickets.filter(t => t.status !== 'Resolved' && t.status !== 'Closed').length,
           upcomingMeetingsCount: upcomingMeetings.filter(m => !['Completed', 'Cancelled'].includes(m.status)).length,
           documentsCount: documents.length,

@@ -25,7 +25,7 @@ interface InboxViewProps {
   leads: any[];
   onCreateConversation: (payload: any) => Promise<void>;
   onSendMessage: (convId: string, payload: any) => Promise<void>;
-  onAiAssist: (payload: { conversationId: string }) => Promise<any>;
+  onAiAssist: (payload: { conversationId: string; ticketId?: string }) => Promise<any>;
 }
 
 const PLATFORMS = [
@@ -117,7 +117,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     setAiInsight(null);
     setAiDraftApplied(false);
     setChatModalOpen(true);
-    if (!conv.isRead) {
+    if (!conv.isRead && conv._sourceType !== 'SupportTicket') {
       await onSendMessage(conv._id, { action: 'mark_read' });
     }
   };
@@ -143,6 +143,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
       await onSendMessage(activeConv._id, {
         text: replyText.trim() || `[Attachment: ${attachment?.name}]`,
         isInternalNote,
+        ...(activeConv._sourceType === 'SupportTicket' ? { sourceType: 'SupportTicket', ticketId: activeConv.ticketId } : {}),
         ...(aiDraftApplied && !isInternalNote ? { templateUsed: 'AI-assisted draft' } : {}),
         ...(attachment ? { attachment } : {}),
       });
@@ -158,7 +159,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
     if (!activeConv || aiDraftLoading) return;
     setAiDraftLoading(true);
     try {
-      const res = await onAiAssist({ conversationId: activeConv._id });
+      const res = await onAiAssist(activeConv._sourceType === 'SupportTicket'
+        ? { conversationId: activeConv._id, ticketId: activeConv.ticketId }
+        : { conversationId: activeConv._id });
       setAiInsight(res);
       if (res?.suggestedReply) { setReplyText(res.suggestedReply); setAiDraftApplied(true); }
     } finally {
@@ -715,6 +718,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             <div style={{ flex: 1, overflowY: 'auto', padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'linear-gradient(180deg, #FAF6FA 0%, #F4EDF4 100%)', minHeight: '240px' }}>
               {(activeConv.messages || []).map((m: any, idx: number) => {
                 const isEmp = m.senderType === 'Employee';
+                const isAi = m.senderType === 'AI';
                 return (
                   <div
                     key={m._id || idx}
@@ -723,11 +727,13 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       maxWidth: '76%',
                       background: m.isInternalNote
                         ? 'linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%)'
+                        : isAi
+                          ? 'linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 100%)'
                         : isEmp
                           ? 'linear-gradient(135deg, #3E103E 0%, #6D2258 100%)'
                           : '#FFFFFF',
                       color: m.isInternalNote ? '#78350F' : isEmp ? '#FFFFFF' : '#0E1828',
-                      border: isEmp ? 'none' : '1px solid #E5D9E2',
+                      border: isEmp ? 'none' : `1px solid ${isAi ? '#C4B5FD' : '#E5D9E2'}`,
                       borderRadius: isEmp ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
                       padding: '10px 14px',
                       fontSize: '13px',
@@ -737,10 +743,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   >
                     <div style={{ fontSize: '10px', fontWeight: 800, opacity: 0.8, marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       {m.isInternalNote && <Lock size={10} />}
-                      {m.senderName} • {fmtTime(m.sentAt)}
+                      {m.isInternalNote ? 'Internal note' : isAi ? 'AI Assistant' : m.senderName || (isEmp ? 'Team reply' : 'Customer')} • {fmtTime(m.sentAt || m.timestamp || m.createdAt)}
                       {isEmp && <CheckCheck size={11} />}
                     </div>
-                    <div>{m.text}</div>
+                    <div>{m.text || m.message}</div>
                     {m.attachment?.dataUrl && (
                       <div style={{ marginTop: '6px' }}>
                         {String(m.attachment.mimeType || '').startsWith('image/') ? (

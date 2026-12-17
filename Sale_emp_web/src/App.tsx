@@ -39,6 +39,7 @@ import { PerformanceView } from './components/PerformanceView';
 import { RemindersView } from './components/RemindersView';
 import { HelpAndCatalogView, NotificationsView, ProfileView } from './components/AccountViews';
 import { SalesManagerPortal } from './components/SalesManagerPortal';
+import DocumentsRepositoryPanel from './components/DocumentsRepositoryPanel';
 
 const addDaysToIso = (days: number) => {
   const safe = Math.max(0, Math.min(365, Math.floor(Number(days) || 0)));
@@ -71,6 +72,7 @@ const SECTION_TITLES: Record<SalesNavSection, string> = {
   dashboard: 'Executive Sales Overview',
   leads: 'My Assigned Leads',
   customers: 'My Customers (CRM)',
+  documents: 'Customer Documents',
   inbox: 'Omnichannel Inbox',
   deals: 'Sales Pipeline & Deals',
   quotations: 'Quotations & Proposals',
@@ -431,6 +433,9 @@ export function App() {
           phone: qmForm.phone,
           followUpDate: qmForm.date,
           followUpTime: qmForm.time,
+          followUpType: 'Phone Call',
+          isReminder: true,
+          reminderDays: Number(qmForm.remindDays) || 0,
           note: qmForm.notes,
         });
       } else if (quickModal.type === 'task') {
@@ -667,13 +672,19 @@ export function App() {
                 />
               )}
 
+              {activeSection === 'documents' && token && (
+                <DocumentsRepositoryPanel apiBaseUrl={API_BASE_URL} token={token} title="My customer documents" />
+              )}
+
               {activeSection === 'inbox' && (
                 <InboxView
                   conversations={dashboard.conversations}
                   leads={dashboard.leads}
                   onCreateConversation={(p) => withRefresh(() => apiRequest('/sales/conversations', 'POST', p))}
-                  onSendMessage={(id, p) => withRefresh(() => apiRequest(`/sales/conversations/${id}/messages`, 'POST', p))}
-                  onAiAssist={async (payload) => {
+                  onSendMessage={(id, p) => withRefresh(() => p.sourceType === 'SupportTicket'
+                    ? apiRequest(`/crm/tickets/${p.ticketId}/reply`, 'POST', { message: p.text, isInternalNote: p.isInternalNote })
+                    : apiRequest(`/sales/conversations/${id}/messages`, 'POST', p))}
+                  onAiAssist={async (payload: { conversationId: string; ticketId?: string }) => {
                     const res = await apiRequest('/sales/ai-assist', 'POST', payload);
                     return res.data;
                   }}
@@ -697,9 +708,9 @@ export function App() {
                 <QuotationsView
                   quotations={dashboard.quotations}
                   products={dashboard.products}
+                  customers={dashboard.customers}
                   leads={dashboard.leads}
                   deals={dashboard.deals}
-                  employeeRole={dashboard.employee.role}
                   onCreateQuotation={(p) => withRefresh(() => apiRequest('/sales/quotations', 'POST', p))}
                   onQuotationAction={(id, action, payloadOrNotes) =>
                     withRefresh(() =>
@@ -732,6 +743,7 @@ export function App() {
                   onMeetingAction={(id, p) => withRefresh(() => apiRequest(`/sales/meetings/${id}/action`, 'POST', p))}
                   onLogCall={(p) => withRefresh(() => apiRequest('/sales/calls', 'POST', p))}
                   reportingManagerName={dashboard.employee.reportingManagerName}
+                  companyName={dashboard.employee.organizationName}
                   onSendCallToSenior={(callId, note) =>
                     withRefresh(() => apiRequest(`/sales/calls/${callId}/send-senior`, 'POST', { note }))
                   }
