@@ -95,6 +95,7 @@ export const SupportHelpDeskView: React.FC<SupportHelpDeskViewProps> = ({
   const [chatSenderName, setChatSenderName] = useState(safeCustomerName);
   const [chatSenderMobile, setChatSenderMobile] = useState(safeMobile);
   const [sendingChat, setSendingChat] = useState(false);
+  const [aiTyping, setAiTyping] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -215,6 +216,22 @@ export const SupportHelpDeskView: React.FC<SupportHelpDeskViewProps> = ({
     setSendingChat(true);
     try {
       await onReplyTicket(targetId, msg, senderNm, senderMob);
+      setAiTyping(true);
+      const token = window.localStorage.getItem('crm_customer_token') || '';
+      const base = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000';
+      fetch(`${base}/api/v1/crm/ai-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ message: msg, ticketId: activeTicket.ticketId, ticketTitle: activeTicket.title || activeTicket.subject, enquiriesCount: tickets.length, customerName: safeCustomerName })
+      })
+        .then((r) => r.json())
+        .then(async (data) => {
+          if (data?.success && data?.reply) {
+            await onReplyTicket(targetId, `🤖 AI Support Assistant:\n${data.reply}`, 'AI Support Assistant', 'Support Bot');
+          }
+        })
+        .catch(() => {})
+        .finally(() => setAiTyping(false));
     } finally {
       setSendingChat(false);
     }
@@ -868,7 +885,8 @@ export const SupportHelpDeskView: React.FC<SupportHelpDeskViewProps> = ({
                 }}
               >
                 {activeReplies.map((msg: any, mIdx: number) => {
-                  const isUser = !msg.senderRole || msg.senderRole === 'Customer';
+                  const isAiMsg = msg.senderName === 'AI Support Assistant' || String(msg.message || msg.text || '').startsWith('🤖');
+                  const isUser = (!msg.senderRole || msg.senderRole === 'Customer') && !isAiMsg;
                   const displaySender = msg.senderName || (isUser ? safeCustomerName : 'Vikram Mehta (Support Lead)');
                   const displayMob = msg.senderMobile || (isUser ? activeTicket.raisedByMobile || safeMobile : '');
 
@@ -947,6 +965,13 @@ export const SupportHelpDeskView: React.FC<SupportHelpDeskViewProps> = ({
                     </div>
                   );
                 })}
+                {aiTyping && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '12px' }}>
+                    <div style={{ background: '#F5F3FF', border: '1px solid #C7D2FE', borderRadius: '14px', padding: '9px 14px', fontSize: '12px', fontWeight: 700, color: '#4338CA' }}>
+                      ✨ AI Support Assistant is typing...
+                    </div>
+                  </div>
+                )}
                 <div ref={chatEndRef} />
               </div>
 

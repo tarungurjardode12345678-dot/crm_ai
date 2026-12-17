@@ -925,3 +925,25 @@ aside nav button [class*="rounded"] svg {
 }
 
 
+
+/* === Customer Web: Crisp Uniform Sidebar Icons & Clean Active State === */
+aside nav button > div:first-child,
+aside nav button > span:first-child {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+aside nav button svg {
+  color: #475569 !important;
+  stroke: #475569 !important;
+}
+aside nav button[aria-current="page"] > div:first-child,
+aside nav button[aria-current="page"] > span:first-child {
+  background: #4a154b !important;
+  color: #ffffff !important;
+  border-color: #4a154b !important;
+}
+aside nav button[aria-current="page"] svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}

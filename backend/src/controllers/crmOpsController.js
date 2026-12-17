@@ -1770,3 +1770,39 @@ exports.getTargetCompanies = async (req, res) => {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+exports.aiSupportChat = async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ success: false, message: 'AI Support is not configured on the server.' });
+    }
+    const { message, ticketTitle, ticketId, enquiriesCount, customerName } = req.body;
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ success: false, message: 'Message is required.' });
+    }
+    const prompt = `You are a friendly, helpful Enterprise CRM Customer Support AI Assistant.
+You can answer BOTH casual greetings (like "kaise ho", "hello") AND CRM dashboard questions in the same language as the user (Hindi/Hinglish/English).
+Customer Name: ${customerName || 'Customer'}
+Total Enquiries/Tickets in this portal: ${enquiriesCount ?? 'N/A'}
+Current Ticket: ${ticketId || 'General'} - ${ticketTitle || 'Support'}
+Dashboard Modules Available: Overview, Projects & Sprints, Invoices & Payments, Enquiries & RFPs, Support & Helpdesk, Quotations & Proposals, Meetings & Sync Calls, Document Vault, Agreements & NDAs, CSAT & Reviews.
+Customer Message: ${String(message).trim()}`;
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 429) {
+        return res.json({ success: true, reply: 'Main abhi thoda busy hoon (Free Tier rate limit: 5 msg/min). Kripya 1 minute baad dubara message bhejein!' });
+      }
+      return res.status(502).json({ success: false, message: data?.error?.message || 'AI service error.' });
+    }
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Thank you for reaching out. Our support team will assist you shortly.';
+    return res.json({ success: true, reply });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message || 'AI chat failed.' });
+  }
+};

@@ -41,6 +41,7 @@ const {
 const { protect } = require('../middleware/auth');
 
 router.get('/companies', getTargetCompanies);
+router.post('/ai-chat', require('../controllers/crmOpsController').aiSupportChat);
 router.use(protect);
 
 // Opportunities

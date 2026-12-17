@@ -1,5 +1,6 @@
 const Customer = require('../models/Customer');
 const User = require('../models/User');
+const Tenant = require('../models/Tenant');
 const Opportunity = require('../models/Opportunity');
 const Quotation = require('../models/Quotation');
 const Invoice = require('../models/Invoice');
@@ -15,29 +16,57 @@ const { CustomerDocument, CustomerFeedback, CustomerContract } = require('../mod
  */
 exports.getCustomerPortalDashboard = async (req, res) => {
   try {
-    const tenantId = req.tenantId;
     const isPortalUser = req.user?.role === 'Customer Portal User';
+    const tenantId = req.tenantId;
     let customerId = isPortalUser ? req.user?.customerId : (req.user?.customerId || req.query.customerId);
 
-    // Strict customer resolution: Look up by ObjectId, by customerId string, or by user email
-    let customer = null;
-    if (customerId) {
-      customer = await Customer.findOne({
-        tenantId,
-        $or: [
-          ...(require('mongoose').Types.ObjectId.isValid(customerId) ? [{ _id: customerId }] : []),
-          { customerId: customerId }
-        ]
+    // A portal login is email-based, so resolve every active company profile for
+    // that verified CRM identity. Company staff and other callers stay tenant scoped.
+    let customerProfiles = [];
+    let companyById = new Map();
+    let queryTenantIds = [tenantId];
+    if (isPortalUser && req.user?.email) {
+      const activeTenants = await Tenant.find({ status: 'active' }).select('_id name').lean();
+      companyById = new Map(activeTenants.map((company) => [String(company._id), company.name]));
+      queryTenantIds = activeTenants.map((company) => company._id);
+      customerProfiles = await Customer.find({
+        tenantId: { $in: queryTenantIds },
+        email: req.user.email.toLowerCase(),
+        isArchived: { $ne: true },
       }).lean();
+    } else {
+      let customer = null;
+      if (customerId) {
+        customer = await Customer.findOne({
+          tenantId,
+          $or: [
+            ...(require('mongoose').Types.ObjectId.isValid(customerId) ? [{ _id: customerId }] : []),
+            { customerId }
+          ]
+        }).lean();
+      }
+      if (!customer && req.user?.email) {
+        customer = await Customer.findOne({ tenantId, email: req.user.email.toLowerCase() }).lean();
+      }
+      if (customer) customerProfiles = [customer];
     }
 
-    if (!customer && req.user?.email) {
-      customer = await Customer.findOne({ tenantId, email: req.user.email.toLowerCase() }).lean();
-    }
+    const customer = customerProfiles.find((profile) => String(profile._id) === String(customerId))
+      || customerProfiles.find((profile) => String(profile.tenantId) === String(tenantId))
+      || customerProfiles[0];
 
-    if (!customer) {
+    if (!customer || !customerProfiles.length) {
       return res.status(404).json({ success: false, message: 'No customer profile found for this account.' });
     }
+
+    const customerIds = customerProfiles.map((profile) => profile._id);
+    const scopedRecords = isPortalUser
+      ? { tenantId: { $in: queryTenantIds }, customer: { $in: customerIds } }
+      : { tenantId, customer: customer._id };
+    const addCompanyName = (records) => records.map((record) => ({
+      ...record,
+      tenantName: companyById.get(String(record.tenantId)) || undefined,
+    }));
 
     const [
       activeProjects,
@@ -52,21 +81,20 @@ exports.getCustomerPortalDashboard = async (req, res) => {
       contracts,
       feedbacks
     ] = await Promise.all([
-      Project.find({ tenantId, customer: customer._id, status: { $ne: 'Completed' } }).sort({ createdAt: -1 }).lean(),
-      Project.find({ tenantId, customer: customer._id, status: 'Completed' }).lean(),
+      Project.find({ ...scopedRecords, status: { $ne: 'Completed' } }).sort({ createdAt: -1 }).lean(),
+      Project.find({ ...scopedRecords, status: 'Completed' }).lean(),
       Quotation.find({
-        tenantId,
-        customer: customer._id,
+        ...scopedRecords,
         status: { $in: ['Sent', 'Viewed', 'Accepted', 'Rejected', 'Revision Requested', 'Revised', 'Expired', 'Cancelled'] },
       }).sort({ createdAt: -1 }).lean(),
-      Invoice.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean(),
-      Payment.find({ tenantId, customer: customer._id }).sort({ paymentDate: -1 }).lean(),
-      Meeting.find({ tenantId, customer: customer._id }).sort({ date: -1, createdAt: -1 }).lean(),
-      SupportTicket.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean(),
-      Activity.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).limit(20).lean(),
-      CustomerDocument.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean(),
-      CustomerContract.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean(),
-      CustomerFeedback.find({ tenantId, customer: customer._id }).sort({ createdAt: -1 }).lean()
+      Invoice.find(scopedRecords).sort({ createdAt: -1 }).lean(),
+      Payment.find(scopedRecords).sort({ paymentDate: -1 }).lean(),
+      Meeting.find(scopedRecords).sort({ date: -1, createdAt: -1 }).lean(),
+      SupportTicket.find(scopedRecords).sort({ createdAt: -1 }).lean(),
+      Activity.find(scopedRecords).sort({ createdAt: -1 }).limit(20).lean(),
+      CustomerDocument.find(scopedRecords).sort({ createdAt: -1 }).lean(),
+      CustomerContract.find(scopedRecords).sort({ createdAt: -1 }).lean(),
+      CustomerFeedback.find(scopedRecords).sort({ createdAt: -1 }).lean()
     ]);
 
     const totalDealValue = quotations.reduce((acc, q) => acc + (q.totalAmount || 0), 0);
@@ -122,17 +150,17 @@ exports.getCustomerPortalDashboard = async (req, res) => {
           documentsCount: documents.length,
           contractsCount: contracts.length
         },
-        activeProjects,
-        completedProjects,
-        quotations,
-        invoices,
-        payments,
-        upcomingMeetings,
-        tickets,
-        documents,
-        contracts,
-        feedbacks,
-        recentActivities
+        activeProjects: addCompanyName(activeProjects),
+        completedProjects: addCompanyName(completedProjects),
+        quotations: addCompanyName(quotations),
+        invoices: addCompanyName(invoices),
+        payments: addCompanyName(payments),
+        upcomingMeetings: addCompanyName(upcomingMeetings),
+        tickets: addCompanyName(tickets),
+        documents: addCompanyName(documents),
+        contracts: addCompanyName(contracts),
+        feedbacks: addCompanyName(feedbacks),
+        recentActivities: addCompanyName(recentActivities)
       }
     });
   } catch (err) {
@@ -151,9 +179,23 @@ exports.respondQuotation = async (req, res) => {
     const idParam = req.params.id;
     const isObjectId = require('mongoose').Types.ObjectId.isValid(idParam);
 
+    let customerScope = { tenantId };
+    if (req.user?.role === 'Customer Portal User') {
+      const activeTenants = await Tenant.find({ status: 'active' }).select('_id').lean();
+      const allowedTenantIds = activeTenants.map((company) => company._id);
+      const customerProfiles = await Customer.find({
+        tenantId: { $in: allowedTenantIds },
+        email: req.user.email.toLowerCase(),
+        isArchived: { $ne: true },
+      }).select('_id tenantId').lean();
+      customerScope = {
+        tenantId: { $in: customerProfiles.map((profile) => profile.tenantId) },
+        customer: { $in: customerProfiles.map((profile) => profile._id) },
+      };
+    }
+
     const quotation = await Quotation.findOne({
-      tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
+      ...customerScope,
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { quotationNumber: idParam }
@@ -161,6 +203,8 @@ exports.respondQuotation = async (req, res) => {
     });
 
     if (!quotation) return res.status(404).json({ success: false, message: 'Quotation not found' });
+
+    const quotationTenantId = quotation.tenantId;
 
     const actorName = (signedByName || req.user?.name || 'Customer').trim();
     const actorMobile = (signedByMobile || req.user?.mobile || '').trim();
@@ -179,7 +223,7 @@ exports.respondQuotation = async (req, res) => {
 
       // Auto-convert Quotation -> Contracted Deliverable Project (if not already converted)
       if (!quotation.convertedProject) {
-        const prjCount = await Project.countDocuments({ tenantId });
+        const prjCount = await Project.countDocuments({ tenantId: quotationTenantId });
         const projectId = `PRJ-${prjCount + 3001}`;
         const milestones = (quotation.lineItems || []).map((li, idx) => ({
           title: li.product || `Deliverable Phase ${idx + 1}`,
@@ -189,7 +233,7 @@ exports.respondQuotation = async (req, res) => {
         }));
 
         createdProject = await Project.create({
-          tenantId,
+          tenantId: quotationTenantId,
           projectId,
           customer: quotation.customer,
           opportunity: quotation.opportunity,
@@ -210,13 +254,13 @@ exports.respondQuotation = async (req, res) => {
 
       // Auto-generate Initial Tax / Proforma Invoice (if not already converted)
       if (!quotation.convertedInvoice) {
-        const invCount = await Invoice.countDocuments({ tenantId });
+        const invCount = await Invoice.countDocuments({ tenantId: quotationTenantId });
         const invoiceNumber = `INV-${invCount + 5001}`;
         const dueDate = new Date();
         dueDate.setDate(dueDate.getDate() + 15);
 
         createdInvoice = await Invoice.create({
-          tenantId,
+          tenantId: quotationTenantId,
           invoiceNumber,
           customer: quotation.customer,
           opportunity: quotation.opportunity,
@@ -252,7 +296,7 @@ exports.respondQuotation = async (req, res) => {
     await quotation.save();
 
     await Activity.create({
-      tenantId,
+      tenantId: quotationTenantId,
       customer: quotation.customer,
       type: 'Quotation',
       title: `Quotation ${quotation.status}`,

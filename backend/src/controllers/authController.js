@@ -129,13 +129,23 @@ exports.login = async (req, res) => {
     }
 
     const userQuery = { email: email.toLowerCase(), ...(tenant ? { tenantId: tenant._id } : {}) };
+    let user = null;
     if (!tenant && !companyMasterKey) {
-      const portalIdentityCount = await User.countDocuments({ email: email.toLowerCase(), role: 'Customer Portal User' });
-      if (portalIdentityCount > 1) {
-        return res.status(409).json({ success: false, message: 'This customer account belongs to multiple company workspaces. Enter the Company Access Key to open the correct workspace.' });
+      // Customer portal identities can have a tenant-local CRM profile in more than
+      // one company. Resolve the shared email/password identity without asking the
+      // customer to choose a workspace at sign-in.
+      const portalUsers = await User.find({ email: email.toLowerCase(), role: 'Customer Portal User' })
+        .select('+password')
+        .populate('customerId')
+        .sort({ createdAt: 1 });
+      for (const candidate of portalUsers) {
+        if (await candidate.matchPassword(password)) {
+          user = candidate;
+          break;
+        }
       }
     }
-    let user = await User.findOne(userQuery).select('+password').populate('customerId');
+    if (!user) user = await User.findOne(userQuery).select('+password').populate('customerId');
 
     // A customer can use one portal identity in multiple companies. A valid
     // company access key plus their existing password links the session to the
@@ -247,12 +257,9 @@ exports.registerCustomer = async (req, res) => {
     if (!tenant) {
       const matchingCustomerTenants = await Customer.find({ email: normalizedEmail }).select('tenantId').lean();
       const tenantIds = [...new Set(matchingCustomerTenants.map((record) => String(record.tenantId)))];
-      if (tenantIds.length > 1) {
-        return res.status(409).json({ success: false, message: 'This email is linked to more than one company. Select the company workspace to continue.' });
-      }
-      tenant = tenantIds.length === 1
-        ? await Tenant.findById(tenantIds[0]).lean()
-        : await Tenant.findOne().lean();
+      tenant = tenantIds.length
+        ? await Tenant.findOne({ _id: { $in: tenantIds }, status: 'active' }).sort({ createdAt: 1 }).lean()
+        : await Tenant.findOne({ status: 'active' }).sort({ createdAt: 1 }).lean();
       if (!tenant) {
         tenant = await Tenant.create({ name: 'Balaji Enterprise', slug: 'balaji' });
       }
