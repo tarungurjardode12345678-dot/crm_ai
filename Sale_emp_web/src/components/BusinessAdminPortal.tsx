@@ -1161,7 +1161,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <button
                         key={card.label}
                         type="button"
-                        onClick={() => selectNav(card.nav[0], card.nav[1])}
+                        onClick={() => card.nav && selectNav(card.nav[0], card.nav[1])}
                         className="admin-card-hover"
                         style={{
                           textAlign: 'left',
