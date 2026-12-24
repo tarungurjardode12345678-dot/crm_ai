@@ -1583,9 +1583,6 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {['admin-directory', 'manager-management', 'sales-management'].includes(activeItem) && <button className="owner-team-add-button" type="button" onClick={() => { const role = activeItem === 'manager-management' ? 'Sales Manager' : activeItem === 'sales-management' ? 'Sales Executive' : 'Admin'; setNewAdmin({ name: '', email: '', password: '', mobile: '', department: role === 'Admin' ? 'Administration' : 'Sales', designation: role === 'Admin' ? 'Business Administrator' : role, joiningDate: new Date().toISOString().slice(0, 10), role }); setShowAddAdmin(true); }} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg,#312E81 0%,#4F46E5 100%)', color: '#FFF', border: '1px solid #FDE68A', padding: '8px 14px', borderRadius: '9px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', boxShadow: '0 3px 10px rgba(49,46,129,.18)' }}>
-              <Plus size={14} color="#FDE68A" /> Add {activeItem === 'manager-management' ? 'Manager' : activeItem === 'sales-management' ? 'Sales Member' : 'Admin'}
-            </button>}
             <button type="button" onClick={() => { setNewAdmin({ name: '', email: '', password: '', mobile: '', department: 'Sales', designation: 'Team Member', joiningDate: new Date().toISOString().slice(0, 10), role: 'Sales Executive' }); setShowAddAdmin(true); }} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg,#F59E0B 0%,#D97706 100%)', color: '#0F172A', border: '1px solid #FDE68A', padding: '7px 13px', borderRadius: '9px', fontWeight: 900, fontSize: '12px', cursor: 'pointer', boxShadow: '0 3px 10px rgba(245,158,11,0.25)' }}>
               <Plus size={14} /> Add Teams
             </button>
