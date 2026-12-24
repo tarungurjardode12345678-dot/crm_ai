@@ -8,23 +8,14 @@ const SalesQuotation = require('../models/Quotation');
 const { FollowUp: SalesFollowUp, CallLog: SalesCallLog, SalesConversation, EmployeeNotification } = require('../models/SalesWorkspaceAssets');
 const BusinessAdminConfig = require('../models/BusinessAdminConfig');
 const { Task } = require('../models/CRMOperations');
+const crypto = require('crypto');
 
 async function getOrCreateConfig(tenantId) {
   let cfg = await BusinessAdminConfig.findOne({ tenantId });
   if (!cfg) {
-    cfg = await BusinessAdminConfig.create({
-      tenantId,
-      departments: [
-        { name: 'Enterprise Sales', code: 'ENT-SLS', headName: 'Company Owner', status: 'Active' },
-        { name: 'Customer Success', code: 'CS-DESK', headName: 'Support Lead', status: 'Active' },
-      ],
-      teams: [
-        { name: 'Inbound & Portal Team', department: 'Enterprise Sales', managerName: 'Company Owner', capacity: 15, status: 'Active' },
-      ],
-      branches: [
-        { name: 'Headquarters', city: 'Mumbai', managerName: 'Company Owner', status: 'Active' },
-      ],
-    });
+    // Create an empty, tenant-scoped configuration. Organization records must
+    // come from the company's own setup; never seed sample departments/teams/branches.
+    cfg = await BusinessAdminConfig.create({ tenantId });
   }
   return cfg;
 }
@@ -48,36 +39,7 @@ exports.getAdminDashboard = async (req, res) => {
       getOrCreateConfig(tenantId),
     ]);
 
-    // Backfill recent unassigned portal enquiries once so leads received before
-    // the notification inbox was enabled are still visible to this admin.
-    const catchUpLeads = leads.filter((lead) =>
-      lead.sourcePlatform === 'Customer Portal'
-      && !lead.assignedManagerId
-      && !lead.assignedTo
-      && Date.now() - new Date(lead.createdAt || 0).getTime() <= 30 * 24 * 60 * 60 * 1000
-    );
-    if (catchUpLeads.length) {
-      await EmployeeNotification.bulkWrite(catchUpLeads.map((lead) => ({
-        updateOne: {
-          filter: { tenantId, employee: req.user._id, relatedType: 'SalesLead', relatedId: String(lead._id) },
-          update: { $setOnInsert: {
-            tenantId,
-            employee: req.user._id,
-            notifId: `ENQ-${lead._id}-${req.user._id}`,
-            category: 'Lead',
-            title: 'New customer enquiry received',
-            message: `${lead.customerName} submitted “${lead.productInterestedIn}”. Assign it to a sales manager to begin follow-up.`,
-            relatedType: 'SalesLead',
-            relatedId: String(lead._id),
-            isRead: false,
-          } },
-          upsert: true,
-        },
-      })), { ordered: false });
-    }
-    const notifications = catchUpLeads.length
-      ? await EmployeeNotification.find({ tenantId, employee: req.user._id }).sort({ createdAt: -1 }).lean()
-      : initialNotifications;
+    const notifications = initialNotifications;
 
     const activeUsers = users.filter((u) => u.isActive !== false && u.accountStatus !== 'Suspended').length;
     const salesExecs = users.filter((u) => ['Sales Executive', 'Sales Employee'].includes(u.role));
@@ -175,7 +137,7 @@ exports.createUserByAdmin = async (req, res) => {
     if (!name || !email || !password || !role) {
       return res.status(400).json({ success: false, message: 'Name, email, password, and role are required.' });
     }
-    const allowedRoles = ['Sales Manager', 'Sales Executive', 'Customer Portal User'];
+    const allowedRoles = ['Sales Manager', 'Sales Executive'];
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ success: false, message: 'Invalid role.' });
     }
@@ -183,7 +145,7 @@ exports.createUserByAdmin = async (req, res) => {
     if (existing) {
       return res.status(400).json({ success: false, message: 'User with this email already exists.' });
     }
-    const empCode = role === 'Customer Portal User' ? undefined : `EMP-${Date.now().toString().slice(-5)}`;
+    const empCode = `EMP-${Date.now().toString().slice(-5)}`;
     const user = await User.create({
       tenantId,
       name: String(name).trim(),
@@ -319,17 +281,59 @@ exports.assignLeadToManager = async (req, res) => {
   try {
     const tenantId = req.tenantId;
     const { leadId } = req.params;
-    const { managerId } = req.body;
-    const manager = await User.findOne({ _id: managerId, tenantId, role: 'Sales Manager' }).select('name email').lean();
-    if (!manager) return res.status(404).json({ success: false, message: 'Sales Manager not found.' });
-
-    const updated = await SalesLead.findOneAndUpdate(
-      { _id: leadId, tenantId },
-      { $set: { assignedManagerId: manager._id, assignedManagerName: manager.name, status: 'Assigned to Manager' } },
-      { new: true }
-    );
-    if (!updated) return res.status(404).json({ success: false, message: 'Lead not found.' });
-    return res.status(200).json({ success: true, data: updated });
+    const { managerId, employeeId, reason } = req.body || {};
+    const hasEmployeeSelection = Object.prototype.hasOwnProperty.call(req.body || {}, 'employeeId');
+    const employee = employeeId ? await User.findOne({ _id: employeeId, tenantId, role: { $in: ['Sales Executive', 'Sales Employee'] }, accountStatus: 'Approved', isActive: { $ne: false } }).select('_id name email reportingManagerId reportingManagerName').lean() : null;
+    if (employeeId && !employee) return res.status(404).json({ success: false, message: 'Active Sales Employee not found in this company.' });
+    const resolvedManagerId = managerId || employee?.reportingManagerId;
+    const manager = resolvedManagerId ? await User.findOne({ _id: resolvedManagerId, tenantId, role: { $in: ['Sales Manager', 'Manager'] }, accountStatus: 'Approved', isActive: { $ne: false } }).select('_id name email reportingAdminId').lean() : null;
+    if (!manager) return res.status(404).json({ success: false, message: 'Choose an active Sales Manager first.' });
+    if (employee && String(employee.reportingManagerId || '') !== String(manager._id) && String(employee.reportingManagerName || '').trim().toLowerCase() !== String(manager.name || '').trim().toLowerCase()) {
+      return res.status(400).json({ success: false, message: 'The selected Sales Employee does not report to this Manager.' });
+    }
+    const lead = await SalesLead.findOne({ _id: leadId, tenantId });
+    if (!lead) return res.status(404).json({ success: false, message: 'Lead not found.' });
+    const changedManager = String(lead.assignedManagerId || '') !== String(manager._id);
+    const note = String(reason || (employee ? 'Business Admin assigned sales employee' : 'Business Admin lead distribution')).trim();
+    const nextEmployee = employee ? employee._id : hasEmployeeSelection ? null : changedManager ? null : lead.assignedTo || null;
+    const nextEmployeeName = employee ? employee.name : nextEmployee ? (lead.assignedToName || 'Sales Employee') : 'Unassigned';
+    lead.assignmentHistory.push({
+      fromAdmin: lead.assignedAdminName || '',
+      toAdmin: ['Admin', 'Business Admin'].includes(req.user.role) ? req.user.name : (lead.assignedAdminName || ''),
+      fromManager: lead.assignedManagerName || '', toManager: manager.name,
+      fromEmployee: lead.assignedToName || '', toEmployee: nextEmployeeName,
+      fromAdminId: lead.assignedAdminId || null,
+      toAdminId: ['Admin', 'Business Admin'].includes(req.user.role) ? req.user._id : lead.assignedAdminId || null,
+      fromManagerId: lead.assignedManagerId || null,
+      toManagerId: manager._id,
+      fromEmployeeId: lead.assignedTo || null,
+      toEmployeeId: nextEmployee,
+      assigneeRole: employee ? 'employee' : 'manager',
+      assignedBy: req.user.name, assignedByRole: req.user.role, note, timestamp: new Date(),
+    });
+    if (['Admin', 'Business Admin'].includes(req.user.role)) {
+      lead.assignedAdminId = req.user._id;
+      lead.assignedAdminName = req.user.name;
+    }
+    lead.assignedManagerId = manager._id;
+    lead.assignedManagerName = manager.name;
+    lead.assignedTo = nextEmployee;
+    lead.assignedToName = nextEmployeeName;
+    lead.assignedByName = req.user.name;
+    lead.assignedAt = new Date();
+    lead.assignmentNotes = note;
+    if (lead.lifecycleStage === 'New') lead.lifecycleStage = 'Assigned';
+    lead.timeline.unshift({ type: 'Assigned', title: employee ? `Assigned to Sales Employee ${employee.name}` : `Assigned to Manager ${manager.name}`, description: note, actorName: req.user.name, createdAt: new Date() });
+    await lead.save();
+    const recipient = employee || (changedManager ? manager : null);
+    if (recipient) {
+      try {
+        await EmployeeNotification.create({ tenantId, notifId: `NTF-${crypto.randomBytes(8).toString('hex')}`, employee: recipient._id, category: 'Lead', title: employee ? 'Lead assigned to you by Business Admin' : 'Lead assigned to your team', message: `${lead.leadId} · ${lead.customerName}${note ? `: ${note}` : ''}`, relatedType: 'SalesLead', relatedId: String(lead._id) });
+      } catch (notificationError) {
+        console.error('[Business Admin Lead Assignment Notification]', notificationError.message);
+      }
+    }
+    return res.status(200).json({ success: true, data: { _id: lead._id, leadId: lead.leadId, assignedManagerName: lead.assignedManagerName, assignedToName: lead.assignedToName } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

@@ -21,42 +21,12 @@ const { EmployeeNotification } = require('../models/SalesWorkspaceAssets');
 exports.createOpportunity = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const {
-      customerId, title, productInterestedIn, budget, priority, stage, expectedTimeline,
-      targetTenantId, contactPerson, companyName, email, mobile
-    } = req.body;
-    const isPortalEnquiry = req.user?.role === 'Customer Portal User';
-    let leadTenantId = tenantId;
-
-    // Portal enquiries must be explicitly addressed to an active company.
-    // Never trust a tenant ID from the browser without checking it here.
-    if (isPortalEnquiry) {
-      const mongoose = require('mongoose');
-      if (!targetTenantId || !mongoose.Types.ObjectId.isValid(targetTenantId)) {
-        return res.status(400).json({ success: false, message: 'Select a valid company for this enquiry.' });
-      }
-      const Tenant = require('../models/Tenant');
-      const targetTenant = await Tenant.findOne({ _id: targetTenantId, status: 'active' }).select('_id').lean();
-      if (!targetTenant) {
-        return res.status(404).json({ success: false, message: 'The selected company is unavailable. Please choose another company.' });
-      }
-      leadTenantId = targetTenant._id;
-    }
-
-    const targetCustomerId = isPortalEnquiry
-      ? req.user.customerId
-      : (customerId || req.user?.customerId);
-    if (isPortalEnquiry && !targetCustomerId) {
-      return res.status(400).json({ success: false, message: 'Your customer profile could not be verified. Please contact support.' });
-    }
-
+    const { customerId, title, productInterestedIn, budget, priority, stage, expectedTimeline } = req.body;
     const count = await Opportunity.countDocuments({ tenantId });
-    const opportunityId = `OPP-${(count + 2001)}`;
-
     const opportunity = await Opportunity.create({
       tenantId,
-      opportunityId,
-      customer: targetCustomerId,
+      opportunityId: `OPP-${count + 2001}`,
+      customer: customerId || undefined,
       title,
       productInterestedIn,
       budget: budget || 0,
@@ -65,72 +35,15 @@ exports.createOpportunity = async (req, res) => {
       expectedTimeline,
       assignedTo: req.user._id
     });
-
     await Activity.create({
       tenantId,
-      customer: targetCustomerId,
+      customer: customerId || undefined,
       type: 'StatusChange',
       title: 'New Opportunity Created',
       description: `${title} (${productInterestedIn}) created by ${req.user.name}.`,
       performedBy: req.user._id
     });
-
-    // Add the enquiry to the selected company's lead queue. Admin and Owner
-    // dashboards both read SalesLead records scoped to this tenant.
-    const SalesLead = require('../models/SalesLead');
-    const cust = targetCustomerId
-      ? await Customer.findOne({ _id: targetCustomerId, tenantId }).lean()
-      : null;
-    const leadCount = await SalesLead.countDocuments({ tenantId: leadTenantId });
-    const routedLead = await SalesLead.create({
-      tenantId: leadTenantId,
-      leadId: `LD-${leadCount + 1001}-${Date.now().toString().slice(-4)}`,
-      customerName: String(contactPerson || cust?.contactName || cust?.name || req.user?.name || 'Customer Enquiry').trim(),
-      companyName: String(companyName || cust?.companyName || '').trim(),
-      phone: String(mobile || cust?.mobile || cust?.phone || req.user?.mobile || '').trim(),
-      email: String(email || cust?.email || req.user?.email || '').trim().toLowerCase() || undefined,
-      source: 'Website',
-      sourcePlatform: 'Customer Portal',
-      productInterestedIn: productInterestedIn || title || 'Enterprise CRM',
-      estimatedBudget: Number(budget) || 0,
-      expectedTimeline: expectedTimeline || '',
-      businessRequirements: req.body.requirementDescription || '',
-      originalInquiryMessage: req.body.requirementDescription || '',
-      priority: priority || 'High',
-      leadScore: Number(budget) >= 200000 ? 85 : 72,
-      lifecycleStage: 'New',
-      assignedTo: null,
-      assignedToName: 'Unassigned',
-      slaDeadlineAt: new Date(Date.now() + 30 * 60000),
-    });
-
-    if (isPortalEnquiry) {
-      try {
-        const User = require('../models/User');
-        const recipients = await User.find({
-          tenantId: leadTenantId,
-          role: { $in: ['Admin', 'Business Admin', 'Owner', 'Business Owner'] },
-          isActive: { $ne: false },
-        }).select('_id').lean();
-        if (recipients.length) {
-          await EmployeeNotification.insertMany(recipients.map((recipient) => ({
-            tenantId: leadTenantId,
-            employee: recipient._id,
-            notifId: `ENQ-${routedLead._id}-${recipient._id}`,
-            category: 'Lead',
-            title: 'New customer enquiry received',
-            message: `${routedLead.customerName} submitted “${routedLead.productInterestedIn}”. Assign it to a sales manager to begin follow-up.`,
-            relatedType: 'SalesLead',
-            relatedId: String(routedLead._id),
-            isRead: false,
-          })));
-        }
-      } catch (notificationError) {
-        console.error('Admin enquiry notification could not be created:', notificationError.message);
-      }
-    }
-
-    res.status(201).json({ success: true, data: opportunity, message: 'Opportunity created and enquiry routed to the selected company.' });
+    res.status(201).json({ success: true, data: opportunity });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -192,9 +105,7 @@ exports.createQuotation = async (req, res) => {
       finalStatus = 'Pending Approval';
     }
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !require('mongoose').Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -422,9 +333,7 @@ exports.createProject = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Project / Deliverable name is required.' });
     }
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !require('mongoose').Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -508,7 +417,6 @@ exports.updateProject = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { projectId: idParam }
@@ -599,7 +507,6 @@ exports.approveProject = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { projectId: idParam }
@@ -657,7 +564,6 @@ exports.reviewProjectMilestone = async (req, res) => {
 
     const project = await Project.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: id }] : []),
         { projectId: id }
@@ -731,7 +637,6 @@ exports.requestProjectChange = async (req, res) => {
 
     const project = await Project.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: id }] : []),
         { projectId: id }
@@ -782,7 +687,6 @@ exports.deleteProject = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { projectId: idParam }
@@ -823,9 +727,7 @@ exports.createTicket = async (req, res) => {
     } = req.body;
 
     // Resolve customer ID: Portal users are strictly bound to their own customer profile
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     let customerRecord = null;
     if (!targetCustomerId || !require('mongoose').Types.ObjectId.isValid(targetCustomerId)) {
@@ -860,7 +762,7 @@ exports.createTicket = async (req, res) => {
     if (description && finalCategory !== 'General Enquiry') {
       initialReplies.push({
         sender: req.user._id,
-        senderRole: req.user.role === 'Customer Portal User' ? 'Customer' : 'Support Executive',
+        senderRole: 'Support Executive',
         senderName: finalName,
         senderMobile: finalMobile,
         senderEmail: finalEmail,
@@ -918,7 +820,6 @@ exports.replyTicket = async (req, res) => {
     const isObjectId = require('mongoose').Types.ObjectId.isValid(idParam);
     const ticketQuery = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { ticketId: idParam }
@@ -936,11 +837,7 @@ exports.replyTicket = async (req, res) => {
     const resolvedName = (senderName || req.user?.name || customerRecord?.name || 'Customer').trim();
     const resolvedMobile = (senderMobile || req.user?.mobile || ticket.raisedByMobile || customerRecord?.mobile || '').trim();
     const resolvedEmail = (req.user?.email || customerRecord?.email || '').toLowerCase();
-    const senderRole = req.user.role === 'Customer Portal User'
-      ? 'Customer'
-      : ['Admin', 'Business Admin', 'Owner', 'Business Owner', 'Super Admin'].includes(req.user.role)
-        ? 'Admin'
-        : 'Support Executive';
+    const senderRole = ['Admin', 'Business Admin', 'Owner', 'Business Owner', 'Super Admin'].includes(req.user.role) ? 'Admin' : 'Support Executive';
 
     ticket.replies.push({
       sender: req.user._id,
@@ -952,7 +849,7 @@ exports.replyTicket = async (req, res) => {
       isInternalNote
     });
 
-    if (req.user.role !== 'Customer Portal User' && !ticket.firstResponseAt) {
+    if (!ticket.firstResponseAt) {
       ticket.firstResponseAt = new Date();
     }
 
@@ -999,7 +896,6 @@ exports.updateTicket = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { ticketId: idParam }
@@ -1043,7 +939,6 @@ exports.deleteTicket = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { ticketId: idParam }
@@ -1089,9 +984,7 @@ exports.createMeeting = async (req, res) => {
       status = 'Scheduled'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -1191,7 +1084,6 @@ exports.respondMeeting = async (req, res) => {
 
     const meeting = await Meeting.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { meetingId: idParam }
@@ -1289,9 +1181,7 @@ exports.createDocument = async (req, res) => {
       status = 'Pending Verification'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? req.user.customerId
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -1370,10 +1260,7 @@ async function getDocumentVisibility(req) {
   const role = req.user?.role;
   if (!tenantId || !role) return null;
   let customerFilter = { tenantId, isArchived: { $ne: true } };
-  if (role === 'Customer Portal User') {
-    if (!req.user.customerId) return { customerIds: [] };
-    customerFilter._id = req.user.customerId;
-  } else if (['Admin', 'Business Admin', 'Owner', 'Business Owner'].includes(role)) {
+  if (['Admin', 'Business Admin', 'Owner', 'Business Owner'].includes(role)) {
     // Company administrators can review all customer documents within their tenant.
   } else if (role === 'Sales Manager') {
     const team = await User.find({ tenantId, role: 'Sales Executive', isActive: true, reportingManagerName: req.user.name }).select('_id').lean();
@@ -1437,7 +1324,6 @@ exports.respondDocument = async (req, res) => {
 
     const doc = await CustomerDocument.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { documentId: idParam }
@@ -1507,7 +1393,6 @@ exports.deleteDocument = async (req, res) => {
 
     const doc = await CustomerDocument.findOneAndDelete({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { documentId: idParam }
@@ -1548,9 +1433,7 @@ exports.createContract = async (req, res) => {
       status = 'Sent for Signature'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -1650,7 +1533,6 @@ exports.respondContract = async (req, res) => {
 
     const contract = await CustomerContract.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { contractNumber: idParam }
@@ -1670,7 +1552,7 @@ exports.respondContract = async (req, res) => {
         signedByDesignation: signedByDesignation || 'Authorized Signatory',
         signedByMobile: signedByMobile || req.user?.mobile || '',
         signedAt: new Date(),
-        remarks: remarks || 'Digitally e-signed and executed via Customer Portal'
+        remarks: remarks || 'Digitally e-signed by customer'
       };
       contract.amendmentHistory = Array.isArray(contract.amendmentHistory) ? contract.amendmentHistory : [];
       contract.amendmentHistory.push({
@@ -1711,7 +1593,7 @@ exports.respondContract = async (req, res) => {
       contract.amendmentHistory.push({
         actor,
         action: 'Termination / Voided',
-        note: reason || 'Terminated via Customer Portal',
+        note: reason || 'Terminated by customer',
         timestamp: new Date()
       });
     } else {
@@ -1744,7 +1626,6 @@ exports.deleteContract = async (req, res) => {
 
     const contract = await CustomerContract.findOneAndDelete({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
       $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { contractNumber: idParam }
@@ -1777,26 +1658,106 @@ exports.aiSupportChat = async (req, res) => {
     if (!apiKey) {
       return res.status(503).json({ success: false, message: 'AI Support is not configured on the server.' });
     }
-    const { message, ticketTitle, ticketId, enquiriesCount, customerName } = req.body;
+    const { message, ticketTitle, ticketId, enquiriesCount } = req.body;
     if (!message || !String(message).trim()) {
       return res.status(400).json({ success: false, message: 'Message is required.' });
     }
-    const prompt = `You are a friendly, helpful Enterprise CRM Customer Support AI Assistant.
+    const prompt = `You are a friendly, helpful Enterprise CRM AI Assistant for business users.
 You can answer BOTH casual greetings (like "kaise ho", "hello") AND CRM dashboard questions in the same language as the user (Hindi/Hinglish/English).
-Customer Name: ${customerName || 'Customer'}
-Total Enquiries/Tickets in this portal: ${enquiriesCount ?? 'N/A'}
+Relevant CRM count: ${enquiriesCount ?? 'N/A'}
 Current Ticket: ${ticketId || 'General'} - ${ticketTitle || 'Support'}
-Dashboard Modules Available: Overview, Projects & Sprints, Invoices & Payments, Enquiries & RFPs, Support & Helpdesk, Quotations & Proposals, Meetings & Sync Calls, Document Vault, Agreements & NDAs, CSAT & Reviews.
+CRM modules include sales, customers, deals, quotations, support, team operations, and platform administration.
 Customer Message: ${String(message).trim()}`;
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    let response;
+    try {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: controller.signal,
+      });
+    } catch {
+      response = { ok: false, status: 503, json: async () => ({}) };
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 429) {
-        return res.json({ success: true, reply: 'Main abhi thoda busy hoon (Free Tier rate limit: 5 msg/min). Kripya 1 minute baad dubara message bhejein!' });
+      if (response.status === 429 || response.status === 503 || response.status >= 500) {
+        const q = String(message).toLowerCase();
+        const isSuperAdmin = String(ticketTitle || '').toLowerCase().includes('super admin');
+        const isOwner = !isSuperAdmin && String(ticketTitle || '').toLowerCase().includes('owner');
+        const isAdmin = !isSuperAdmin && !isOwner && String(ticketTitle || '').toLowerCase().includes('admin');
+        const isManager = !isSuperAdmin && !isOwner && !isAdmin && String(ticketTitle || '').toLowerCase().includes('manager');
+        const isSales = !isSuperAdmin && !isOwner && !isAdmin && !isManager && String(ticketTitle || '').toLowerCase().includes('sales');
+        let fallback = isSuperAdmin
+          ? `Hello Super Admin! Main aapka **Platform AI Assistant** hoon. Aap mujhse **Organizations (${enquiriesCount ?? 0}), Global Users, Business Owners, Plans & Billing, ya Support & Approvals** ke baare mein pooch sakte hain.`
+          : isOwner
+          ? `Hello Owner! Main aapka **Business Owner AI Assistant** hoon. Aap mujhse company ke **Won Revenue, Active Pipeline, Workforce (${enquiriesCount ?? 0} staff), Admins, Managers, ya Governance** ke baare mein pooch sakte hain.`
+          : isAdmin
+          ? `Hello Admin! Main aapka **Business Admin AI Assistant** hoon. Aap mujhse company ke **Sales Managers, Sales Executives, Leads (${enquiriesCount ?? 0}), Approvals, ya Departments** ke baare mein pooch sakte hain.`
+          : isManager
+            ? `Hello! Main aapka **Sales Manager AI Assistant** hoon. Aap mujhse apni **Team Size (${enquiriesCount ?? 0} executives), Lead Distribution, Quotation Approvals, ya Pipeline** ke baare mein pooch sakte hain.`
+            : isSales
+              ? `Hello! Main aapka **Sales AI Assistant** hoon. Aap mujhse **Leads, Pipeline/Deals, Follow-ups, Quotations, ya Sales Pitch** ke baare mein pooch sakte hain.`
+              : 'Hello! Main aapka **CRM Support Assistant** hoon. Kripya apna sawal batayein.';
+
+        if (isSuperAdmin) {
+          if (q.includes('org') || q.includes('company') || q.includes('user') || q.includes('owner')) {
+            fallback = `Platform par abhi **${enquiriesCount ?? 0} organizations** active hain. **Organizations**, **Global users**, aur **Business owners** tabs mein aap sabhi tenants aur accounts manage kar sakte hain.`;
+          } else if (q.includes('approv') || q.includes('ticket') || q.includes('support')) {
+            fallback = `**Operations → Support center** aur **Approval center** mein aap platform-wide support tickets aur pending account approvals manage kar sakte hain.`;
+          } else if (q.includes('revenue') || q.includes('plan') || q.includes('billing')) {
+            fallback = `**Revenue & plans** section mein aap **Plans & subscriptions** aur **Billing & payments** ke saare platform-wide records dekh sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**CRM Control (Super Admin)** mein aapke paas **Dashboard, Organizations, Global users, Business owners, Plans & Billing, Support & Approval center, aur Security & Audit logs** ka poora control hai.`;
+          }
+        } else if (isOwner) {
+          if (q.includes('revenue') || q.includes('pipeline') || q.includes('won') || q.includes('deal') || q.includes('finance')) {
+            fallback = `**Company Overview** aur **Reports & Analytics** mein aap live **Won Revenue, Active Pipeline, Collected Payments, aur Deals by Stage** track kar sakte hain.`;
+          } else if (q.includes('user') || q.includes('staff') || q.includes('workforce') || q.includes('team') || q.includes('manager') || q.includes('admin')) {
+            fallback = `Abhi aapki company mein total **${enquiriesCount ?? 0} staff members** hain. **People & Org / Ownership & Admins** mein jaakar aap **Business Admins, Sales Managers, aur Sales Executives** ko manage kar sakte hain.`;
+          } else if (q.includes('approv') || q.includes('alert') || q.includes('pending')) {
+            fallback = `**Business Alerts** aur **Account Approval** section mein aap pending staff approvals aur system alerts dekh aur approve kar sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**Business Owner Portal** mein aapke paas **Company Overview, Business Alerts, Reports & Analytics, Ownership & Admins, Sales & Customers, Finance & Targets, aur Governance** ka poora control hai.`;
+          }
+        } else if (isAdmin) {
+          if (q.includes('user') || q.includes('account') || q.includes('directory') || q.includes('staff') || q.includes('dekhna')) {
+            fallback = `All users ka account dekhne ke liye left sidebar mein **People & Org → User Directory** par jayein. Wahan aap sabhi **Sales Managers, Sales Executives, aur Customers** ke accounts dekh, edit, ya manage kar sakte hain.`;
+          } else if (q.includes('lead') || q.includes('kitn') || q.includes('kiti')) {
+            fallback = `Company mein abhi total **${enquiriesCount ?? 0} leads** registered hain. **CRM Operations** mein aap saari leads aur unka status track kar sakte hain.`;
+          } else if (q.includes('manager') || q.includes('team') || q.includes('department')) {
+            fallback = `**People & Org → Departments & Teams** aur **User Directory** mein aap sabhi **Sales Managers** aur unki teams ka status dekh aur assign kar sakte hain.`;
+          } else if (q.includes('approv') || q.includes('request') || q.includes('pending')) {
+            fallback = `Pending account approvals dekhne ke liye **People & Org → Account Requests** par jayein. Wahan se aap naye accounts ko approve ya reject kar sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**Business Admin Portal** mein aapke paas **Dashboard Overview, Action Center, Reports & Analytics, User Directory, Account Requests, Departments & Teams, aur CRM Operations** ka poora control hai.`;
+          }
+        } else if (isManager) {
+          if (q.includes('team') || q.includes('executive') || q.includes('kitn') || q.includes('kiti')) {
+            fallback = `Aapki isolated team mein abhi **${enquiriesCount ?? 0} Sales Executives** active hain. **Team & Targets** mein aap har executive ki performance aur target track kar sakte hain.`;
+          } else if (q.includes('lead') || q.includes('distribut')) {
+            fallback = `**Lead Distribution** mein aap company ki inbound leads ko apni team ke Sales Executives ko assign kar sakte hain.`;
+          } else if (q.includes('quote') || q.includes('approv')) {
+            fallback = `**Quotation Approvals** mein aap apni team ke Sales Executives ke banaye hue quotations ko approve ya reject kar sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**Sales Manager Executive Command** mein aapke paas **Manager Dashboard, Team Analytics, Lead Distribution, Team Pipeline & Deals, Quotation Approvals, aur Team & Targets** ka poora control hai.`;
+          }
+        } else if (isSales) {
+          if (q.includes('kon') || q.includes('who') || q.includes('kaun') || q.includes('role')) {
+            fallback = `Aap **Sales Executive** hain aur **Sales Desk Pro** workspace mein logged-in hain. Aapke paas abhi **${enquiriesCount ?? 0}** assigned leads hain.`;
+          } else if (q.includes('application') || q.includes('information') || q.includes('about') || q.includes('dashboard') || q.includes('module')) {
+            fallback = `**Sales Desk Pro** aapka complete Sales CRM workspace hai:\n• **My Dashboard & Performance**: Live targets, revenue, aur conversion tracking.\n• **My Leads & Pipeline**: Customer leads, stage updates, aur deals.\n• **Follow-ups, Tasks & Meetings**: Daily reminders aur call history.\n• **My Quotations**: GST proposals banakar WhatsApp/Email se bhejne ke liye.`;
+          } else if (q.includes('lead') || q.includes('kitn') || q.includes('kiti') || q.includes('deal') || q.includes('pipeline')) {
+            fallback = `Aapke paas abhi total **${enquiriesCount ?? 0}** assigned leads hain. **My Leads** mein jaakar aap 1-click **Call, WhatsApp, Email, Follow-up, ya Quote** bhej sakte hain.`;
+          } else if (q.includes('quote') || q.includes('proposal') || q.includes('pitch')) {
+            fallback = `**My Quotations** ya Lead ke **Quote** button se aap GST-compliant proposal bana kar Manager Approval ke liye bhej sakte hain ya seedha WhatsApp/Email par dispatch kar sakte hain.`;
+          }
+        }
+        return res.json({ success: true, reply: fallback });
       }
       return res.status(502).json({ success: false, message: data?.error?.message || 'AI service error.' });
     }

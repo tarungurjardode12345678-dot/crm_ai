@@ -18,13 +18,21 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ['view', 'create', 'edit', 'delete', 'export', 'import', 'assign', 'transfer', 'approve', 'verify', 'archive', 'restore']
     }],
-    customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' }, // For Customer Portal Users
+    // Owner-managed module grants. No default grants are implied when this is absent.
+    modulePermissions: { type: mongoose.Schema.Types.Mixed, default: undefined },
     // Enterprise Employee Fields (Sales, Support, Accounts)
     employeeId: { type: String, trim: true },
     designation: { type: String, default: 'Sales Executive', trim: true },
     department: { type: String, default: 'Enterprise Sales', trim: true },
     joiningDate: { type: Date, default: Date.now },
-    reportingManagerName: { type: String, default: 'Vikram Mehta (VP Sales)' },
+    reportingManagerName: { type: String, trim: true },
+    reportingManagerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    reportingAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    invitationTokenHash: { type: String, select: false },
+    invitationExpiresAt: { type: Date, select: false },
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
+    invitationStatus: { type: String, enum: ['Not Required', 'Pending', 'Accepted', 'Expired'], default: 'Not Required' },
     availabilityStatus: {
       type: String,
       enum: ['Available', 'Busy', 'On Leave', 'Offline'],

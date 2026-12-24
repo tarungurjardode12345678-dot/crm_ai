@@ -67,26 +67,6 @@ const documentSchema = new mongoose.Schema(
 documentSchema.index({ tenantId: 1, customer: 1, category: 1 });
 const CustomerDocument = mongoose.model('CustomerDocument', documentSchema);
 
-// Section 11: Feedback & Reviews
-const feedbackSchema = new mongoose.Schema(
-  {
-    tenantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: true, index: true },
-    customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
-    serviceRating: { type: Number, min: 1, max: 5, default: 5 },
-    productRating: { type: Number, min: 1, max: 5, default: 5 },
-    projectRating: { type: Number, min: 1, max: 5, default: 5 },
-    overallRating: { type: Number, min: 1, max: 5, default: 5 },
-    writtenFeedback: { type: String, required: true },
-    suggestions: { type: String },
-    sentiment: { type: String, enum: ['Positive', 'Neutral', 'Negative'], default: 'Positive' },
-    response: { type: String }
-  },
-  { timestamps: true }
-);
-
-feedbackSchema.index({ tenantId: 1, customer: 1 });
-const CustomerFeedback = mongoose.model('CustomerFeedback', feedbackSchema);
-
 // Section 19: Contracts & Agreements (Enterprise CLM)
 const contractSchema = new mongoose.Schema(
   {
@@ -179,4 +159,4 @@ const contractSchema = new mongoose.Schema(
 contractSchema.index({ tenantId: 1, customer: 1, status: 1 });
 const CustomerContract = mongoose.model('CustomerContract', contractSchema);
 
-module.exports = { CustomerDocument, CustomerFeedback, CustomerContract };
+module.exports = { CustomerDocument, CustomerContract };

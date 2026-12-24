@@ -17,6 +17,7 @@ const salesManagerRoutes = require('./routes/salesManagerRoutes');
 const businessAdminRoutes = require('./routes/businessAdminRoutes');
 const businessOwnerRoutes = require('./routes/businessOwnerRoutes');
 const platformAdminRoutes = require('./routes/platformAdminRoutes');
+const publicRoutes = require('./routes/publicRoutes');
 
 const app = express();
 
@@ -118,6 +119,7 @@ app.get('/health', (req, res) => {
 // Mount API routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/platform-admin', platformAdminRoutes);
+app.use('/api/v1/public', publicRoutes);
 app.use('/api/v1/customers', customerRoutes);
 app.use('/api/v1/crm', crmRoutes);
 app.use('/api/v1/sales', salesRoutes);

@@ -45,11 +45,12 @@ async function ensureCustomerForLead({ tenantId, userId, customerId, leadDoc, fa
   if (existing) return existing;
 
   const autoCustId = `CUST-${Date.now().toString().slice(-6)}`;
+  const resolvedCompanyName = leadDoc?.companyName || companyName || undefined;
   const created = await Customer.create({
     tenantId,
     customerId: autoCustId,
     name: leadDoc?.customerName || fallbackName || 'Enterprise Prospect',
-    companyName: leadDoc?.companyName || companyName || `${leadDoc?.customerName || fallbackName || 'Prospect'} Corp`,
+    ...(resolvedCompanyName ? { companyName: resolvedCompanyName, customerType: 'Business' } : { customerType: 'Individual' }),
     email,
     mobile: phone,
     status: 'Active',
@@ -198,7 +199,7 @@ exports.getSalesDashboard = async (req, res) => {
           employeeId: req.user.employeeId || `EMP-${String(req.user._id).slice(-5).toUpperCase()}`,
           designation: req.user.designation || 'Sales Executive',
           department: req.user.department || 'Enterprise Sales',
-          reportingManagerName: req.user.reportingManagerName || 'Vikram Mehta (VP Sales)',
+          reportingManagerName: req.user.reportingManagerName || 'Unassigned',
           availabilityStatus: req.user.availabilityStatus || 'Available',
           monthlySalesTarget: monthlyTarget,
           joiningDate: req.user.joiningDate || req.user.createdAt,
@@ -937,8 +938,8 @@ exports.salesQuotationAction = async (req, res) => {
         customer: quotation.customer,
         type: 'Quotation',
         title: `New quotation ${quotation.quotationNumber}`,
-        description: `Quotation ${quotation.quotationNumber} (${quotation.title || 'Commercial proposal'}) is now available in your customer portal. The sales representative prepared a ${String(req.body.deliveryChannel || 'portal').toUpperCase()} delivery handoff.`,
-        metadata: { quotationId: quotation._id.toString(), quotationNumber: quotation.quotationNumber, channel: req.body.deliveryChannel || 'portal' },
+        description: `Quotation ${quotation.quotationNumber} (${quotation.title || 'Commercial proposal'}) has been approved and is ready for customer delivery. The sales representative prepared a ${String(req.body.deliveryChannel || 'manual').toUpperCase()} delivery handoff.`,
+        metadata: { quotationId: quotation._id.toString(), quotationNumber: quotation.quotationNumber, channel: req.body.deliveryChannel || 'manual' },
         performedBy: req.user._id,
       });
     }
@@ -1749,7 +1750,7 @@ exports.seedSalesDemoWorkspace = async (req, res) => {
           sku: `CRM-ENT-${Date.now().toString().slice(-3)}`,
           name: 'Enterprise Multi-Tenant CRM Suite',
           category: 'SaaS Platform',
-          description: 'Leads, Deals, GST Quotations, Support Helpdesk & Customer Portal',
+          description: 'Leads, Deals, GST Quotations, Support Helpdesk & Customer Management',
           unitPrice: 125000,
           taxPercent: 18,
           unit: 'Annual License',
@@ -1772,68 +1773,5 @@ exports.seedSalesDemoWorkspace = async (req, res) => {
     res.status(201).json({ success: true, message: 'Sample enterprise sales data seeded cleanly.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-  }
-};
-
-
-// Public SaaS Customer Portal Lead Submission (Tenant-Isolated, routes to Sales Manager first)
-exports.submitPublicCustomerLead = async (req, res) => {
-  try {
-    const {
-      tenantId = 'default',
-      customerName,
-      companyName,
-      phone,
-      email,
-      source = 'Website',
-      productInterestedIn = 'CRM Enterprise Suite',
-      estimatedBudget = 0,
-      businessRequirements = '',
-      priority = 'High'
-    } = req.body;
-
-    if (!customerName || !phone) {
-      return res.status(400).json({ success: false, message: 'Customer name and phone are required' });
-    }
-
-    let resolvedTenantId = String(tenantId || '').trim();
-    if (!resolvedTenantId || resolvedTenantId === 'default' || !/^[0-9a-fA-F]{24}$/.test(resolvedTenantId)) {
-      const Tenant = require('../models/Tenant');
-      const defaultTenant = await Tenant.findOne().select('_id').lean();
-      resolvedTenantId = defaultTenant?._id || 'default';
-    }
-    const count = await SalesLead.countDocuments({ tenantId: resolvedTenantId });
-    const leadId = `LD-${count + 1001}`;
-
-    const lead = await SalesLead.create({
-      tenantId: resolvedTenantId,
-      leadId,
-      customerName: String(customerName).trim(),
-      companyName: companyName ? String(companyName).trim() : '',
-      phone: String(phone).trim(),
-      email: email ? String(email).toLowerCase().trim() : undefined,
-      source,
-      sourcePlatform: source,
-      productInterestedIn,
-      estimatedBudget: Number(estimatedBudget) || 0,
-      businessRequirements,
-      priority,
-      leadScore: Number(estimatedBudget) >= 200000 ? 85 : 70,
-      lifecycleStage: 'New',
-      assignedTo: null,
-      assignedToName: 'Unassigned',
-      slaDeadlineAt: new Date(Date.now() + 30 * 60000),
-      timeline: [
-        {
-          type: 'Created',
-          title: `SaaS Customer Portal Lead (${source})`,
-          description: `${customerName}${companyName ? ` (${companyName})` : ''} submitted an inquiry for ${productInterestedIn}.`
-        }
-      ]
-    });
-
-    return res.status(201).json({ success: true, data: { leadId: lead.leadId, tenantId: lead.tenantId } });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: 'Failed to submit customer lead', error: error.message });
   }
 };

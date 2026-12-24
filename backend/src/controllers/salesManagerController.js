@@ -225,40 +225,49 @@ exports.assignLeads = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid leadIds array and employeeId are required.' });
     }
 
-    const emp = await User.findOne({ _id: employeeId, tenantId: req.tenantId }).select('name email').lean();
+    const emp = await User.findOne({ _id: employeeId, tenantId: req.tenantId, role: { $in: ['Sales Executive', 'Sales Employee'] }, isActive: { $ne: false }, accountStatus: 'Approved' }).select('name email reportingManagerName').lean();
     if (!emp) return res.status(404).json({ success: false, message: 'Target employee not found in tenant.' });
-
-    await SalesLead.updateMany(
-      { _id: { $in: leadIds }, tenantId: req.tenantId },
-      {
-        $set: {
-          assignedTo: emp._id,
-          assignedToName: emp.name,
-          assignedAt: new Date(),
-          lifecycleStage: 'Assigned',
-        },
-        $push: {
-          timeline: {
-            eventType: 'Assigned',
-            title: `Assigned to ${emp.name} by Manager ${req.user.name}`,
-            description: reason || 'Manager workload distribution',
-            actorName: req.user.name,
-            createdAt: new Date(),
-          },
-        },
+    if (req.user.role === 'Sales Manager' && emp.reportingManagerName !== req.user.name) return res.status(403).json({ success: false, message: 'You can assign leads only to your own team members.' });
+    const leads = await SalesLead.find({ _id: { $in: [...new Set(leadIds.map(String))] }, tenantId: req.tenantId });
+    if (leads.length === 0) return res.status(404).json({ success: false, message: 'No matching leads found in your company.' });
+    const note = String(reason || 'Manager workload distribution').trim();
+    const assignedAt = new Date();
+    await Promise.all(leads.map(async (lead) => {
+      lead.assignmentHistory.push({
+        fromManager: lead.assignedManagerName || '', toManager: req.user.name,
+        fromEmployee: lead.assignedToName || '', toEmployee: emp.name,
+        assignedBy: req.user.name, assignedByRole: req.user.role, note, timestamp: assignedAt,
+      });
+      if (req.user.role === 'Sales Manager') {
+        lead.assignedManagerId = req.user._id;
+        lead.assignedManagerName = req.user.name;
       }
-    );
+      lead.assignedTo = emp._id;
+      lead.assignedToName = emp.name;
+      lead.assignedByName = req.user.name;
+      lead.assignedAt = assignedAt;
+      lead.assignmentNotes = note;
+      if (lead.lifecycleStage === 'New') lead.lifecycleStage = 'Assigned';
+      lead.timeline.unshift({
+        type: 'Assigned',
+        title: `Assigned to ${emp.name} by Manager ${req.user.name}`,
+        description: note,
+        actorName: req.user.name,
+        createdAt: assignedAt,
+      });
+      await lead.save();
+    }));
 
     await EmployeeNotification.create({
       tenantId: req.tenantId,
       notifId: `NTF-${Date.now().toString().slice(-6)}`,
       employee: emp._id,
       category: 'Lead',
-      title: `${leadIds.length} Lead(s) Assigned`,
-      message: `${req.user.name} assigned ${leadIds.length} lead(s) to you. ${reason ? `Note: ${reason}` : ''}`,
+      title: `${leads.length} Lead(s) Assigned`,
+      message: `${req.user.name} assigned ${leads.length} lead(s) to you. ${reason ? `Note: ${reason}` : ''}`,
     });
 
-    res.status(200).json({ success: true, message: `${leadIds.length} lead(s) assigned to ${emp.name}.` });
+    res.status(200).json({ success: true, message: `${leads.length} lead(s) assigned to ${emp.name}.` });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -293,7 +302,7 @@ exports.reviewQuotation = async (req, res) => {
           relatedType: 'Quotation',
           relatedId: quotation._id.toString(),
           title: `Quotation ${quotation.quotationNumber} Approved & Published`,
-          message: `${req.user.name} approved quotation ${quotation.quotationNumber} for customer ${cust.companyName || cust.name || 'Valued Client'}. It is available in the customer portal${phone || email ? ` (Phone: ${phone || 'N/A'}, Email: ${email || 'N/A'})` : ''}.`,
+          message: `${req.user.name} approved quotation ${quotation.quotationNumber} for customer ${cust.companyName || cust.name || 'Valued Client'}. It is ready for customer delivery${phone || email ? ` (Phone: ${phone || 'N/A'}, Email: ${email || 'N/A'})` : ''}.`,
           isRead: false,
         });
       }
@@ -302,7 +311,7 @@ exports.reviewQuotation = async (req, res) => {
         customer: quotation.customer,
         type: 'Quotation',
         title: `Quotation ${quotation.quotationNumber} approved and shared`,
-        description: `Your quotation ${quotation.quotationNumber} (${quotation.title || 'Commercial proposal'}) has been approved and is now available in your customer portal.`,
+        description: `Your quotation ${quotation.quotationNumber} (${quotation.title || 'Commercial proposal'}) has been approved and has been approved and is ready for customer delivery.`,
         metadata: { quotationId: quotation._id.toString(), quotationNumber: quotation.quotationNumber, channel: 'portal' },
         performedBy: req.user._id,
       });
@@ -515,16 +524,21 @@ exports.clearDemoData = async (req, res) => {
 exports.autoAssignLeads = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const unassigned = await SalesLead.find({ tenantId, assignedTo: null }).select('_id').lean();
+    const leadScope = req.user.role === 'Sales Manager'
+      ? { tenantId, $and: [{ $or: [{ assignedManagerId: req.user._id }, { assignedManagerName: req.user.name }] }, { $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] }], lifecycleStage: { $nin: ['Won', 'Lost'] } }
+      : { tenantId, $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }], lifecycleStage: { $nin: ['Won', 'Lost'] } };
+    const unassigned = await SalesLead.find(leadScope);
     if (unassigned.length === 0) {
       return res.status(200).json({ success: true, assignedCount: 0, message: 'No unassigned leads to distribute.' });
     }
-    const execs = await User.find({
+    const employeeScope = {
       tenantId,
       role: { $in: ['Sales Executive', 'Sales Employee'] },
       isActive: { $ne: false },
-      accountStatus: { $nin: ['Pending', 'Rejected'] },
-    }).select('_id name').lean();
+      accountStatus: 'Approved',
+      ...(req.user.role === 'Sales Manager' ? { reportingManagerName: req.user.name } : {}),
+    };
+    const execs = await User.find(employeeScope).select('_id name').lean();
 
     if (execs.length === 0) {
       return res.status(400).json({ success: false, message: 'No active sales executives found.' });
@@ -533,17 +547,30 @@ exports.autoAssignLeads = async (req, res) => {
     const counts = await Promise.all(
       execs.map(async (e) => ({
         ...e,
-        count: await SalesLead.countDocuments({ tenantId, assignedTo: e._id }),
+        count: await SalesLead.countDocuments({ tenantId, assignedTo: e._id, ...(req.user.role === 'Sales Manager' ? { assignedManagerId: req.user._id } : {}) }),
       }))
     );
 
     for (const lead of unassigned) {
       counts.sort((a, b) => a.count - b.count);
       const target = counts[0];
-      await SalesLead.updateOne(
-        { _id: lead._id },
-        { $set: { assignedTo: target._id, assignedToName: target.name, assignedAt: new Date(), lifecycleStage: 'Assigned' } }
-      );
+      const assignedAt = new Date();
+      const managerName = req.user.role === 'Sales Manager' ? req.user.name : (lead.assignedManagerName || '');
+      lead.assignmentHistory.push({
+        fromManager: lead.assignedManagerName || '', toManager: managerName,
+        fromEmployee: lead.assignedToName || '', toEmployee: target.name,
+        assignedBy: req.user.name, assignedByRole: req.user.role, note: 'Manager workload auto-distribution', timestamp: assignedAt,
+      });
+      if (req.user.role === 'Sales Manager') lead.assignedManagerId = req.user._id;
+      lead.assignedManagerName = managerName || undefined;
+      lead.assignedTo = target._id;
+      lead.assignedToName = target.name;
+      lead.assignedByName = req.user.name;
+      lead.assignedAt = assignedAt;
+      lead.assignmentNotes = 'Manager workload auto-distribution';
+      if (lead.lifecycleStage === 'New') lead.lifecycleStage = 'Assigned';
+      lead.timeline.unshift({ type: 'Assigned', title: `Auto-assigned to ${target.name}`, description: 'Manager workload auto-distribution', actorName: req.user.name, createdAt: assignedAt });
+      await lead.save();
       target.count += 1;
     }
 

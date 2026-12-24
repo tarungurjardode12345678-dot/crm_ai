@@ -17,10 +17,8 @@ const definitions = [
 
 const exampleBodies = {
   'register-tenant': { tenantName: 'Acme Demo Pvt Ltd', slug: 'acme-demo', adminName: 'Aarav Sharma', email: 'admin+{{runId}}@example.com', password: 'ChangeMe123!', mobile: '9876543210' },
-  'register-customer': { name: 'Riya Customer', companyName: 'Riya Demo Co', email: 'customer+{{runId}}@example.com', password: 'ChangeMe123!', mobile: '9876500001', city: 'Pune', address: '10 Demo Road, Pune 411001', gstNumber: '27ABCDE1234F1Z5' },
   'register-sales': { name: 'Sam Sales', email: 'sales+{{runId}}@example.com', password: 'ChangeMe123!', mobile: '9876500002', role: 'Sales Executive', companyMasterKey: '{{companyMasterKey}}', managerSecretKey: '{{managerSecretKey}}', designation: 'Sales Executive', department: 'Sales', monthlySalesTarget: 100000 },
   login: { email: '{{loginEmail}}', password: '{{loginPassword}}', companyMasterKey: '{{companyMasterKey}}' },
-  'public-lead': { customerName: 'Test Lead', companyName: 'Example Co', email: 'lead+{{runId}}@example.com', phone: '9876500003', requirementDescription: 'Testing lead intake from Postman' },
   companies: null,
   dashboard: null,
   'account-status': null,
@@ -127,7 +125,6 @@ function parseRoutes(file, prefix, authMode) {
         "  if (data.user) {",
         "    if (data.user.id) pm.environment.set('userId', data.user.id);",
         "    if (data.user.tenantId) pm.environment.set('tenantId', data.user.tenantId);",
-        "    if (data.user.customerId) pm.environment.set('customerId', typeof data.user.customerId === 'object' ? data.user.customerId._id : data.user.customerId);",
         "    if (data.user.role) pm.environment.set('currentRole', data.user.role);",
         "  }",
         "}"
@@ -179,10 +176,7 @@ function parseRoutes(file, prefix, authMode) {
 const folders = definitions.flatMap(([name, file, prefix, mode]) => {
   const requests = parseRoutes(file, prefix, mode);
   if (name === 'CRM Operations') {
-    return [
-      { name: 'CRM Operations', description: 'Shared authenticated CRM endpoints. Exact access depends on the logged-in role and controller rules.', item: requests.filter((r) => !r.name.includes('/crm/portal/')) },
-      { name: 'Customer Portal', description: 'Customer Portal User endpoints. Log in as a customer portal account before sending these requests.', item: requests.filter((r) => r.name.includes('/crm/portal/')) },
-    ];
+    return [{ name, description: 'Shared authenticated CRM endpoints. Exact access depends on the logged-in role and controller rules.', item: requests }];
   }
   return [{
     name,

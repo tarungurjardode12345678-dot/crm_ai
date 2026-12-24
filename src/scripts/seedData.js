@@ -3,14 +3,13 @@ const mongoose = require('mongoose');
 const Tenant = require('../models/Tenant');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
-const Opportunity = require('../models/Opportunity');
 const Quotation = require('../models/Quotation');
 const Invoice = require('../models/Invoice');
 const Payment = require('../models/Payment');
 const Project = require('../models/Project');
 const SupportTicket = require('../models/SupportTicket');
 const { Meeting, Task, Activity } = require('../models/CRMOperations');
-const { CustomerDocument, CustomerFeedback, CustomerContract } = require('../models/CustomerAssets');
+const { CustomerDocument, CustomerContract } = require('../models/CustomerAssets');
 
 async function seed() {
   try {

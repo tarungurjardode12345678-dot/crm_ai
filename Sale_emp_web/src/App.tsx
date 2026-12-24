@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CustomerPortal } from './components/CustomerPortal';
 import { BusinessAdminPortal } from './components/BusinessAdminPortal';
 import {
   BellRing,
@@ -23,6 +22,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from './config/api';
 import { BusinessOwnerPortal } from './components/BusinessOwnerPortal';
+import { AcceptAdminInvitation } from './components/AcceptAdminInvitation';
 import type { AvailabilityStatus, SalesDashboardData, SalesNavSection } from './types/sales';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
@@ -88,9 +88,6 @@ const SECTION_TITLES: Record<SalesNavSection, string> = {
 };
 
 export function App() {
-  if (window.location.pathname === '/customer-portal') {
-    return <CustomerPortal />;
-  }
   const [token, setToken] = useState<string | null>(() => sessionStorage.getItem('sales_emp_token'));
   const [userRole, setUserRole] = useState<string | null>(() => sessionStorage.getItem('sales_emp_role'));
   const [dashboard, setDashboard] = useState<SalesDashboardData | null>(null);
@@ -478,12 +475,14 @@ export function App() {
     closeQuickModal();
   };
 
+  if (window.location.pathname === '/accept-admin-invitation') return <AcceptAdminInvitation />;
+
   if (!token) {
     return <AuthScreen apiBaseUrl={API_BASE_URL} onLoginSuccess={handleLoginSuccess} />;
   }
 
   if (userRole === 'Owner' || userRole === 'Business Owner') {
-    if (window.location.pathname !== '/businessowner') {
+    if (window.location.pathname !== '/businessowner' && !window.location.pathname.startsWith('/businessowner/')) {
       window.history.replaceState(null, '', '/businessowner');
     }
     return <BusinessOwnerPortal apiBaseUrl={API_BASE_URL} token={token} onLogout={handleLogout} />;

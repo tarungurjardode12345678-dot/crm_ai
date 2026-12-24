@@ -54,6 +54,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'overview', label: 'Dashboard Overview' },
       { id: 'action-center', label: 'Action Center' },
       { id: 'reports-analytics', label: 'Reports & Analytics' },
+      { id: 'ai-support', label: 'AI Support' },
     ],
   },
   {
@@ -72,7 +73,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Portal Controls',
     icon: <ShieldCheck size={16} />,
     items: [
-      { id: 'customer-portal-settings', label: 'Customer Portal' },
       { id: 'sales-exec-desk', label: 'Sales Executive Desk' },
       { id: 'sales-manager-desk', label: 'Sales Manager Desk' },
     ],
@@ -149,6 +149,71 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
   // Modals / Forms
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [selectedLead, setSelectedLead] = useState<any>(null);
+  const [admAiMsgs, setAdmAiMsgs] = useState<Array<{ id: string; role: 'user' | 'ai'; text: string; time: string }>>([
+    { id: 'welcome', role: 'ai', text: 'Hello Business Admin! Main aapka Admin AI Support Assistant hoon. Aap mujhse company ke Managers, Sales Executives, Leads, Approvals, ya Departments ke baare mein pooch sakte hain.', time: 'Now' }
+  ]);
+  const [admAiInput, setAdmAiInput] = useState('');
+  const [admAiBusy, setAdmAiBusy] = useState(false);
+  const [admVoiceActive, setAdmVoiceActive] = useState(false);
+  const askAdmAi = async (q: string) => {
+    setAdmAiMsgs((p) => [...p, { id: String(Date.now()), role: 'user', text: q, time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+    setAdmAiBusy(true);
+    const ac = new AbortController();
+    const timer = window.setTimeout(() => ac.abort(), 15000);
+    try {
+      const base = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000';
+      const res = await fetch(`${base}/api/v1/crm/ai-chat`, {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: q, ticketTitle: 'Business Admin AI Support', enquiriesCount: leads.length })
+      });
+      const json = await res.json();
+      const reply = json?.reply || json?.message || 'AI could not respond.';
+      setAdmAiMsgs((p) => [...p, { id: String(Date.now() + 1), role: 'ai', text: reply, time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+      return reply;
+    } catch {
+      setAdmAiMsgs((p) => [...p, { id: String(Date.now() + 1), role: 'ai', text: 'Connection timeout. Please try again.', time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+      return '';
+    } finally {
+      window.clearTimeout(timer);
+      setAdmAiBusy(false);
+    }
+  };
+  const sendAdmAi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = admAiInput.trim();
+    if (!q || admAiBusy) return;
+    setAdmAiInput('');
+    await askAdmAi(q);
+  };
+  const toggleAdmVoice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+    if (admVoiceActive) { window.speechSynthesis?.cancel(); setAdmVoiceActive(false); return; }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = true;
+    setAdmVoiceActive(true);
+    rec.onresult = async (ev: any) => {
+      const res0 = ev.results?.[0];
+      const spoken = res0?.[0]?.transcript || '';
+      if (spoken) setAdmAiInput(spoken);
+      if (!res0?.isFinal) return;
+      setAdmVoiceActive(false);
+      if (!spoken.trim()) return;
+      setAdmAiInput('');
+      const reply = await askAdmAi(spoken);
+      if (reply && window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(String(reply).replace(/\*\*/g, ''));
+        u.lang = 'en-IN';
+        window.speechSynthesis.speak(u);
+      }
+    };
+    rec.onerror = () => setAdmVoiceActive(false);
+    rec.onend = () => setAdmVoiceActive(false);
+    rec.start();
+  };
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
@@ -371,6 +436,32 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
     }
   };
 
+  const handleAssignLeadToEmployee = async (leadId: string, managerId: string, employeeId: string) => {
+    if (!managerId) {
+      setBanner({ type: 'error', text: 'Assign this lead to a Manager before selecting a Sales Employee.' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/business-admin/leads/${leadId}/assign-manager`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ managerId, employeeId: employeeId || null }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setBanner({ type: 'error', text: json.message || 'Failed to assign lead to Sales Employee.' });
+        return;
+      }
+      setBanner({ type: 'success', text: employeeId ? `Lead assigned to ${json.data?.assignedToName || 'Sales Employee'}.` : 'Sales Employee assignment cleared.' });
+      await fetchDashboard();
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message || 'Error assigning lead to Sales Employee.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAddOrgUnit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newOrgUnit.name.trim()) return;
@@ -489,7 +580,6 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
   const filteredUsers = users.filter((u: any) => {
     if (activeItem === 'sales-managers' && u.role !== 'Sales Manager') return false;
     if (activeItem === 'sales-executives' && u.role !== 'Sales Executive') return false;
-    if (activeItem === 'customers-dir' && u.role !== 'Customer Portal User') return false;
     if (activeItem === 'account-requests' && u.accountStatus !== 'Pending') return false;
     if (roleFilter !== 'all' && u.role !== roleFilter) return false;
     if (statusFilter !== 'all' && u.accountStatus !== statusFilter) return false;
@@ -1050,7 +1140,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     { cat: 'org', label: 'PENDING APPROVALS', value: kpis.pendingUsers ?? users.filter((u: any) => u.accountStatus === 'Pending').length, accent: '#D97706', bg: '#FFFBEB', nav: ['users', 'account-requests'] },
                     { cat: 'org', label: 'SALES MANAGERS', value: kpis.salesManagers ?? users.filter((u: any) => u.role === 'Sales Manager').length, accent: '#2563EB', bg: '#EFF6FF', nav: ['users', 'all-users'] },
                     { cat: 'org', label: 'SALES EXECUTIVES', value: kpis.salesExecutives ?? users.filter((u: any) => u.role === 'Sales Executive').length, accent: '#7C3AED', bg: '#F5F3FF', nav: ['users', 'all-users'] },
-                    { cat: 'org', label: 'TOTAL CUSTOMERS', value: kpis.totalCustomers ?? customers.length, accent: '#0284C7', bg: '#F0F9FF', nav: ['portals', 'customer-portal-settings'] },
+                    { cat: 'org', label: 'TOTAL CUSTOMERS', value: kpis.totalCustomers ?? customers.length, accent: '#0284C7', bg: '#F0F9FF',  },
                     { cat: 'org', label: 'DEPARTMENTS', value: (config.departments || []).length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['users', 'departments'] },
                     { cat: 'org', label: 'ACTIVE TEAMS', value: (config.teams || []).length, accent: '#0F766E', bg: '#F0FDFA', nav: ['users', 'departments'] },
                     { cat: 'sales', label: 'TOTAL LEADS', value: kpis.totalLeads ?? leads.length, accent: '#EA580C', bg: '#FFF7ED', nav: ['sales-admin', 'lead-management'] },
@@ -1392,6 +1482,45 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             </div>
           )}
 
+          {activeItem === 'ai-support' && (
+            <div style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #CCFBF1', overflow: 'hidden', boxShadow: '0 10px 30px rgba(15,118,110,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
+              <div style={{ background: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)', padding: '16px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #FDE68A' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 18 }}>✨</span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 900 }}>Admin AI Support Assistant</div>
+                    <div style={{ fontSize: 11.5, color: '#CCFBF1' }}>Real-time Gemini AI · Organization, Managers &amp; Leads</div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 99, background: 'rgba(253,230,138,0.18)', color: '#FDE68A', border: '1px solid rgba(253,230,138,0.35)' }}>● Live AI</span>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {admAiMsgs.map((m) => (
+                  <div key={m.id} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                    <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)' : '#FFFFFF', color: m.role === 'user' ? '#FFF' : '#0F172A', border: m.role === 'user' ? 'none' : '1px solid #CCFBF1', boxShadow: '0 4px 12px rgba(15,118,110,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                      <div>{m.text}</div>
+                      <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: 'right' }}>{m.time}</div>
+                    </div>
+                  </div>
+                ))}
+                {admAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0F766E' }}>✨ AI Assistant is typing...</div>}
+              </div>
+              <div style={{ padding: '8px 14px', background: '#F0FDFA', borderTop: '1px solid #CCFBF1', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {['Company mein kitni leads hain?', 'Managers aur team status?', 'Pending account approvals?', 'Admin dashboard overview'].map((chip) => (
+                  <button key={chip} type="button" onClick={() => setAdmAiInput(chip)} style={{ padding: '5px 11px', borderRadius: 99, border: '1px solid #99F6E4', background: '#FFF', color: '#0F766E', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>✨ {chip}</button>
+                ))}
+              </div>
+              <form onSubmit={sendAdmAi} style={{ padding: 14, borderTop: '1px solid #CCFBF1', background: '#FFF', display: 'flex', gap: 10 }}>
+                <input value={admAiInput} onChange={(e) => setAdmAiInput(e.target.value)} placeholder="Ask AI anything about company, managers, leads..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
+                <button type="button" onClick={toggleAdmVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: admVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)', color: admVoiceActive ? '#FFF' : '#0F172A', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {admVoiceActive ? '🛑 Listening...' : '🎤 Voice Call'}
+                </button>
+                <button type="submit" disabled={admAiBusy || !admAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  Send
+                </button>
+              </form>
+            </div>
+          )}
           {/* 1C. REPORTS & ANALYTICS */}
           {activeGroup === 'dashboard' && activeItem === 'reports-analytics' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -1587,7 +1716,6 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <option value="Admin">Business Admin</option>
                       <option value="Sales Manager">Sales Manager</option>
                       <option value="Sales Executive">Sales Executive</option>
-                      <option value="Customer Portal User">Customer</option>
                     </select>
                     <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ padding: '8px 10px', borderRadius: '9px', border: '1px solid #CBD5E1', fontSize: '12.5px' }}>
                       <option value="all">All Statuses</option>
@@ -2053,81 +2181,6 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             </div>
           )}
 
-          {/* 4. CUSTOMER PORTAL ADMINISTRATION */}
-          {activeGroup === 'portals' && activeItem === 'customer-portal-settings' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
-                {[
-                  { label: 'TOTAL CUSTOMERS', val: customers.length, sub: 'Portal Accounts', pill: 'Directory', accent: '#0D9488', bg: '#F0FDFA', path: 'M2 18 L22 14 L42 12 L62 6 L82 3' },
-                  { label: 'SELF REGISTRATION', val: config.allowCustomerSelfRegister !== false ? 'Enabled' : 'Disabled', sub: 'Portal Signup', pill: 'Access', accent: '#2563EB', bg: '#EFF6FF', path: 'M2 19 L20 15 L40 12 L60 7 L82 2' },
-                  { label: 'QUOTATIONS VISIBLE', val: quotations.length, sub: 'Client Quotes', pill: 'Proposals', accent: '#D97706', bg: '#FFFBEB', path: 'M2 16 L22 14 L42 12 L62 6 L82 3' },
-                  { label: 'SUPPORT TICKETS', val: tickets.length, sub: 'Helpdesk', pill: 'Support', accent: '#E11D48', bg: '#FFF1F2', path: 'M2 12 L22 14 L42 10 L62 15 L82 7' },
-                ].map((c) => (
-                  <div key={c.label} className="admin-card-hover" style={{ background: c.bg, padding: '14px 16px', borderRadius: '14px', border: `1px solid ${c.accent}33`, borderTop: `4px solid ${c.accent}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>{c.label}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <div style={{ fontSize: '22px', fontWeight: 900, color: c.accent }}>{c.val}</div>
-                      <svg width="84" height="22" viewBox="0 0 84 22" fill="none">
-                        <path d={c.path} stroke={c.accent} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155' }}>{c.sub}</span>
-                      <span style={{ padding: '2px 8px', borderRadius: '99px', border: `1px solid ${c.accent}55`, background: '#FFFFFF', color: c.accent, fontSize: '10.5px', fontWeight: 800 }}>{c.pill}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900 }}>Customer Portal Visibility & Access Rules</h3>
-                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>Control what customers can access in Customer_web</div>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button type="button" disabled={saving} onClick={() => handleConfigUpdate({ allowCustomerSelfRegister: config.allowCustomerSelfRegister === false }, 'Customer self-registration setting updated.')} style={{ padding: '8px 14px', borderRadius: '9px', border: '1px solid #0D9488', background: '#F0FDFA', color: '#0F766E', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>
-                    Toggle Self-Registration ({config.allowCustomerSelfRegister !== false ? 'ON' : 'OFF'})
-                  </button>
-                  <button type="button" onClick={() => exportCsv(customers, 'customers-directory.csv')} style={{ padding: '8px 14px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
-                    Export Customers CSV
-                  </button>
-                </div>
-              </div>
-
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
-                <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900 }}>Customer Accounts ({customers.length})</h3>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                  <thead>
-                    <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0', textAlign: 'left' }}>
-                      <th style={{ padding: '10px' }}>Customer</th>
-                      <th style={{ padding: '10px' }}>Company</th>
-                      <th style={{ padding: '10px' }}>Mobile</th>
-                      <th style={{ padding: '10px' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {customers.map((c: any) => (
-                      <tr key={c._id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '10px' }}>
-                          <div style={{ fontWeight: 800 }}>{c.name}</div>
-                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>{c.email}</div>
-                        </td>
-                        <td style={{ padding: '10px' }}>{c.company || '—'}</td>
-                        <td style={{ padding: '10px' }}>{c.mobile || '—'}</td>
-                        <td style={{ padding: '10px' }}>
-                          <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: '#DCFCE7', color: '#166534' }}>Active</span>
-                        </td>
-                      </tr>
-                    ))}
-                    {customers.length === 0 && (
-                      <tr><td colSpan={4} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>No customers found.</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
           {/* 4B. SALES EXECUTIVE DESK ADMINISTRATION */}
           {activeGroup === 'portals' && activeItem === 'sales-exec-desk' && (() => {
             const execs = users.filter((u: any) => u.role === 'Sales Executive');
@@ -2205,7 +2258,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
 
           {/* 4C. SALES MANAGER DESK ADMINISTRATION */}
           {activeGroup === 'portals' && activeItem === 'sales-manager-desk' && (() => {
-            const mgrs = users.filter((u: any) => u.role === 'Sales Manager');
+            const mgrs = users.filter((u: any) => ['Sales Manager', 'Manager'].includes(u.role) && u.accountStatus === 'Approved' && u.isActive !== false);
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
@@ -2384,6 +2437,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         <th style={{ padding: '10px' }}>Source</th>
                         <th style={{ padding: '10px' }}>Assigned Manager</th>
                         <th style={{ padding: '10px' }}>Distribute to Manager</th>
+                        <th style={{ padding: '10px' }}>Sales Employee</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2405,10 +2459,26 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               ))}
                             </select>
                           </td>
+                          <td style={{ padding: '10px' }} onClick={(e) => e.stopPropagation()}>
+                            {(() => {
+                              const rowManager = mgrs.find((manager: any) => String(manager._id) === String(l.assignedManagerId || ''));
+                              const teamEmployees = rowManager ? users.filter((user: any) => ['Sales Executive', 'Sales Employee'].includes(user.role) && user.accountStatus === 'Approved' && user.isActive !== false && (String(user.reportingManagerId || '') === String(rowManager._id) || user.reportingManagerName === rowManager.name)) : [];
+                              return <select
+                                disabled={saving || !rowManager}
+                                value={l.assignedTo || ''}
+                                aria-label={`Assign Sales Employee for ${l.leadId || l.customerName || 'lead'}`}
+                                onChange={(e) => handleAssignLeadToEmployee(l._id, rowManager?._id || '', e.target.value)}
+                                style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12px', fontWeight: 700, minWidth: '160px' }}
+                              >
+                                <option value="">{rowManager ? 'Select Sales Employee...' : 'Select Manager first'}</option>
+                                {teamEmployees.map((employee: any) => <option key={employee._id} value={employee._id}>{employee.name}</option>)}
+                              </select>;
+                            })()}
+                          </td>
                         </tr>
                       ))}
                       {leads.length === 0 && (
-                        <tr><td colSpan={4} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>No leads found.</td></tr>
+                        <tr><td colSpan={5} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>No leads found.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -2418,7 +2488,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           })()}
 
           {/* 4-15. CENTRAL ADMIN MODULES (Live Config + Live Data Tables) */}
-          {!['dashboard', 'users', 'organization'].includes(activeGroup) && !(activeGroup === 'portals' && ['customer-portal-settings', 'sales-exec-desk', 'sales-manager-desk', 'pending-approvals'].includes(activeItem)) && !(activeGroup === 'sales-admin' && ['lead-management', 'support-conversations', 'followup-health', 'customer-documents'].includes(activeItem)) && (
+          {!['dashboard', 'users', 'organization'].includes(activeGroup) && !(activeGroup === 'portals' && ['sales-exec-desk', 'sales-manager-desk', 'pending-approvals'].includes(activeItem)) && !(activeGroup === 'sales-admin' && ['lead-management', 'support-conversations', 'followup-health', 'customer-documents'].includes(activeItem)) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -2937,7 +3007,6 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <option value="Sales Executive">Sales Executive</option>
                 <option value="Sales Manager">Sales Manager</option>
                 <option value="Admin">Business Admin</option>
-                <option value="Customer Portal User">Customer</option>
               </select>
               <input placeholder="Department" value={editingUser.department || ''} onChange={(e) => setEditingUser({ ...editingUser, department: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
               <input placeholder="Designation" value={editingUser.designation || ''} onChange={(e) => setEditingUser({ ...editingUser, designation: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
@@ -2973,7 +3042,6 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               <option value="Sales Executive">Sales Executive</option>
               <option value="Sales Manager">Sales Manager</option>
               <option value="Admin">Business Admin</option>
-              <option value="Customer Portal User">Customer</option>
             </select>
             <input placeholder="Department" value={newUser.department} onChange={(e) => setNewUser({ ...newUser, department: e.target.value })} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
             <button type="submit" disabled={saving} style={{ marginTop: '6px', padding: '11px', borderRadius: '10px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, cursor: 'pointer' }}>

@@ -68,64 +68,6 @@
                   "  if (data.user) {",
                   "    if (data.user.id) pm.environment.set('userId', data.user.id);",
                   "    if (data.user.tenantId) pm.environment.set('tenantId', data.user.tenantId);",
-                  "    if (data.user.customerId) pm.environment.set('customerId', typeof data.user.customerId === 'object' ? data.user.customerId._id : data.user.customerId);",
-                  "    if (data.user.role) pm.environment.set('currentRole', data.user.role);",
-                  "  }",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/register-customer",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register-customer",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register-customer"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Riya Customer\",\n  \"companyName\": \"Riya Demo Co\",\n  \"email\": \"customer+{{runId}}@example.com\",\n  \"password\": \"ChangeMe123!\",\n  \"mobile\": \"9876500001\",\n  \"city\": \"Pune\",\n  \"address\": \"10 Demo Road, Pune 411001\",\n  \"gstNumber\": \"27ABCDE1234F1Z5\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
-                  "  const data = pm.response.json();",
-                  "  if (data.token) pm.environment.set('token', data.token);",
-                  "  if (data.user) {",
-                  "    if (data.user.id) pm.environment.set('userId', data.user.id);",
-                  "    if (data.user.tenantId) pm.environment.set('tenantId', data.user.tenantId);",
-                  "    if (data.user.customerId) pm.environment.set('customerId', typeof data.user.customerId === 'object' ? data.user.customerId._id : data.user.customerId);",
                   "    if (data.user.role) pm.environment.set('currentRole', data.user.role);",
                   "  }",
                   "}"
@@ -182,7 +124,6 @@
                   "  if (data.user) {",
                   "    if (data.user.id) pm.environment.set('userId', data.user.id);",
                   "    if (data.user.tenantId) pm.environment.set('tenantId', data.user.tenantId);",
-                  "    if (data.user.customerId) pm.environment.set('customerId', typeof data.user.customerId === 'object' ? data.user.customerId._id : data.user.customerId);",
                   "    if (data.user.role) pm.environment.set('currentRole', data.user.role);",
                   "  }",
                   "}"
@@ -239,7 +180,6 @@
                   "  if (data.user) {",
                   "    if (data.user.id) pm.environment.set('userId', data.user.id);",
                   "    if (data.user.tenantId) pm.environment.set('tenantId', data.user.tenantId);",
-                  "    if (data.user.customerId) pm.environment.set('customerId', typeof data.user.customerId === 'object' ? data.user.customerId._id : data.user.customerId);",
                   "    if (data.user.role) pm.environment.set('currentRole', data.user.role);",
                   "  }",
                   "}"
@@ -569,6 +509,43 @@
               ]
             },
             "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /crm/ai-chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/ai-chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "crm",
+                "ai-chat"
+              ]
+            },
+            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "response": []
         },
@@ -1505,6 +1482,75 @@
           "response": []
         },
         {
+          "name": "GET /crm/documents",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "crm",
+                "documents"
+              ]
+            },
+            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /crm/documents/{{documentId}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "crm",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "POST /crm/documents",
           "request": {
             "method": "POST",
@@ -1799,329 +1845,9 @@
       ]
     },
     {
-      "name": "Customer Portal",
-      "description": "Customer Portal User endpoints. Log in as a customer portal account before sending these requests.",
-      "item": [
-        {
-          "name": "GET /crm/portal/dashboard",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/crm/portal/dashboard",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "crm",
-                "portal",
-                "dashboard"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST /crm/portal/quotations/{{quotationId}}/respond",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/crm/portal/quotations/{{quotationId}}/respond",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "crm",
-                "portal",
-                "quotations",
-                "{{quotationId}}",
-                "respond"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"action\": \"accept\",\n  \"reason\": \"Postman test response\",\n  \"signedByName\": \"Riya Customer\",\n  \"signedByMobile\": \"9876500001\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST /crm/portal/feedback",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/crm/portal/feedback",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "crm",
-                "portal",
-                "feedback"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"serviceRating\": 5,\n  \"productRating\": 5,\n  \"projectRating\": 5,\n  \"overallRating\": 5,\n  \"writtenFeedback\": \"Postman test feedback\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "PUT /crm/portal/profile",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/crm/portal/profile",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "crm",
-                "portal",
-                "profile"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Sam Sales Updated\",\n  \"mobile\": \"9876500002\",\n  \"availabilityStatus\": \"Available\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "PUT /crm/portal/settings",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/crm/portal/settings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "crm",
-                "portal",
-                "settings"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"communicationPreferences\": {\n    \"email\": true,\n    \"whatsapp\": false\n  },\n  \"portalSecuritySettings\": {}\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST /crm/portal/change-password",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/crm/portal/change-password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "crm",
-                "portal",
-                "change-password"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"{{loginPassword}}\",\n  \"newPassword\": \"ChangeMe456!\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
       "name": "Sales Employee",
       "description": "Requires a Bearer token. Use a user with the sales role (or a role accepted by the route middleware).",
       "item": [
-        {
-          "name": "POST /sales/public-lead",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/sales/public-lead",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "sales",
-                "public-lead"
-              ]
-            },
-            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"customerName\": \"Test Lead\",\n  \"companyName\": \"Example Co\",\n  \"email\": \"lead+{{runId}}@example.com\",\n  \"phone\": \"9876500003\",\n  \"requirementDescription\": \"Testing lead intake from Postman\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
         {
           "name": "GET /sales/dashboard",
           "request": {
@@ -4236,6 +3962,103 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"managerId\": \"{{managerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /business-admin/notifications/read-all",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/business-admin/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "business-admin",
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /business-admin/notifications/{{notificationId}}/read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/business-admin/notifications/{{notificationId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "business-admin",
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            },
+            "description": "Importable request template. Replace required variables with IDs returned by earlier requests. Check backend controller for role and required-field validation.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"

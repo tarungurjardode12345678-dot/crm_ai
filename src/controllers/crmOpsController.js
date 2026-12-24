@@ -15,17 +15,11 @@ exports.createOpportunity = async (req, res) => {
   try {
     const tenantId = req.tenantId;
     const { customerId, title, productInterestedIn, budget, priority, stage, expectedTimeline } = req.body;
-    const targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
-
     const count = await Opportunity.countDocuments({ tenantId });
-    const opportunityId = `OPP-${(count + 2001)}`;
-
     const opportunity = await Opportunity.create({
       tenantId,
-      opportunityId,
-      customer: targetCustomerId,
+      opportunityId: `OPP-${count + 2001}`,
+      customer: customerId || undefined,
       title,
       productInterestedIn,
       budget: budget || 0,
@@ -34,45 +28,14 @@ exports.createOpportunity = async (req, res) => {
       expectedTimeline,
       assignedTo: req.user._id
     });
-
     await Activity.create({
       tenantId,
-      customer: targetCustomerId,
+      customer: customerId || undefined,
       type: 'StatusChange',
       title: 'New Opportunity Created',
       description: `${title} (${productInterestedIn}) created by ${req.user.name}.`,
       performedBy: req.user._id
     });
-
-    // Also route customer enquiry to Sales Manager's Lead Distribution queue
-    try {
-      const SalesLead = require('../models/SalesLead');
-      const cust = targetCustomerId ? await Customer.findById(targetCustomerId).lean() : null;
-      const leadCount = await SalesLead.countDocuments({ tenantId });
-      await SalesLead.create({
-        tenantId,
-        leadId: `LD-${leadCount + 1001}`,
-        customerName: cust?.contactName || cust?.name || req.user?.name || 'Customer Enquiry',
-        companyName: cust?.companyName || '',
-        phone: cust?.mobile || cust?.phone || req.user?.mobile || 'N/A',
-        email: cust?.email || req.user?.email || undefined,
-        source: 'Website',
-        sourcePlatform: 'Customer Portal',
-        productInterestedIn: productInterestedIn || title || 'Enterprise CRM',
-        estimatedBudget: Number(budget) || 0,
-        expectedTimeline: expectedTimeline || '',
-        businessRequirements: req.body.requirementDescription || '',
-        priority: priority || 'High',
-        leadScore: Number(budget) >= 200000 ? 85 : 72,
-        lifecycleStage: 'New',
-        assignedTo: null,
-        assignedToName: 'Unassigned',
-        slaDeadlineAt: new Date(Date.now() + 30 * 60000),
-      });
-    } catch {
-      // non-blocking
-    }
-
     res.status(201).json({ success: true, data: opportunity });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -127,9 +90,7 @@ exports.createQuotation = async (req, res) => {
       status = 'Sent'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !require('mongoose').Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -350,9 +311,7 @@ exports.createProject = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Project / Deliverable name is required.' });
     }
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !require('mongoose').Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -436,8 +395,7 @@ exports.updateProject = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { projectId: idParam }
       ]
@@ -527,8 +485,7 @@ exports.approveProject = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { projectId: idParam }
       ]
@@ -585,8 +542,7 @@ exports.reviewProjectMilestone = async (req, res) => {
 
     const project = await Project.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: id }] : []),
         { projectId: id }
       ]
@@ -659,8 +615,7 @@ exports.requestProjectChange = async (req, res) => {
 
     const project = await Project.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: id }] : []),
         { projectId: id }
       ]
@@ -710,8 +665,7 @@ exports.deleteProject = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { projectId: idParam }
       ]
@@ -751,9 +705,7 @@ exports.createTicket = async (req, res) => {
     } = req.body;
 
     // Resolve customer ID: Portal users are strictly bound to their own customer profile
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     let customerRecord = null;
     if (!targetCustomerId || !require('mongoose').Types.ObjectId.isValid(targetCustomerId)) {
@@ -788,7 +740,7 @@ exports.createTicket = async (req, res) => {
     if (description && finalCategory !== 'General Enquiry') {
       initialReplies.push({
         sender: req.user._id,
-        senderRole: req.user.role === 'Customer Portal User' ? 'Customer' : 'Support Executive',
+        senderRole: 'Support Executive',
         senderName: finalName,
         senderMobile: finalMobile,
         senderEmail: finalEmail,
@@ -846,8 +798,7 @@ exports.replyTicket = async (req, res) => {
     const isObjectId = require('mongoose').Types.ObjectId.isValid(idParam);
     const ticketQuery = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { ticketId: idParam }
       ]
@@ -864,7 +815,7 @@ exports.replyTicket = async (req, res) => {
     const resolvedName = (senderName || req.user?.name || customerRecord?.name || 'Customer').trim();
     const resolvedMobile = (senderMobile || req.user?.mobile || ticket.raisedByMobile || customerRecord?.mobile || '').trim();
     const resolvedEmail = (req.user?.email || customerRecord?.email || '').toLowerCase();
-    const senderRole = req.user.role === 'Customer Portal User' ? 'Customer' : 'Support Executive';
+    const senderRole = 'Support Executive';
 
     ticket.replies.push({
       sender: req.user._id,
@@ -876,7 +827,7 @@ exports.replyTicket = async (req, res) => {
       isInternalNote
     });
 
-    if (req.user.role !== 'Customer Portal User' && !ticket.firstResponseAt) {
+    if (!ticket.firstResponseAt) {
       ticket.firstResponseAt = new Date();
     }
 
@@ -923,8 +874,7 @@ exports.updateTicket = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { ticketId: idParam }
       ]
@@ -967,8 +917,7 @@ exports.deleteTicket = async (req, res) => {
 
     const query = {
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { ticketId: idParam }
       ]
@@ -1013,9 +962,7 @@ exports.createMeeting = async (req, res) => {
       status = 'Scheduled'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -1115,8 +1062,7 @@ exports.respondMeeting = async (req, res) => {
 
     const meeting = await Meeting.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { meetingId: idParam }
       ]
@@ -1213,9 +1159,7 @@ exports.createDocument = async (req, res) => {
       status = 'Pending Verification'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -1288,8 +1232,7 @@ exports.respondDocument = async (req, res) => {
 
     const doc = await CustomerDocument.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { documentId: idParam }
       ]
@@ -1358,8 +1301,7 @@ exports.deleteDocument = async (req, res) => {
 
     const doc = await CustomerDocument.findOneAndDelete({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { documentId: idParam }
       ]
@@ -1399,9 +1341,7 @@ exports.createContract = async (req, res) => {
       status = 'Sent for Signature'
     } = req.body;
 
-    let targetCustomerId = req.user?.role === 'Customer Portal User'
-      ? (req.user.customerId || customerId)
-      : (customerId || req.user?.customerId);
+    let targetCustomerId = customerId;
 
     if (!targetCustomerId || !mongoose.Types.ObjectId.isValid(targetCustomerId)) {
       const customerRecord = await Customer.findOne({
@@ -1501,8 +1441,7 @@ exports.respondContract = async (req, res) => {
 
     const contract = await CustomerContract.findOne({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { contractNumber: idParam }
       ]
@@ -1521,7 +1460,7 @@ exports.respondContract = async (req, res) => {
         signedByDesignation: signedByDesignation || 'Authorized Signatory',
         signedByMobile: signedByMobile || req.user?.mobile || '',
         signedAt: new Date(),
-        remarks: remarks || 'Digitally e-signed and executed via Customer Portal'
+        remarks: remarks || 'Digitally e-signed by customer'
       };
       contract.amendmentHistory = Array.isArray(contract.amendmentHistory) ? contract.amendmentHistory : [];
       contract.amendmentHistory.push({
@@ -1562,7 +1501,7 @@ exports.respondContract = async (req, res) => {
       contract.amendmentHistory.push({
         actor,
         action: 'Termination / Voided',
-        note: reason || 'Terminated via Customer Portal',
+        note: reason || 'Terminated by customer',
         timestamp: new Date()
       });
     } else {
@@ -1595,8 +1534,7 @@ exports.deleteContract = async (req, res) => {
 
     const contract = await CustomerContract.findOneAndDelete({
       tenantId,
-      ...(req.user?.role === 'Customer Portal User' && req.user?.customerId ? { customer: req.user.customerId } : {}),
-      $or: [
+            $or: [
         ...(isObjectId ? [{ _id: idParam }] : []),
         { contractNumber: idParam }
       ]

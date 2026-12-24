@@ -51,10 +51,6 @@ Is folder mein importable Postman collection, environment aur collection regener
 
 `register-sales` se `Sales Executive` banane par account `Pending` hota hai; pehle manager/admin se approve karna hoga. `Sales Manager`/`Admin` role registration ke liye `managerSecretKey` bhi chahiye. Code mein agar `MANAGER_SECRET_KEY` env missing ho toh fallback secret `123456789` hai; local testing mein hi use karo, production deploy se pehle secret configure karo.
 
-### Customer portal login
-
-`Authentication → POST /auth/register-customer` se customer create karo, phir us response token se `CRM Operations → GET /crm/portal/dashboard` try karo. Is endpoint ke liye customer portal user chahiye. Note: current registration handler existing/default tenant select karta hai; agar multiple tenants hain toh customer test account galat tenant mein ja sakta hai.
-
 ## 4. Har role ke requests chalana
 
 1. Sahi role ka user login karo: `Authentication → POST /auth/login`.

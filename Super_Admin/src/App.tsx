@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 const groups: { name: string; icon: React.ComponentType<{ size?: number }>; items: [string, string, React.ComponentType<{ size?: number }>] [] }[] = [
   { name: 'Platform overview', icon: Gauge, items: [['Dashboard', 'dashboard', LayoutDashboard], ['Organizations', 'organizations', Building2], ['Global users', 'users', Users], ['Business owners', 'owners', Crown]] },
   { name: 'Revenue & plans', icon: CreditCard, items: [['Plans & subscriptions', 'plans', Sparkles], ['Billing & payments', 'billing', CreditCard]] },
-  { name: 'Operations', icon: Activity, items: [['Support center', 'support', Headphones], ['Approval center', 'approvals', BadgeCheck], ['Platform roles', 'roles', ShieldCheck]] },
+  { name: 'Operations', icon: Activity, items: [['Support center', 'support', Headphones], ['AI Support', 'ai-support', Sparkles], ['Approval center', 'approvals', BadgeCheck], ['Platform roles', 'roles', ShieldCheck]] },
   { name: 'Security & control', icon: Shield, items: [['Security center', 'security', LockKeyhole], ['Audit logs', 'audit', FileClock], ['Platform settings', 'settings', Settings]] },
 ];
 const future: string[] = [];
@@ -101,7 +101,64 @@ export default function App() {
     catch (err) { setError(err instanceof Error ? err.message : 'Could not save changes.'); }
     finally { setBusy(false); }
   };
-  const titles: Row = { dashboard: 'Platform overview', organizations: 'Organization management', users: 'Global user management', owners: 'Business owner management', plans: 'Plans & subscriptions', billing: 'Billing & payments', support: 'Support center', approvals: 'Approval center', roles: 'Platform roles & permissions', security: 'Security center', audit: 'Audit logs', settings: 'Platform settings' };
+  const titles: Row = { dashboard: 'Platform overview', organizations: 'Organization management', users: 'Global user management', owners: 'Business owner management', plans: 'Plans & subscriptions', billing: 'Billing & payments', support: 'Support center', 'ai-support': 'AI Support Assistant', approvals: 'Approval center', roles: 'Platform roles & permissions', security: 'Security center', audit: 'Audit logs', settings: 'Platform settings' };
+  const [saAiMsgs, setSaAiMsgs] = useState<{ from: 'ai' | 'user'; text: string; time: string }[]>([
+    { from: 'ai', text: 'Hello Super Admin! Main aapka Platform AI Assistant hoon. Aap mujhse Organizations, Global Users, Business Owners, Plans, Billing, ya Support Tickets ke baare mein pooch sakte hain.', time: 'Now' }
+  ]);
+  const [saAiInput, setSaAiInput] = useState('');
+  const [saAiBusy, setSaAiBusy] = useState(false);
+  const [saVoiceActive, setSaVoiceActive] = useState(false);
+
+  const askSaAi = async (txt: string) => {
+    const q = txt.trim();
+    if (!q || saAiBusy) return;
+    setSaAiMsgs(prev => [...prev, { from: 'user', text: q, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+    setSaAiBusy(true);
+    try {
+      const r = await fetch(`${API}/crm/ai-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          message: q,
+          customerName: user?.name || 'Super Admin',
+          ticketTitle: 'Super Admin AI Support',
+          enquiriesCount: data?.metrics?.organizations ?? 0,
+          context: `Role: Super Admin | Organizations: ${data?.metrics?.organizations ?? 'N/A'} | Users: ${data?.metrics?.users ?? 'N/A'} | Open Tickets: ${data?.metrics?.openTickets ?? 'N/A'}`
+        })
+      });
+      const d = await r.json();
+      setSaAiMsgs(prev => [...prev, { from: 'ai', text: d.reply || d.message || 'AI response unavailable.', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+    } catch {
+      setSaAiMsgs(prev => [...prev, { from: 'ai', text: 'Network error. Please try again.', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+    } finally {
+      setSaAiBusy(false);
+    }
+  };
+
+  const sendSaAi = async () => {
+    const txt = saAiInput.trim();
+    if (!txt || saAiBusy) return;
+    setSaAiInput('');
+    await askSaAi(txt);
+  };
+
+  const toggleSaVoice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { alert('Voice recognition is not supported in this browser. Please use Chrome/Edge.'); return; }
+    if (saVoiceActive) { setSaVoiceActive(false); return; }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    setSaVoiceActive(true);
+    rec.onresult = (ev: any) => {
+      const spoken = ev.results?.[0]?.[0]?.transcript || '';
+      setSaVoiceActive(false);
+      if (spoken.trim()) askSaAi(spoken);
+    };
+    rec.onerror = () => setSaVoiceActive(false);
+    rec.onend = () => setSaVoiceActive(false);
+    rec.start();
+  };
   if (!token) return <Login onLogin={login} onRegister={async (payload) => {
     if (import.meta.env.DEV) {
       sessionStorage.setItem('platformToken', LOCAL_PREVIEW_TOKEN);
@@ -138,6 +195,55 @@ export default function App() {
         {(page === 'users' || page === 'owners') && <UsersPage rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ isActive: !row.isActive }); setDialog('user-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-users.csv')} onRefresh={load} ownerMode={page === 'owners'} />}
         {page === 'plans' && <Plans data={data?.data} />}
         {page === 'billing' && <Billing data={data} />}
+        {page === 'ai-support' && (
+          <section style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', boxShadow: '0 14px 34px rgba(15,23,42,0.08)', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 140px)', minHeight: '540px' }}>
+            <div style={{ padding: '16px 22px', background: 'linear-gradient(120deg, #0F172A 0%, #1E1B4B 60%, #312E81 100%)', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #F59E0B' }}>
+              <div>
+                <div style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '-0.2px' }}>✨ Super Admin AI Support Assistant</div>
+                <div style={{ fontSize: '11px', color: '#CBD5E1', fontWeight: 600 }}>Real-time Platform AI • Organizations, Users, Billing & Governance</div>
+              </div>
+              <span style={{ padding: '4px 12px', borderRadius: '999px', background: 'rgba(245,158,11,0.18)', border: '1px solid #F59E0B', color: '#FDE68A', fontSize: '11px', fontWeight: 800 }}>● Live AI</span>
+            </div>
+
+            <div style={{ flex: 1, padding: '18px 22px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', background: '#F8FAFC' }}>
+              {saAiMsgs.map((m, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: m.from === 'user' ? 'flex-end' : 'flex-start' }}>
+                  <div style={{ maxWidth: '75%', padding: '12px 16px', borderRadius: m.from === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px', background: m.from === 'user' ? 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%)' : '#FFFFFF', color: m.from === 'user' ? '#FFFFFF' : '#1E293B', border: m.from === 'user' ? 'none' : '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(15,23,42,0.05)', fontSize: '13.5px', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                    <div>{m.text}</div>
+                    <div style={{ fontSize: '10px', opacity: 0.7, marginTop: '4px', textAlign: 'right' }}>{m.time}</div>
+                  </div>
+                </div>
+              ))}
+              {saAiBusy && (
+                <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                  <div style={{ padding: '10px 14px', borderRadius: '14px', background: '#FFFFFF', border: '1px solid #E2E8F0', color: '#64748B', fontSize: '12.5px', fontWeight: 700 }}>Thinking...</div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ padding: '10px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {['Platform organizations & users?', 'Pending approvals & tickets?', 'Revenue & plans overview', 'Super Admin dashboard overview'].map((chip) => (
+                <button key={chip} type="button" onClick={() => askSaAi(chip)} style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#1E1B4B', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}>✨ {chip}</button>
+              ))}
+            </div>
+
+            <div style={{ padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <input
+                value={saAiInput}
+                onChange={(e) => setSaAiInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') sendSaAi(); }}
+                placeholder="Ask AI anything about organizations, global users, billing, approvals..."
+                style={{ flex: 1, padding: '11px 14px', borderRadius: '12px', border: '1px solid #CBD5E1', fontSize: '13.5px', outline: 'none' }}
+              />
+              <button type="button" onClick={toggleSaVoice} style={{ padding: '11px 16px', borderRadius: '12px', border: 'none', background: saVoiceActive ? '#DC2626' : '#F59E0B', color: saVoiceActive ? '#FFFFFF' : '#0F172A', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
+                {saVoiceActive ? '🛑 Listening...' : '🎤 Voice Call'}
+              </button>
+              <button type="button" onClick={sendSaAi} disabled={saAiBusy} style={{ padding: '11px 20px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%)', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
+                Send
+              </button>
+            </div>
+          </section>
+        )}
         {page === 'support' && <Tickets rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ status: row.status }); setDialog('ticket-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-support-tickets.csv')} />}
         {page === 'audit' && <Audit rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} pageNum={pageNum} setPageNum={setPageNum} onExport={() => downloadCsv(data?.data || [], 'platform-audit-log.csv')} />}
         {page === 'settings' && <SettingsPage data={data?.data} onSave={(payload) => { setForm(payload); setDialog('settings'); }} />}

@@ -76,10 +76,14 @@ exports.login = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please provide email and password' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+password').populate('customerId');
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
 
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password credentials' });
+    }
+
+    if (user.role === 'Customer Portal User') {
+      return res.status(403).json({ success: false, message: 'Customer Portal accounts are no longer supported.' });
     }
 
     if (!user.isActive) {
@@ -107,7 +111,6 @@ exports.login = async (req, res) => {
         mobile: user.mobile,
         role: user.role,
         tenantId: user.tenantId,
-        customerId: user.customerId,
         employeeId: user.employeeId,
         designation: user.designation,
         department: user.department,
@@ -116,89 +119,6 @@ exports.login = async (req, res) => {
         monthlySalesTarget: user.monthlySalesTarget,
         joiningDate: user.joiningDate,
         permissions: user.permissions || []
-      }
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-};
-
-/**
- * Register Customer Portal User & Profile
- * POST /api/v1/auth/register-customer
- */
-exports.registerCustomer = async (req, res) => {
-  try {
-    const { name, companyName, email, password, mobile, city, address, gstNumber } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide name, email, and password.' });
-    }
-
-    // Default tenant caching / rapid lookup
-    let tenant = await Tenant.findOne().lean();
-    if (!tenant) {
-      tenant = await Tenant.create({ name: 'Balaji Enterprise', slug: 'balaji' });
-    }
-
-    const existingUser = await User.findOne({ email: email.toLowerCase() }).select('_id').lean();
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: 'An account with this email already exists.' });
-    }
-
-    // High performance sequential customer identifier
-    const autoId = `CUST-${Date.now().toString().slice(-6)}`;
-
-    // Create isolated customer profile
-    const Customer = require('../models/Customer');
-    const customer = await Customer.create({
-      tenantId: tenant._id,
-      customerId: autoId,
-      name,
-      companyName: companyName || `${name} Corp`,
-      email: email.toLowerCase(),
-      mobile: mobile || '9876543210',
-      gstNumber: gstNumber || '',
-      status: 'Active',
-      healthStatus: 'Excellent',
-      engagementScore: 95,
-      addresses: [
-        {
-          type: 'Billing',
-          completeAddress: address || 'Corporate Headquarters',
-          city: city || 'Mumbai',
-          state: 'Maharashtra',
-          pincode: (address && address.match(/\b\d{6}\b/)) ? address.match(/\b\d{6}\b/)[0] : '400001',
-          country: 'India',
-          isDefault: true
-        }
-      ]
-    });
-
-    // Create user login credentials strictly bound to customerId and tenantId
-    const user = await User.create({
-      tenantId: tenant._id,
-      name,
-      email: email.toLowerCase(),
-      password,
-      mobile: mobile || '9876543210',
-      role: 'Customer Portal User',
-      customerId: customer._id,
-      permissions: ['view', 'create', 'export']
-    });
-
-    const token = signToken(user._id);
-
-    res.status(201).json({
-      success: true,
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        tenantId: user.tenantId,
-        customerId: customer._id
       }
     });
   } catch (err) {
@@ -244,7 +164,6 @@ exports.registerSalesEmployee = async (req, res) => {
       employeeId: empCode,
       designation: designation || (allowedRole === 'Sales Manager' ? 'Sales Manager' : 'Senior Sales Executive'),
       department: department || 'Enterprise Sales & Revenue',
-      reportingManagerName: allowedRole === 'Sales Manager' ? 'Business Admin / VP Sales' : 'Vikram Mehta (VP Sales)',
       availabilityStatus: 'Available',
       monthlySalesTarget: Number(monthlySalesTarget) || (allowedRole === 'Sales Manager' ? 2500000 : 500000),
       accountStatus: allowedRole === 'Sales Manager' ? 'Approved' : 'Pending',
@@ -301,7 +220,7 @@ exports.registerSalesEmployee = async (req, res) => {
  */
 exports.getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).populate('tenantId', 'name slug settings').populate('customerId');
+    const user = await User.findById(req.user.id).populate('tenantId', 'name slug settings');
     res.status(200).json({ success: true, data: user });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

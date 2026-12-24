@@ -146,7 +146,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         {
           id: 'inbox',
-          label: 'Conversations / Inbox',
+          label: 'AI Support',
           hint: 'WhatsApp, IG & Email',
           icon: Inbox,
           color: '#059669',

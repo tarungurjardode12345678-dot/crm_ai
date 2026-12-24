@@ -4,11 +4,11 @@ const businessAdminConfigSchema = new mongoose.Schema(
   {
     tenantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: true, unique: true, index: true },
     companyProfile: {
-      companyName: { type: String, default: 'Balaji Enterprise' },
-      officialEmail: { type: String, default: 'admin@balajicrm.in' },
-      phone: { type: String, default: '+91 98200 11223' },
-      currency: { type: String, default: 'INR' },
-      timezone: { type: String, default: 'Asia/Kolkata' },
+      companyName: { type: String, trim: true },
+      officialEmail: { type: String, trim: true, lowercase: true },
+      phone: { type: String, trim: true },
+      currency: { type: String, trim: true },
+      timezone: { type: String, trim: true },
       gstNumber: { type: String, default: '' },
     },
     departments: [
@@ -40,6 +40,7 @@ const businessAdminConfigSchema = new mongoose.Schema(
       newLeadResponseMins: { type: Number, default: 30 },
       inquiryResponseMins: { type: Number, default: 60 },
       followUpEscalationHours: { type: Number, default: 24 },
+      longPendingThresholdHours: { type: Number, default: 120 },
       autoEscalateToManager: { type: Boolean, default: true },
     },
     dashboardAccess: {

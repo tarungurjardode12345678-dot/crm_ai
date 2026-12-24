@@ -38,6 +38,9 @@ const salesLeadSchema = new mongoose.Schema(
     alternatePhone: { type: String, trim: true },
     email: { type: String, lowercase: true, trim: true },
     location: { type: String, trim: true },
+    country: { type: String, trim: true },
+    state: { type: String, trim: true },
+    city: { type: String, trim: true },
     address: { type: String, trim: true },
     website: { type: String, trim: true },
     designation: { type: String, trim: true },
@@ -61,16 +64,24 @@ const salesLeadSchema = new mongoose.Schema(
       index: true
     },
     sourcePlatform: { type: String },
+    projectPlatforms: [{ type: String, trim: true }],
     campaignName: { type: String },
     originalInquiryMessage: { type: String },
     inquiryAt: { type: Date, default: Date.now },
 
     // Requirements & Scoring
     productInterestedIn: { type: String, default: 'Enterprise SaaS Suite' },
+    projectName: { type: String, trim: true },
+    projectType: { type: String, trim: true },
+    requiredFeatures: { type: String, trim: true },
+    referenceUrl: { type: String, trim: true },
+    budgetCurrency: { type: String, default: 'INR', trim: true },
     estimatedBudget: { type: Number, default: 0 },
     quantity: { type: Number, default: 1 },
     expectedTimeline: { type: String },
     expectedPurchaseDate: { type: Date },
+    expectedStartDate: { type: Date },
+    expectedCompletionDate: { type: Date },
     businessRequirements: { type: String },
     specialInstructions: { type: String },
 
@@ -87,18 +98,22 @@ const salesLeadSchema = new mongoose.Schema(
       type: String,
       enum: [
         'New',
+        'Under Review',
         'Assigned',
         'Contacted',
+        'Requirement Gathering',
         'Interested',
         'Qualified',
         'Proposal Sent',
         'Negotiation',
         'Won',
-        'Lost'
+        'Lost',
+        'On Hold'
       ],
       default: 'Assigned',
       index: true
     },
+    statusUpdatedBy: { type: String, trim: true },
     activityOutcome: {
       type: String,
       enum: [
@@ -117,16 +132,30 @@ const salesLeadSchema = new mongoose.Schema(
     // Assignment Governance (Immutable by employee unless requested)
     assignedManagerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     assignedManagerName: { type: String, trim: true },
+    assignedAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    assignedAdminName: { type: String, trim: true },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false, default: null, index: true },
     assignedToName: { type: String },
-    assignedByName: { type: String, default: 'Vikram Mehta (VP Sales)' },
-    assignedAt: { type: Date, default: Date.now },
+    assignedByName: { type: String, trim: true },
+    assignedAt: { type: Date },
     assignmentNotes: { type: String },
     assignmentHistory: [
       {
         fromEmployee: String,
         toEmployee: String,
+        fromManager: String,
+        toManager: String,
+        fromAdmin: String,
+        toAdmin: String,
+        fromEmployeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        toEmployeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        fromManagerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        toManagerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        fromAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        toAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        assigneeRole: { type: String, enum: ['admin', 'manager', 'employee', 'unassigned'] },
         assignedBy: String,
+        assignedByRole: String,
         note: String,
         timestamp: { type: Date, default: Date.now }
       }
@@ -144,6 +173,7 @@ const salesLeadSchema = new mongoose.Schema(
     duplicateOfLeadId: { type: String },
     duplicateReason: { type: String },
     isPinned: { type: Boolean, default: false },
+    isArchived: { type: Boolean, default: false, index: true },
     convertedDealId: { type: String },
 
     attachments: [

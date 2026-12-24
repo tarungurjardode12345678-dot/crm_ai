@@ -27,14 +27,6 @@ const {
   respondContract,
   deleteContract
 } = require('../controllers/crmOpsController');
-const {
-  getCustomerPortalDashboard,
-  respondQuotation,
-  submitFeedback,
-  updateMyProfile,
-  updatePortalSettings,
-  changePortalPassword
-} = require('../controllers/portalController');
 const { protect } = require('../middleware/auth');
 
 router.use(protect);
@@ -78,13 +70,5 @@ router.delete('/documents/:id', deleteDocument);
 router.post('/contracts', createContract);
 router.post('/contracts/:id/action', respondContract);
 router.delete('/contracts/:id', deleteContract);
-
-// Customer Portal Self-Service (Section 14)
-router.get('/portal/dashboard', getCustomerPortalDashboard);
-router.post('/portal/quotations/:id/respond', respondQuotation);
-router.post('/portal/feedback', submitFeedback);
-router.put('/portal/profile', updateMyProfile);
-router.put('/portal/settings', updatePortalSettings);
-router.post('/portal/change-password', changePortalPassword);
 
 module.exports = router;

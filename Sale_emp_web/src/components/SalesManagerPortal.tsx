@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Briefcase,
+  Mic,
+  MicOff,
+  Send,
+  Sparkles,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -53,7 +57,72 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
 }) => {
   const onLogoutRef = useRef(onLogout);
   onLogoutRef.current = onLogout;
-  const [tab, setTab] = useState<ManagerTab>('overview');
+  const [tab, setTab] = useState<string>('overview');
+  const [mgrAiMsgs, setMgrAiMsgs] = useState<Array<{ id: string; role: 'user' | 'ai'; text: string; time: string }>>([
+    { id: 'welcome', role: 'ai', text: 'Hello Manager! Main aapka Sales Manager AI Assistant hoon. Aap mujhse apni team, leads, quotation approvals, ya targets ke baare mein pooch sakte hain.', time: 'Now' }
+  ]);
+  const [mgrAiInput, setMgrAiInput] = useState('');
+  const [mgrAiBusy, setMgrAiBusy] = useState(false);
+  const [mgrVoiceActive, setMgrVoiceActive] = useState(false);
+  const askMgrAi = async (q: string) => {
+    setMgrAiMsgs((p) => [...p, { id: String(Date.now()), role: 'user', text: q, time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+    setMgrAiBusy(true);
+    const ac = new AbortController();
+    const timer = window.setTimeout(() => ac.abort(), 15000);
+    try {
+      const base = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000';
+      const res = await fetch(`${base}/api/v1/crm/ai-chat`, {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: q, ticketTitle: 'Sales Manager AI Support', enquiriesCount: (data as any)?.team?.length ?? 0 })
+      });
+      const json = await res.json();
+      const reply = json?.reply || json?.message || 'AI could not respond.';
+      setMgrAiMsgs((p) => [...p, { id: String(Date.now() + 1), role: 'ai', text: reply, time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+      return reply;
+    } catch {
+      setMgrAiMsgs((p) => [...p, { id: String(Date.now() + 1), role: 'ai', text: 'Connection timeout. Please try again.', time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+      return '';
+    } finally {
+      window.clearTimeout(timer);
+      setMgrAiBusy(false);
+    }
+  };
+  const sendMgrAi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = mgrAiInput.trim();
+    if (!q || mgrAiBusy) return;
+    setMgrAiInput('');
+    await askMgrAi(q);
+  };
+  const toggleMgrVoice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+    if (mgrVoiceActive) { window.speechSynthesis?.cancel(); setMgrVoiceActive(false); return; }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = true;
+    setMgrVoiceActive(true);
+    rec.onresult = async (ev: any) => {
+      const res0 = ev.results?.[0];
+      const spoken = res0?.[0]?.transcript || '';
+      if (spoken) setMgrAiInput(spoken);
+      if (!res0?.isFinal) return;
+      setMgrVoiceActive(false);
+      if (!spoken.trim()) return;
+      setMgrAiInput('');
+      const reply = await askMgrAi(spoken);
+      if (reply && window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(String(reply).replace(/\*\*/g, ''));
+        u.lang = 'en-IN';
+        window.speechSynthesis.speak(u);
+      }
+    };
+    rec.onerror = () => setMgrVoiceActive(false);
+    rec.onend = () => setMgrVoiceActive(false);
+    rec.start();
+  };
   const [data, setData] = useState<any>(null);
   const [accountRequests, setAccountRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -362,6 +431,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
         items: [
           { id: 'overview', label: 'Manager Dashboard', icon: LayoutDashboard },
           { id: 'analytics', label: 'Team Analytics & Growth', icon: BarChart3 },
+          { id: 'ai-support', label: 'AI Support', icon: Sparkles },
         ],
       },
       {
@@ -860,6 +930,46 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
           )}
 
           {/* TAB 1B: TEAM ANALYTICS & INDIVIDUAL GROWTH */}
+          {tab === 'ai-support' && (
+            <div style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #DBEAFE', overflow: 'hidden', boxShadow: '0 10px 30px rgba(30,58,138,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
+              <div style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', padding: '16px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #D4AF37' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Sparkles size={20} color="#FDE68A" />
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 900 }}>Manager AI Support Assistant</div>
+                    <div style={{ fontSize: 11.5, color: '#FDE68A' }}>Real-time Gemini AI · Team, Leads &amp; Approvals Support</div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 99, background: 'rgba(253,230,138,0.16)', color: '#FDE68A', border: '1px solid rgba(253,230,138,0.35)' }}>● Live AI</span>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {mgrAiMsgs.map((m) => (
+                  <div key={m.id} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                    <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)' : '#FFFFFF', color: m.role === 'user' ? '#FFF' : '#0F172A', border: m.role === 'user' ? 'none' : '1px solid #DBEAFE', boxShadow: '0 4px 12px rgba(30,58,138,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                      <div>{m.text}</div>
+                      <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: 'right' }}>{m.time}</div>
+                    </div>
+                  </div>
+                ))}
+                {mgrAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1E3A8A' }}>✨ AI Assistant is typing...</div>}
+              </div>
+              <div style={{ padding: '8px 14px', background: '#EFF6FF', borderTop: '1px solid #DBEAFE', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {['Mere team mein kitne executives hain?', 'Lead distribution kaise karein?', 'Pending quotation approvals?', 'Manager dashboard overview'].map((chip) => (
+                  <button key={chip} type="button" onClick={() => setMgrAiInput(chip)} style={{ padding: '5px 11px', borderRadius: 99, border: '1px solid #BFDBFE', background: '#FFF', color: '#1E3A8A', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>✨ {chip}</button>
+                ))}
+              </div>
+              <form onSubmit={sendMgrAi} style={{ padding: 14, borderTop: '1px solid #DBEAFE', background: '#FFF', display: 'flex', gap: 10 }}>
+                <input value={mgrAiInput} onChange={(e) => setMgrAiInput(e.target.value)} placeholder="Ask AI anything about your team, leads, approvals..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
+                <button type="button" onClick={toggleMgrVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: mgrVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)', color: mgrVoiceActive ? '#FFF' : '#1E1B4B', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {mgrVoiceActive ? <MicOff size={15} /> : <Mic size={15} />}
+                  {mgrVoiceActive ? 'Listening...' : 'Voice Call'}
+                </button>
+                <button type="submit" disabled={mgrAiBusy || !mgrAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Send size={15} /> Send
+                </button>
+              </form>
+            </div>
+          )}
           {tab === 'analytics' && (() => {
             const chosenEmp = analyticsEmpId === 'all' ? null : teamMembers.find((m: any) => m._id === analyticsEmpId) || null;
 

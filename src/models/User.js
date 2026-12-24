@@ -10,7 +10,7 @@ const userSchema = new mongoose.Schema(
     mobile: { type: String, trim: true },
     role: {
       type: String,
-      enum: ['Admin', 'Sales Manager', 'Sales Executive', 'Support Executive', 'Accounts User', 'Customer Portal User'],
+      enum: ['Admin', 'Sales Manager', 'Sales Executive', 'Support Executive', 'Accounts User'],
       default: 'Sales Executive'
     },
     // Granular permissions for 23.7
@@ -18,13 +18,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ['view', 'create', 'edit', 'delete', 'export', 'import', 'assign', 'transfer', 'approve', 'verify', 'archive', 'restore']
     }],
-    customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' }, // For Customer Portal Users
     // Enterprise Employee Fields (Sales, Support, Accounts)
     employeeId: { type: String, trim: true },
     designation: { type: String, default: 'Sales Executive', trim: true },
     department: { type: String, default: 'Enterprise Sales', trim: true },
     joiningDate: { type: Date, default: Date.now },
-    reportingManagerName: { type: String, default: 'Vikram Mehta (VP Sales)' },
+    reportingManagerName: { type: String, trim: true },
     availabilityStatus: {
       type: String,
       enum: ['Available', 'Busy', 'On Leave', 'Offline'],
