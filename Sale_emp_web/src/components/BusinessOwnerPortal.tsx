@@ -2274,7 +2274,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
           <form onSubmit={handleAppointAdmin} style={{ background: '#FFF', borderRadius: '18px', overflow: 'hidden', width: '100%', maxWidth: '450px', boxShadow: '0 24px 48px rgba(30,27,75,0.28)' }}>
             <div style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{activeItem === 'admin-directory' ? 'Invite Business Admin' : 'Create Team / Staff Account'}</h3>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>Create Team / Staff Account</h3>
                 <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{tenant.name || 'Your Company'} Ã¢â‚¬Â¢ Isolated Tenant</div>
               </div>
               <button type="button" onClick={() => setShowAddAdmin(false)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>×</button>
@@ -2282,16 +2282,16 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
             <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <input required placeholder="Full Name *" value={newAdmin.name} onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
               <input required type="email" placeholder="Work Email *" value={newAdmin.email} onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
-              {newAdmin.role === 'Sales Manager' && <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input required type={showStaffPwd ? 'text' : 'password'} placeholder="Password *" value={newAdmin.password} onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })} style={{ width: '100%', padding: '9px 56px 9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
                 <button type="button" onClick={() => setShowStaffPwd((v) => !v)} style={{ position: 'absolute', right: '8px', background: '#EEF2FF', color: '#4338CA', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>{showStaffPwd ? 'Hide' : 'Show'}</button>
-              </div>}
+              </div>
               <input required={newAdmin.role !== 'Sales Manager'} placeholder={newAdmin.role === 'Sales Manager' ? 'Mobile Number' : 'Mobile Number *'} value={newAdmin.mobile} onChange={(e) => setNewAdmin({ ...newAdmin, mobile: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
-              {activeItem !== 'admin-directory' && <select value={newAdmin.role} onChange={(e) => { const r = e.target.value; setNewAdmin({ ...newAdmin, role: r, department: r === 'Admin' ? 'Administration' : 'Sales', designation: r === 'Admin' ? 'Business Administrator' : r, reportingAdminId: '', reportingManagerId: '', reportingManagerName: '' }); }} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #C7D2FE', background: '#EEF2FF', fontWeight: 700 }}>
+              <select value={newAdmin.role} onChange={(e) => { const r = e.target.value; setNewAdmin({ ...newAdmin, role: r, department: r === 'Admin' ? 'Administration' : 'Sales', designation: r === 'Admin' ? 'Business Administrator' : r, reportingAdminId: '', reportingManagerId: '', reportingManagerName: '' }); }} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #C7D2FE', background: '#EEF2FF', fontWeight: 700 }}>
                 <option value="Admin">Business Admin</option>
                 <option value="Sales Manager">Sales Manager</option>
                 <option value="Sales Executive">Sales Executive</option>
-              </select>}
+              </select>
               {newAdmin.role === 'Sales Manager' && <select required value={newAdmin.reportingAdminId || ''} onChange={(event) => { const admin = admins.find((user: any) => String(user._id) === event.target.value); setNewAdmin({ ...newAdmin, reportingAdminId: admin?._id || '', reportingManagerName: admin?.name || '' }); }} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #A5B4FC', background: '#EEF2FF', fontWeight: 700, color: '#3730A3' }}><option value="">Select Business Admin *</option>{admins.filter((admin: any) => adminStatusOf(admin) === 'Active').map((admin: any) => <option key={admin._id} value={admin._id}>{admin.name} ({admin.email})</option>)}</select>}
               {newAdmin.role === 'Sales Executive' && (
                 <label style={{ display: 'grid', gap: '5px', color: '#475569', fontSize: '11px', fontWeight: 800 }}>
