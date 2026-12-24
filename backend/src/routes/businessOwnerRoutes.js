@@ -55,9 +55,7 @@ router.post('/send-credentials-email', async (req, res) => {
       return res.status(400).json({ success: false, message: 'SMTP credentials (SMTP_USER / SMTP_PASS) are not configured in backend .env.' });
     }
     const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: Number(process.env.SMTP_PORT || 587) === 465,
+      service: 'gmail',
       auth: { user, pass },
     });
     await transporter.sendMail({
