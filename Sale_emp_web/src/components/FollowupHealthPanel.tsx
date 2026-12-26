@@ -80,9 +80,6 @@ export const FollowupHealthPanel: React.FC<Props> = ({ followUps = [], tasks = [
   const cardStyle: React.CSSProperties = { padding: 17, border: '1px solid #E2E8F0', borderRadius: 16, background: 'linear-gradient(145deg,#FFFFFF,#FAFBFF)', boxShadow: '0 8px 23px rgba(30,41,59,.055)' };
 
   return <div style={{ display: 'grid', gap: 15 }}>
-    <section style={{ padding: '19px 20px', borderRadius: 18, color: '#FFF', background: 'linear-gradient(115deg,#312E81,#4F46E5 58%,#7C3AED)', boxShadow: '0 14px 28px #4338CA2B' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><div><div style={{ color: '#C7D2FE', fontSize: 10, fontWeight: 900, letterSpacing: '.12em' }}>TEAM EXECUTION · LIVE CRM DATA</div><h2 style={{ margin: '5px 0', fontSize: 22, fontWeight: 900 }}>Follow-up & Task Health</h2><div style={{ color: '#E0E7FF', fontSize: 12 }}>All employee customer follow-ups and assigned tasks across this company.</div></div><button onClick={exportRows} type="button" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '10px 13px', border: '1px solid #FFFFFF66', borderRadius: 10, color: '#FFF', background: '#FFFFFF18', fontWeight: 800, cursor: 'pointer' }}><Download size={15} />Export filtered CSV</button></div>
-    </section>
     <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 11 }}>{kpis.map((item) => <article key={item.label} style={{ padding: 15, border: `1px solid ${item.color}30`, borderTop: `3px solid ${item.color}`, borderRadius: 14, background: `linear-gradient(145deg,#FFF,${item.bg})` }}><div style={{ display: 'flex', justifyContent: 'space-between', color: item.color }}><span style={{ color: '#64748B', fontSize: 10, fontWeight: 900, textTransform: 'uppercase' }}>{item.label}</span>{item.icon}</div><strong style={{ display: 'block', marginTop: 7, color: item.color, fontSize: 25 }}>{item.value}</strong></article>)}</section>
     <section style={{ ...cardStyle, display: 'flex', gap: 9, flexWrap: 'wrap', alignItems: 'center' }}>
       <label style={{ display: 'grid', gap: 4, color: '#64748B', fontSize: 10, fontWeight: 900 }}>PERIOD<select value={period} onChange={(e) => setPeriod(e.target.value)} style={selectStyle}><option value="1">Today</option><option value="past-7">Last 7 days</option><option value="past-30">Last 30 days</option><option value="past-90">Last 90 days</option><option value="next-7">Next 7 days</option><option value="next-30">Next 30 days</option><option value="all">All time</option></select></label>
@@ -93,12 +90,78 @@ export const FollowupHealthPanel: React.FC<Props> = ({ followUps = [], tasks = [
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 11px', marginTop: 14, border: '1px solid #D8DDF0', borderRadius: 10, background: '#FFF', flex: '1 1 180px' }}><Search size={14} color="#64748B" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search customer, employee, reference..." style={{ width: '100%', minWidth: 90, border: 0, outline: 0, fontSize: 12 }} /></div>
       <button onClick={() => { setPeriod('past-30'); setEmployee('all'); setManager('all'); setStatus('all'); setKind('all'); setSearch(''); }} type="button" style={{ marginTop: 14, padding: '10px 12px', border: '1px solid #C7D2FE', borderRadius: 10, color: '#4338CA', background: '#EEF2FF', fontWeight: 800, cursor: 'pointer' }}>Reset filters</button>
     </section>
-    <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) minmax(250px,1fr)', gap: 14 }}>
-      <article style={cardStyle}><h3 style={{ margin: 0, color: '#1E1B4B', fontSize: 15 }}>Follow-up workload trend</h3><p style={{ margin: '4px 0 12px', color: '#64748B', fontSize: 11 }}>Scheduled / due volume by day · recent 14 days · current filters</p><svg viewBox="0 0 640 220" role="img" aria-label="Follow-up volume over the last 14 days" style={{ display: 'block', width: '100%' }}>{[40,90,140,190].map((y) => <line key={y} x1="34" x2="625" y1={y} y2={y} stroke="#E8ECF6" strokeDasharray="4 5" />)}{trend.map((item, index) => { const x = 43 + index * 44; const height = item.count / maxTrend * 135; return <g key={item.key}><rect x={x} y={184 - height} width="24" height={height} rx="6" fill={index > 9 ? '#7C3AED' : '#4F46E5'} opacity=".88"><title>{`${item.label}: ${item.count} records`}</title></rect>{index % 2 === 0 && <text x={x - 3} y="207" fill="#64748B" fontSize="9">{item.label}</text>}</g>; })}</svg></article>
-      <article style={cardStyle}><h3 style={{ margin: 0, color: '#1E1B4B', fontSize: 15 }}>Employee workload</h3><p style={{ margin: '4px 0 12px', color: '#64748B', fontSize: 11 }}>Follow-ups and tasks by assignee</p>{people.length ? people.map((person, index) => <div key={person.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px,1fr) 2fr auto', gap: 8, alignItems: 'center', margin: '11px 0' }}><span title={person.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#334155', fontSize: 11, fontWeight: 800 }}>{person.name}</span><div style={{ height: 9, borderRadius: 9, background: '#F1F5F9' }}><div style={{ width: `${person.count / maxPerson * 100}%`, height: '100%', borderRadius: 9, background: ['#4F46E5','#0284C7','#7C3AED','#D97706'][index % 4] }} /></div><b style={{ color: '#312E81', fontSize: 11 }}>{person.count}</b></div>) : <div style={{ padding: 22, color: '#64748B', textAlign: 'center', fontSize: 12 }}>No records match these filters.</div>}</article>
+    <section style={{ ...cardStyle, overflowX: 'auto' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <h3 style={{ margin: 0, color: '#1E1B4B', fontSize: 15, fontWeight: 900 }}>Team Follow-ups & Tasks ({filtered.length})</h3>
+          <p style={{ margin: '2px 0 0', color: '#64748B', fontSize: 11.5 }}>All follow-ups and tasks across teams under your administration</p>
+        </div>
+        <button onClick={exportRows} type="button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', border: '1px solid #CBD5E1', borderRadius: 8, color: '#1E293B', background: '#F8FAFC', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}><Download size={14} />Export CSV</button>
+      </div>
+      {filtered.length === 0 ? (
+        <div style={{ padding: 28, borderRadius: 12, border: '1px dashed #CBD5E1', background: '#F8FAFC', textAlign: 'center', color: '#64748B', fontSize: 13, fontWeight: 700 }}>
+          No follow-ups or tasks match the selected filters.
+        </div>
+      ) : (
+        <>
+        <table className="admin-desktop-only" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <thead>
+            <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
+              <th style={{ padding: '10px' }}>Customer / Task</th>
+              <th style={{ padding: '10px' }}>Type</th>
+              <th style={{ padding: '10px' }}>Employee</th>
+              <th style={{ padding: '10px' }}>Manager / Team</th>
+              <th style={{ padding: '10px' }}>Due Date</th>
+              <th style={{ padding: '10px' }}>Status</th>
+              <th style={{ padding: '10px' }}>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((row: any, idx: number) => {
+              const st = row._computedStatus;
+              const badge = st === 'Overdue' ? { bg: '#FEE2E2', fg: '#B91C1C' } : st === 'Completed' ? { bg: '#DCFCE7', fg: '#166534' } : st === 'Rescheduled' ? { bg: '#FEF3C7', fg: '#B45309' } : { bg: '#EEF2FF', fg: '#4338CA' };
+              return (
+                <tr key={row._id || idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <td style={{ padding: '10px' }}>
+                    <div style={{ fontWeight: 800, color: '#0F172A' }}>{row._title}</div>
+                    <div style={{ fontSize: 11, color: '#64748B' }}>{row._reference} • {row._channel}</div>
+                  </td>
+                  <td style={{ padding: '10px', fontWeight: 700, color: '#334155' }}>{row._kind}</td>
+                  <td style={{ padding: '10px', fontWeight: 700, color: '#0F172A' }}>{row._employeeName}</td>
+                  <td style={{ padding: '10px', color: '#475569', fontWeight: 600 }}>{row._managerName}</td>
+                  <td style={{ padding: '10px', color: '#334155', whiteSpace: 'nowrap' }}>{row._dateParsed ? row._dateParsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
+                  <td style={{ padding: '10px' }}>
+                    <span style={{ padding: '3px 9px', borderRadius: 99, fontSize: 11, fontWeight: 800, background: badge.bg, color: badge.fg }}>{st}</span>
+                  </td>
+                  <td style={{ padding: '10px', color: '#64748B', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={row._details}>{row._details || '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="admin-mobile-only">
+          {filtered.map((row: any, idx: number) => {
+            const st = row._computedStatus;
+            const badge = st === 'Overdue' ? { bg: '#FEE2E2', fg: '#B91C1C' } : st === 'Completed' ? { bg: '#DCFCE7', fg: '#166534' } : st === 'Rescheduled' ? { bg: '#FEF3C7', fg: '#B45309' } : { bg: '#EEF2FF', fg: '#4338CA' };
+            return (
+              <div key={`mob-${row._id || idx}`} style={{ padding: 12, borderRadius: 12, border: '1px solid #E2E8F0', background: '#F8FAFC', display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <strong style={{ fontSize: 13, color: '#0F172A' }}>{row._title}</strong>
+                  <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10.5, fontWeight: 800, background: badge.bg, color: badge.fg }}>{st}</span>
+                </div>
+                <div style={{ fontSize: 11, color: '#64748B' }}>{row._reference} • {row._channel} • {row._kind}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#334155', fontWeight: 700 }}>
+                  <span>{row._employeeName} ({row._managerName})</span>
+                  <span>{row._dateParsed ? row._dateParsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}</span>
+                </div>
+                {row._details && <div style={{ fontSize: 11, color: '#64748B' }}>{row._details}</div>}
+              </div>
+            );
+          })}
+        </div>
+        </>
+      )}
     </section>
-    <section style={{ ...cardStyle }}><h3 style={{ margin: 0, color: '#1E1B4B', fontSize: 15 }}>Follow-ups by manager team</h3><p style={{ margin: '4px 0 12px', color: '#64748B', fontSize: 11 }}>Team totals are assigned using each employee’s reporting manager</p>{teams.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>{teams.map((team, index) => { const color = ['#0D9488', '#4F46E5', '#D97706', '#7C3AED'][index % 4]; return <div key={team.name} style={{ padding: 12, border: `1px solid ${color}30`, borderRadius: 12, background: `linear-gradient(145deg,#FFF,${color}0B)` }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: '#334155', fontSize: 11, fontWeight: 800 }}><span>{team.name}</span><b style={{ color }}>{team.count}</b></div><div style={{ height: 8, marginTop: 9, borderRadius: 9, background: '#F1F5F9' }}><div style={{ width: `${team.count / maxTeam * 100}%`, height: '100%', borderRadius: 9, background: `linear-gradient(90deg,${color},${color}AA)` }} /></div></div>; })}</div> : <div style={{ color: '#64748B', fontSize: 12 }}>No manager team workload in this filtered period.</div>}</section>
-    <section style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '15px 17px', borderBottom: '1px solid #E2E8F0', background: 'linear-gradient(90deg,#EEF2FF,#F5F3FF)' }}><div><h3 style={{ margin: 0, color: '#1E1B4B', fontSize: 15 }}>Company follow-up register</h3><p style={{ margin: '4px 0 0', color: '#64748B', fontSize: 11 }}>{filtered.length} of {records.length} records · newest scheduled first</p></div><span style={{ color: '#64748B', fontSize: 10, alignSelf: 'center' }}>Synced {lastSyncedAt ? lastSyncedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'when dashboard loaded'}</span></div><div style={{ overflowX: 'auto' }}><table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', fontSize: 12 }}><thead><tr>{['Type / reference','Customer or task','Channel','Sales employee','Manager / team','Due','Status'].map((label) => <th key={label} style={{ padding: '11px 13px', textAlign: 'left', color: '#4338CA', background: '#F8FAFF', fontSize: 10, textTransform: 'uppercase' }}>{label}</th>)}</tr></thead><tbody>{filtered.map((row: any) => { const colors: Record<string,string> = { Overdue: '#E11D48', Completed: '#059669', Upcoming: '#0284C7', Rescheduled: '#7C3AED', Missed: '#D97706', Cancelled: '#64748B' }; const color = colors[row._computedStatus] || '#0284C7'; return <tr key={`${row._kind}-${row._id}`} style={{ borderTop: '1px solid #EEF2F7' }}><td style={{ padding: '12px 13px' }}><b style={{ color: '#312E81' }}>{row._kind}</b><div style={{ marginTop: 3, color: '#64748B', fontSize: 10 }}>{row._reference}</div></td><td style={{ padding: '12px 13px', color: '#1E293B', fontWeight: 800 }}>{row._title}<div style={{ marginTop: 3, color: '#64748B', fontSize: 10 }}>{row._details || '—'}</div></td><td style={{ padding: '12px 13px', color: '#475569' }}>{row._channel}</td><td style={{ padding: '12px 13px', color: '#1E293B', fontWeight: 700 }}>{row._employeeName}</td><td style={{ padding: '12px 13px', color: '#475569' }}>{row._managerName}</td><td style={{ padding: '12px 13px', color: '#475569' }}>{row._dateParsed ? row._dateParsed.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</td><td style={{ padding: '12px 13px' }}><span style={{ padding: '5px 8px', borderRadius: 99, color, background: `${color}14`, fontWeight: 900, fontSize: 10 }}>{row._computedStatus}</span></td></tr>; })}{!filtered.length && <tr><td colSpan={7} style={{ padding: 35, textAlign: 'center', color: '#64748B' }}>{records.length ? 'No follow-ups match the selected filters.' : 'No follow-ups or tasks have been recorded for this company yet. New employee records will appear here after Sync.'}</td></tr>}</tbody></table></div></section>
     <div style={{ color: '#64748B', fontSize: 10 }}>This view reads live records for the signed-in company. Employee and manager filters use each employee’s reporting manager profile.</div>
   </div>;
 };

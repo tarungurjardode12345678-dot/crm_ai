@@ -1,0 +1,45 @@
+{
+  "info": {
+    "name": "CRM AI - Smoke Tests",
+    "description": "Run these safe GET requests in Postman Collection Runner to check backend reachability and API routing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET /health",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{serverUrl}}/health"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Health endpoint returns 200', function () { pm.response.to.have.status(200); });",
+            "pm.test('Health response is JSON and online', function () { const body = pm.response.json(); pm.expect(body.status).to.eql('online'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "GET /api/v1/crm/companies",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{baseUrl}}/crm/companies"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Public companies endpoint returns 200', function () { pm.response.to.have.status(200); });",
+            "pm.test('Companies response is valid JSON', function () { pm.response.to.be.json; });"
+          ]
+        }
+      }]
+    }
+  ]
+}

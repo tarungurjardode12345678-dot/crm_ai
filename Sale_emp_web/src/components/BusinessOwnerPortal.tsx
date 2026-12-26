@@ -58,6 +58,7 @@ const OWNER_NAV = [
       { id: 'reports-bi', label: 'Reports & Analytics' },
       { id: 'activity-monitoring', label: 'Activity Monitoring' },
       { id: 'company-profile', label: 'Company Management' },
+      { id: 'ai-support', label: 'AI Support' },
       { id: 'owner-settings', label: 'Settings' },
     ],
   },
@@ -82,6 +83,7 @@ const readOwnerRoute = (pathname: string) => {
   if (parts[0] === 'reports') return { group: 'business-owner', item: 'reports-bi', leadId: '' };
   if (parts[0] === 'activity') return { group: 'business-owner', item: 'activity-monitoring', leadId: '' };
   if (parts[0] === 'company') return { group: 'business-owner', item: 'company-profile', leadId: '' };
+  if (parts[0] === 'ai-support') return { group: 'business-owner', item: 'ai-support', leadId: '' };
   if (parts[0] === 'settings') return { group: 'business-owner', item: 'owner-settings', leadId: '' };
   const item = OWNER_NAV.flatMap((group) => group.items.map((entry) => ({ group: group.id, item: entry.id }))).find((entry) => entry.item === parts[0]);
   return item ? { ...item, leadId: '' } : { group: 'business-owner', item: 'company-overview', leadId: '' };
@@ -97,7 +99,7 @@ const ownerPathFor = (item: string, leadId?: string) => {
     'company-overview': '/businessowner', 'employee-oversight': '/businessowner/team/admins', 'admin-directory': '/businessowner/team/admins',
     'manager-management': '/businessowner/team/managers', 'sales-management': '/businessowner/team/sales',
     'roles-authority': '/businessowner/roles', 'assignment-management': '/businessowner/assignments', 'reports-bi': '/businessowner/reports',
-    'activity-monitoring': '/businessowner/activity', 'company-profile': '/businessowner/company', 'owner-settings': '/businessowner/settings',
+    'activity-monitoring': '/businessowner/activity', 'company-profile': '/businessowner/company', 'ai-support': '/businessowner/ai-support', 'owner-settings': '/businessowner/settings',
   };
   return ownerPaths[item] || '/businessowner';
 };
@@ -107,7 +109,7 @@ const OWNER_PAGE_TITLES: Record<string, string> = {
   'lead-managers': 'Lead Management', 'lead-activity': 'Lead Management', 'lead-reports': 'Lead Management', 'lead-details': 'Lead Details',
   'assignment-management': 'Assignment Management', 'employee-oversight': 'Team Management', 'admin-directory': 'Team Management', 'admin-details': 'Admin Details', 'manager-details': 'Manager Details', 'manager-management': 'Team Management', 'sales-management': 'Team Management',
   'roles-authority': 'Role & Permission Management', 'reports-bi': 'Reports & Analytics', 'activity-monitoring': 'Activity Monitoring',
-  'company-profile': 'Company Management', 'branches-depts': 'Company Management', 'owner-settings': 'Settings',
+  'company-profile': 'Company Management', 'branches-depts': 'Company Management', 'ai-support': 'AI Support', 'owner-settings': 'Settings',
 };
 
 export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBaseUrl, token, onLogout }) => {
@@ -122,9 +124,19 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
   const [activeManagerId, setActiveManagerId] = useState(initialRoute.item === 'manager-details' ? initialRoute.leadId : '');
   const [expandedAdminManagerId, setExpandedAdminManagerId] = useState('');
   const [adminAssignmentManagerIds, setAdminAssignmentManagerIds] = useState<Record<string, string>>({});
-  const [ownerAiMsgs, setOwnerAiMsgs] = useState<{ from: 'ai' | 'user'; text: string; time: string }[]>([
-    { from: 'ai', text: 'Hello Owner! Main aapka Business Owner AI Assistant hoon. Aap mujhse company ke revenue, pipeline, workforce, admins, managers, ya governance ke baare mein pooch sakte hain.', time: 'Now' }
-  ]);
+  const [ownerAiMsgs, setOwnerAiMsgs] = useState<{ from: 'ai' | 'user'; text: string; time: string }[]>(() => {
+    try {
+      const saved = localStorage.getItem('owner_ai_chat_history');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch { /* ignore */ }
+    return [{ from: 'ai', text: 'Hello Owner! Main aapka Business Owner AI Assistant hoon. Aap mujhse company ke revenue, pipeline, workforce, admins, managers, ya governance ke baare mein pooch sakte hain.', time: 'Now' }];
+  });
+  useEffect(() => {
+    try { localStorage.setItem('owner_ai_chat_history', JSON.stringify(ownerAiMsgs.slice(-100))); } catch { /* ignore */ }
+  }, [ownerAiMsgs]);
   const [ownerAiInput, setOwnerAiInput] = useState('');
   const [ownerAiBusy, setOwnerAiBusy] = useState(false);
   const [ownerVoiceActive, setOwnerVoiceActive] = useState(false);
@@ -1984,10 +1996,10 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
             <section style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid #C7D2FE', boxShadow: '0 14px 34px rgba(49,46,129,0.10)', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 150px)', minHeight: '540px' }}>
               <div style={{ padding: '16px 22px', background: 'linear-gradient(120deg, #1E1B4B 0%, #3730A3 58%, #4F46E5 100%)', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #F59E0B' }}>
                 <div>
-                  <div style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '-0.2px' }}>Ã¢Å“Â¨ Owner AI Support Assistant</div>
-                  <div style={{ fontSize: '11px', color: '#E0E7FF', fontWeight: 600 }}>Real-time Gemini AI Ã¢â‚¬Â¢ Revenue, Pipeline, Workforce & Governance</div>
+                  <div style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '-0.2px' }}>Owner AI Support Assistant</div>
+                  <div style={{ fontSize: '11px', color: '#E0E7FF', fontWeight: 600 }}>Real-time Gemini AI • Revenue, Pipeline, Workforce & Governance</div>
                 </div>
-                <span style={{ padding: '4px 12px', borderRadius: '999px', background: 'rgba(245,158,11,0.18)', border: '1px solid #F59E0B', color: '#FDE68A', fontSize: '11px', fontWeight: 800 }}>Ã¢â€”Â Live AI</span>
+                
               </div>
 
               <div style={{ flex: 1, padding: '18px 22px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', background: '#F8FAFC' }}>
@@ -2006,22 +2018,18 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
                 )}
               </div>
 
-              <div style={{ padding: '10px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {['Company won revenue aur pipeline?', 'Workforce aur managers status?', 'Pending approvals aur alerts?', 'Owner dashboard overview'].map((chip) => (
-                  <button key={chip} type="button" onClick={() => askOwnerAi(chip)} style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}>Ã¢Å“Â¨ {chip}</button>
-                ))}
-              </div>
+              {/* Quick prompt chips removed */}
 
-              <div style={{ padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <div style={{ padding: '10px 12px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', flexWrap: 'nowrap', gap: '6px', alignItems: 'center' }}>
                 <input
                   value={ownerAiInput}
                   onChange={(e) => setOwnerAiInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') sendOwnerAi(); }}
-                  placeholder="Ask AI anything about company revenue, pipeline, workforce, admins..."
-                  style={{ flex: 1, padding: '11px 14px', borderRadius: '12px', border: '1px solid #CBD5E1', fontSize: '13.5px', outline: 'none' }}
+                  placeholder="Ask AI anything..."
+                  style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', outline: 'none' }}
                 />
                 <button type="button" onClick={toggleOwnerVoice} style={{ padding: '11px 16px', borderRadius: '12px', border: 'none', background: ownerVoiceActive ? '#DC2626' : '#F59E0B', color: ownerVoiceActive ? '#FFFFFF' : '#1E293B', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
-                  {ownerVoiceActive ? 'Ã°Å¸â€ºâ€˜ Listening...' : 'Ã°Å¸Å½Â¤ Voice Call'}
+                  {ownerVoiceActive ? 'Listening...' : 'Voice Call'}
                 </button>
                 <button type="button" onClick={sendOwnerAi} disabled={ownerAiBusy} style={{ padding: '11px 20px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg, #312E81 0%, #4F46E5 100%)', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
                   Send

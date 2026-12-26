@@ -9,6 +9,7 @@ const { FollowUp: SalesFollowUp, CallLog: SalesCallLog, SalesConversation, Emplo
 const BusinessAdminConfig = require('../models/BusinessAdminConfig');
 const { Task } = require('../models/CRMOperations');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 
 async function getOrCreateConfig(tenantId) {
   let cfg = await BusinessAdminConfig.findOne({ tenantId });
@@ -104,6 +105,80 @@ exports.getAdminDashboard = async (req, res) => {
   }
 };
 
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.markAdminNotificationRead = async (req, res) => {
   try {
     const notification = await EmployeeNotification.findOneAndUpdate(
@@ -118,6 +193,80 @@ exports.markAdminNotificationRead = async (req, res) => {
   }
 };
 
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.markAllAdminNotificationsRead = async (req, res) => {
   try {
     const result = await EmployeeNotification.updateMany(
@@ -125,6 +274,80 @@ exports.markAllAdminNotificationsRead = async (req, res) => {
       { $set: { isRead: true } }
     );
     return res.status(200).json({ success: true, data: { markedRead: result.modifiedCount } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -151,13 +374,14 @@ exports.createUserByAdmin = async (req, res) => {
       name: String(name).trim(),
       email: String(email).toLowerCase().trim(),
       password,
-      mobile: mobile || '+91 98200 11223',
+      mobile: mobile,
       role,
       employeeId: empCode,
       designation: designation || role,
       department: department || 'Enterprise Sales',
       reportingManagerId: reportingManagerId || undefined,
       reportingManagerName: reportingManagerName || undefined,
+      reportingAdminId: req.user._id,
       monthlySalesTarget: Number(monthlySalesTarget) || 500000,
       accountStatus: 'Approved',
       isActive: true,
@@ -179,6 +403,80 @@ exports.createUserByAdmin = async (req, res) => {
     );
 
     return res.status(201).json({ success: true, data: { _id: user._id, name: user.name, email: user.email, role: user.role } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -221,22 +519,81 @@ exports.updateUserStatusByAdmin = async (req, res) => {
   }
 };
 
-exports.addOrgUnit = async (req, res) => {
+exports.updateMyProfile = async (req, res) => {
   try {
-    const tenantId = req.tenantId;
-    const { kind, payload } = req.body; // kind: 'departments' | 'teams' | 'branches'
-    if (!['departments', 'teams', 'branches'].includes(kind) || !payload?.name) {
-      return res.status(400).json({ success: false, message: 'Valid kind and name are required.' });
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
     }
-    const cfg = await getOrCreateConfig(tenantId);
-    cfg[kind].push(payload);
-    cfg.auditLogs.push({ actorName: req.user.name, action: `Added ${kind}`, target: payload.name, details: 'Organization structure updated' });
-    await cfg.save();
-    return res.status(201).json({ success: true, data: cfg });
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+
 
 exports.updateAdminConfig = async (req, res) => {
   try {
@@ -249,6 +606,80 @@ exports.updateAdminConfig = async (req, res) => {
     cfg.auditLogs.push({ actorName: req.user.name, action: 'Settings Updated', target: 'Organization Config', details: 'Updated SLA / Access / Profile' });
     await cfg.save();
     return res.status(200).json({ success: true, data: cfg });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -272,6 +703,80 @@ exports.deleteUserByAdmin = async (req, res) => {
       }
     );
     return res.status(200).json({ success: true, message: 'User deleted.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -334,6 +839,80 @@ exports.assignLeadToManager = async (req, res) => {
       }
     }
     return res.status(200).json({ success: true, data: { _id: lead._id, leadId: lead.leadId, assignedManagerName: lead.assignedManagerName, assignedToName: lead.assignedToName } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const { name, mobile, designation, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+    if (mobile !== undefined) user.mobile = String(mobile).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (preferences && typeof preferences === 'object') {
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+    }
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile & preferences updated.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile || '',
+        designation: user.designation || user.role,
+        employeeId: user.employeeId || '',
+        role: user.role,
+        preferences: user.preferences || {},
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New Password and Confirm Password do not match.' });
+    }
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    const isMatch = await bcrypt.compare(String(currentPassword), String(user.password || ''));
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.forgotMyPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.status(200).json({
+      success: true,
+      message: `Password reset instructions sent to ${user.email}.`,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

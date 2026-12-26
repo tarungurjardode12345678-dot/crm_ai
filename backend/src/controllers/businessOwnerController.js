@@ -1159,9 +1159,21 @@ exports.sendCredentialsEmail = async (req, res) => {
     });
     await transporter.sendMail({
       from: `"${companyName || 'CRM Portal'}" <${user}>`,
+      replyTo: user,
       to: email,
-      subject: `Your ${role || 'CRM'} Account Credentials — ${companyName || 'Company'}`,
-      text: `Hello ${name || 'Team Member'},\n\nYour ${role || 'CRM'} account has been created.\n\nLogin Email: ${email}\nPassword: ${password}\n${masterKey ? `Company Master Key: ${masterKey}\n` : ''}\nPlease sign in and change your password if needed.`,
+      headers: { 'X-Priority': '3', 'X-Mailer': 'CRM Portal' },
+      subject: `Welcome to ${companyName || 'Company'} — Your ${role || 'CRM'} Account Details`,
+      text: `Hello ${name || 'Team Member'},\n\nYour ${role || 'CRM'} workspace account has been activated.\n\nSign-in Email: ${email}\nAccess Passcode: ${password}\n${masterKey ? `Company Key: ${masterKey}\n` : ''}\nYou can sign in anytime and update your passcode from Settings.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
+        <h2 style="color:#1e1b4b;margin-top:0;">Welcome to ${companyName || 'CRM Portal'}</h2>
+        <p style="color:#334155;">Hello <strong>${name || 'Team Member'}</strong>, your <strong>${role || 'CRM'}</strong> workspace account is ready.</p>
+        <div style="background:#f8fafc;padding:14px;border-radius:8px;border:1px solid #cbd5e1;margin:14px 0;">
+          <p style="margin:4px 0;"><strong>Sign-in Email:</strong> ${email}</p>
+          <p style="margin:4px 0;"><strong>Access Passcode:</strong> ${password}</p>
+          ${masterKey ? `<p style="margin:4px 0;"><strong>Company Key:</strong> ${masterKey}</p>` : ''}
+        </div>
+        <p style="color:#64748b;font-size:12px;">You can sign in anytime and update your passcode from Settings.</p>
+      </div>`,
     });
     res.json({ success: true, message: `Credentials email sent to ${email}.` });
   } catch (err) {

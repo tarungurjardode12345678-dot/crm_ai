@@ -21,11 +21,6 @@ const {
   deleteTicket,
   createMeeting,
   respondMeeting,
-  createDocument,
-  listDocuments,
-  getDocument,
-  respondDocument,
-  deleteDocument,
   createContract,
   respondContract,
   deleteContract
@@ -66,12 +61,6 @@ router.delete('/tickets/:id', deleteTicket);
 router.post('/meetings', createMeeting);
 router.post('/meetings/:id/respond', respondMeeting);
 
-// Document Repository / DMS Vault
-router.get('/documents', listDocuments);
-router.get('/documents/:id', getDocument);
-router.post('/documents', createDocument);
-router.post('/documents/:id/action', respondDocument);
-router.delete('/documents/:id', deleteDocument);
 
 // Master Legal Contracts, MSAs, NDAs & SLAs (CLM)
 router.post('/contracts', createContract);

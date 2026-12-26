@@ -189,7 +189,7 @@ exports.login = async (req, res) => {
     // ab ye logi ke bad ik ik chij 
     User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }).exec();
     if (['Admin', 'Business Admin'].includes(user.role)) {
-      PlatformAuditLog.create({ actor: user._id, actorName: user.name, actorEmail: user.email, action: 'team.admin_login', targetType: 'User', targetId: String(user._id), targetLabel: user.email, tenantId: user.tenantId, reason: 'Admin signed in successfully', details: {}, source: 'Authentication' }).catch(() => {});
+      PlatformAuditLog.create({ actor: user._id, actorName: user.name, actorEmail: user.email, action: 'team.admin_login', targetType: 'User', targetId: String(user._id), targetLabel: user.email, tenantId: user.tenantId, reason: 'Admin signed in successfully', details: {}, source: 'Authentication' }).catch(() => { });
     }
 
     const token = signToken(user);

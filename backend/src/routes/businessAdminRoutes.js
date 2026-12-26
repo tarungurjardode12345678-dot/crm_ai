@@ -9,9 +9,13 @@ const {
   assignLeadToManager,
   markAdminNotificationRead,
   markAllAdminNotificationsRead,
-  addOrgUnit,
+
   updateAdminConfig,
+  updateMyProfile,
+  changeMyPassword,
+  forgotMyPassword,
 } = require('../controllers/businessAdminController');
+const { sendCredentialsEmail } = require('../controllers/businessOwnerController');
 
 router.use(protect, authorize('Admin', 'Business Admin', 'Owner', 'Super Admin'));
 
@@ -22,7 +26,11 @@ router.delete('/users/:userId', deleteUserByAdmin);
 router.patch('/leads/:leadId/assign-manager', assignLeadToManager);
 router.patch('/notifications/read-all', markAllAdminNotificationsRead);
 router.patch('/notifications/:notificationId/read', markAdminNotificationRead);
-router.post('/org-structure', addOrgUnit);
+
 router.put('/config', updateAdminConfig);
+router.put('/my-profile', updateMyProfile);
+router.post('/change-password', changeMyPassword);
+router.post('/forgot-password', forgotMyPassword);
+router.post('/send-credentials-email', sendCredentialsEmail);
 
 module.exports = router;
