@@ -1554,7 +1554,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
       <aside className={`owner-sidebar ${mobileNavOpen ? 'open' : ''}`} style={{ width: '272px', flexShrink: 0, background: 'linear-gradient(180deg, #FFFFFF 0%, #EEF2FF 100%)', borderRight: '1px solid #C7D2FE', display: 'flex', flexDirection: 'column', height: '100vh' }}>
         <div style={{ padding: '18px 16px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: 'linear-gradient(135deg, #312E81 0%, #4F46E5 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Crown size={20} color="#FDE68A" />
+            {tenant?.logo ? <img src={tenant.logo} alt="Company Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '11px' }} /> : <Crown size={20} color="#FDE68A" />}
           </div>
           <div>
             <div style={{ fontWeight: 900, fontSize: '14.5px', color: '#1E1B4B' }}>Business Owner</div>

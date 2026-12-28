@@ -57,6 +57,16 @@ router.patch('/admins/:userId', updateAdminByOwner);
 router.patch('/staff/:userId', updateStaffByOwner);
 router.delete('/staff/:userId', deleteStaffByOwner);
 router.put('/company', updateCompanyByOwner);
+router.put('/company-logo', async (req, res) => {
+  try {
+    const Tenant = require('../models/Tenant');
+    const logo = String(req.body?.logo || '').trim();
+    const tenant = await Tenant.findByIdAndUpdate(req.user.tenantId, { logo }, { new: true });
+    return res.status(200).json({ success: true, message: 'Company logo updated.', data: { logo: tenant?.logo || '' } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
 router.patch('/settings', updateOwnerSettings);
 router.post('/sales-records', createOwnerSalesRecord);
 router.patch('/sales-records/:recordId', updateOwnerSalesRecord);

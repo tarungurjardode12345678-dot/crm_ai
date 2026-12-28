@@ -185,6 +185,7 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
 
       {/* 1. MY PROFILE */}
       {tab === 'profile' && (
+        <>
         <section style={cardStyle}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', paddingBottom: '18px', marginBottom: '18px', borderBottom: '1px solid #E2E8F0' }}>
             <div style={{ width: '64px', height: '64px', borderRadius: '16px', background: 'linear-gradient(135deg, #312E81, #4F46E5)', color: '#FDE68A', display: 'grid', placeItems: 'center', fontSize: '24px', fontWeight: 900 }}>
@@ -211,6 +212,56 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
             <button type="button" disabled={saving} onClick={handleSaveProfile} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#312E81', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Save size={14} /> {saving ? 'Saving...' : 'Save Profile'}</button>
           </div>
         </section>
+
+        <section style={{ ...cardStyle, marginTop: '16px' }}>
+          <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>Company Logo (Organization-wide)</h3>
+          <p style={{ margin: '0 0 14px', fontSize: '12.5px', color: '#64748B' }}>Upload or paste your company logo. It will appear on the dashboard of all Admins, Managers, and Sales Executives in your company.</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const img = new Image();
+                  img.onload = async () => {
+                    const canvas = document.createElement('canvas');
+                    const max = 160;
+                    const scale = Math.min(1, max / Math.max(img.width, img.height));
+                    canvas.width = Math.max(1, Math.round(img.width * scale));
+                    canvas.height = Math.max(1, Math.round(img.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/png');
+                    try {
+                      setSaving(true);
+                      const r = await fetch(`${apiBaseUrl}/api/business-owner/company-logo`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({ logo: dataUrl }),
+                      });
+                      const d = await r.json().catch(() => ({}));
+                      if (!r.ok || !d.success) throw new Error(d.message || 'Failed to save logo');
+                      setProfile((p: any) => ({ ...p, companyLogoPreview: dataUrl }));
+                      onSaved('Company logo updated for your organization! Refreshing...');
+                      setTimeout(() => window.location.reload(), 400);
+                    } catch (err: any) {
+                      onError(err?.message || 'Could not update company logo');
+                    } finally {
+                      setSaving(false);
+                    }
+                  };
+                  img.src = String(reader.result || '');
+                };
+                reader.readAsDataURL(file);
+              }}
+              style={{ fontSize: '12.5px' }}
+            />
+          </div>
+        </section>
+        </>
       )}
 
       {/* 2. ACCOUNT PREFERENCES */}

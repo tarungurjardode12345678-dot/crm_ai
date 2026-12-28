@@ -18,6 +18,7 @@ const tenantSchema = new mongoose.Schema(
     officialEmail: { type: String, trim: true },
     officialMobile: { type: String, trim: true },
     website: { type: String, trim: true },
+    logo: { type: String, default: '' },
     plan: { type: String, enum: ['starter', 'professional', 'enterprise'], default: 'enterprise' },
     status: { type: String, enum: ['active', 'suspended', 'cancelled'], default: 'active' },
     settings: {

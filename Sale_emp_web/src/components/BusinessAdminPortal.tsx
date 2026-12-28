@@ -692,7 +692,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         <div style={{ padding: '18px 16px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(13, 148, 136, 0.28)' }}>
-              <ShieldCheck size={20} color="#FFF" />
+              {data?.tenant?.logo ? <img src={data.tenant.logo} alt="Company Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '11px' }} /> : <ShieldCheck size={20} color="#FFF" />}
             </div>
             <div>
               <div style={{ fontWeight: 900, fontSize: '14.5px', color: '#0F172A' }}>Business Admin</div>
