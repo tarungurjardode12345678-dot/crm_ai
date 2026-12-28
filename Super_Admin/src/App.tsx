@@ -43,7 +43,17 @@ function downloadCsv(rows: Row[], filename: string) {
 export default function App() {
   const [token, setToken] = useState(sessionStorage.getItem('platformToken'));
   const [user, setUser] = useState<Row | null>(null);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState(() => (typeof window !== 'undefined' ? window.location.pathname.replace(/^\/+/, '').split('/')[0] || 'dashboard' : 'dashboard'));
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const target = `/${page}`;
+    if (window.location.pathname !== target) window.history.pushState({}, '', target);
+  }, [page]);
+  useEffect(() => {
+    const onPop = () => setPage(window.location.pathname.replace(/^\/+/, '').split('/')[0] || 'dashboard');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ 'Platform overview': true, 'Revenue & plans': true, Operations: true, 'Security & control': true });
   const [mobileNav, setMobileNav] = useState(false);
   const [largeText, setLargeText] = useState(localStorage.getItem('platformLargeText') === 'true');
