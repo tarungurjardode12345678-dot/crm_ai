@@ -34,6 +34,7 @@ export interface SalesEmployeeProfile {
   permissions: string[];
   organizationName: string;
   organizationId: string;
+  organizationLogo?: string;
   tenantId: string;
 }
 

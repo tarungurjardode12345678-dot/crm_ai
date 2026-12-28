@@ -25,8 +25,8 @@ const logAction = async (req, { action, targetType, targetId, targetLabel, tenan
 });
 const safeTenant = (tenant) => {
   if (!tenant) return null;
-  const { _id, name, slug, industry, country, plan, status, createdAt } = tenant;
-  return { _id, name, slug, industry, country, plan, status, createdAt };
+  const { _id, name, slug, logo, industry, country, plan, status, createdAt } = tenant;
+  return { _id, name, slug, logo: logo || '', industry, country, plan, status, createdAt };
 };
 const pagination = (page, limit, total) => ({ page, limit, total, pages: Math.ceil(total / limit) });
 

@@ -261,11 +261,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       style={
         cardLayout
           ? {
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: '6px',
-              width: '100%',
-            }
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: '6px',
+            width: '100%',
+          }
           : { display: 'flex', flexWrap: 'wrap', gap: compact ? '5px' : '6px', alignItems: 'center' }
       }
     >

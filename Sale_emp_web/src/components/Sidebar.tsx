@@ -40,6 +40,7 @@ interface SidebarProps {
   };
   onQuickAddLead: () => void;
   onLogout: () => void;
+  companyLogo?: string;
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -70,6 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   counts,
   onQuickAddLead,
   onLogout,
+  companyLogo,
   isMobileOpen = false,
   onCloseMobile,
 }) => {
@@ -323,7 +325,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   boxShadow: '0 4px 10px rgba(62, 16, 62, 0.18)',
                 }}
               >
-                <Sparkles size={15} color="#FDE68A" />
+                {companyLogo ? <img src={companyLogo} alt="Company Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '9px' }} /> : <Sparkles size={15} color="#FDE68A" />}
               </div>
               <div style={{ fontSize: '14px', fontWeight: 900, color: '#3E103E', letterSpacing: '-0.2px' }}>
                 Sales Desk Pro

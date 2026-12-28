@@ -526,6 +526,7 @@ export function App() {
           counts={counts}
           onQuickAddLead={() => openQuickAction('lead')}
           onLogout={handleLogout}
+          companyLogo={dashboard.employee.organizationLogo}
         />
       </div>
 
@@ -543,6 +544,7 @@ export function App() {
             openQuickAction('lead');
           }}
           onLogout={handleLogout}
+          companyLogo={dashboard.employee.organizationLogo}
           isMobileOpen={isMobileMenuOpen}
           onCloseMobile={() => setIsMobileMenuOpen(false)}
         />

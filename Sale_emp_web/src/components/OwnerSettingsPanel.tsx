@@ -237,18 +237,17 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
                     const dataUrl = canvas.toDataURL('image/png');
                     try {
                       setSaving(true);
-                      const r = await fetch(`${apiBaseUrl}/api/business-owner/company-logo`, {
+                      const r = await fetch(`${apiBaseUrl}/business-owner/company-logo`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                         body: JSON.stringify({ logo: dataUrl }),
                       });
                       const d = await r.json().catch(() => ({}));
                       if (!r.ok || !d.success) throw new Error(d.message || 'Failed to save logo');
-                      setProfile((p: any) => ({ ...p, companyLogoPreview: dataUrl }));
-                      onSaved('Company logo updated for your organization! Refreshing...');
-                      setTimeout(() => window.location.reload(), 400);
+                      setBanner({ type: 'success', text: 'Company logo updated for your organization.' });
+                      await onSaved();
                     } catch (err: any) {
-                      onError(err?.message || 'Could not update company logo');
+                      setBanner({ type: 'error', text: err?.message || 'Could not update company logo.' });
                     } finally {
                       setSaving(false);
                     }

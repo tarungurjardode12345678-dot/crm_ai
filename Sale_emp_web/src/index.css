@@ -1669,6 +1669,841 @@ select {
   max-width: 100%;
 }
 
+/* Sales Manager overview: keep the identity and key actions tidy at every width. */
+.sales-manager-topbar {
+  min-width: 0;
+}
+.sales-manager-topbar-clean {
+  justify-content: flex-start;
+}
+.sales-manager-identity,
+.sales-manager-header-actions {
+  min-width: 0;
+}
+.sales-manager-welcome > div:first-child {
+  min-width: min(100%, 320px);
+}
+.sales-manager-pulse-actions > .sales-card {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .sales-manager-topbar {
+    padding: 12px 16px;
+    align-items: flex-start;
+    gap: 10px 14px;
+  }
+  .sales-manager-identity {
+    flex: 1 1 100%;
+  }
+  .sales-manager-header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .sales-manager-welcome {
+    align-items: flex-start !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .sales-manager-topbar {
+    padding: 10px 12px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+  }
+  .sales-manager-topbar-clean {
+    flex-direction: row;
+    align-items: center;
+    padding: 9px 12px;
+    min-height: 58px;
+  }
+  .sales-manager-identity {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .sales-manager-identity > div {
+    width: 100%;
+  }
+  .sales-manager-identity > div > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 7px;
+    font-size: 14px !important;
+    line-height: 1.3;
+  }
+  .sales-manager-identity img {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .sales-manager-role-chip,
+  .sales-manager-company-chip {
+    max-width: 100%;
+    font-size: 9px !important;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-designation {
+    margin: 3px 0 0 35px;
+    font-size: 10px !important;
+    line-height: 1.35;
+  }
+  .sales-manager-header-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 7px !important;
+  }
+  .sales-manager-header-actions button {
+    min-height: 34px;
+    padding: 7px 10px !important;
+    font-size: 10px !important;
+  }
+  .sales-manager-welcome {
+    display: flex !important;
+    flex-direction: column;
+    gap: 14px !important;
+    padding: 17px !important;
+    border-radius: 15px !important;
+  }
+  .sales-manager-welcome > div:first-child {
+    min-width: 0;
+    width: 100%;
+  }
+  .sales-manager-welcome h2 {
+    font-size: clamp(18px, 5.3vw, 22px) !important;
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-welcome > div:first-child > div:last-child {
+    font-size: 10px !important;
+    line-height: 1.5;
+  }
+  .sales-manager-welcome > div:nth-child(2) {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+  }
+  .sales-manager-welcome > div:nth-child(2) > * {
+    min-width: 0;
+    justify-content: center;
+  }
+  .sales-manager-welcome select {
+    width: 100%;
+    min-width: 0;
+  }
+  .sales-manager-pulse-actions > .sales-card {
+    align-items: flex-start !important;
+    padding: 11px !important;
+  }
+  .sales-manager-pulse-actions > .sales-card > div:last-child {
+    width: 100%;
+    gap: 6px !important;
+  }
+  .sales-manager-pulse-actions > .sales-card > div:last-child > span {
+    flex: 1 1 calc(50% - 6px);
+    text-align: center;
+    line-height: 1.35;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 380px) {
+  .sales-manager-welcome > div:nth-child(2) {
+    grid-template-columns: 1fr;
+  }
+  .sales-manager-welcome > div:nth-child(2) > * {
+    justify-content: flex-start;
+  }
+}
+
+/* Manager analytics: clear hierarchy, compact empty states, and usable filters. */
+.sales-manager-analytics-header > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.sales-manager-analytics-header h3 {
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.sales-manager-analytics-header > div:last-child {
+  min-width: 0;
+}
+.sales-manager-analytics-header .sales-input {
+  max-width: 100%;
+}
+.sales-manager-analytics-header .sales-btn-primary {
+  background: linear-gradient(135deg, #1E3A8A, #2563EB) !important;
+  box-shadow: 0 5px 14px rgba(30, 58, 138, .16);
+}
+.sales-manager-analytics-charts {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.sales-manager-analytics-charts > .sales-card {
+  min-width: 0;
+}
+.sales-manager-analytics-charts > .sales-card:first-child {
+  border-top-color: #D4AF37 !important;
+}
+.sales-manager-analytics-charts > .sales-card:last-child {
+  border-top-color: #0D9488 !important;
+}
+.sales-manager-analytics > .sales-hero-4 > .sales-kpi-card:nth-child(4) {
+  background: linear-gradient(135deg, #EFF6FF, #FFFFFF) !important;
+  border-color: #CFE2FF !important;
+  border-left-color: #1E3A8A !important;
+}
+.sales-manager-analytics > .sales-hero-4 > .sales-kpi-card:nth-child(4) > div {
+  color: #1E3A8A !important;
+}
+
+@media (max-width: 820px) {
+  .sales-manager-analytics-charts {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Lead Distribution controls and empty states */
+.sales-manager-lead-panel {
+  border-color: #DCE5F2 !important;
+}
+.sales-manager-lead-table.is-empty thead {
+  display: none !important;
+}
+.sales-manager-lead-table.is-empty tbody td[colspan] {
+  border: 0 !important;
+  background: #F8FAFC;
+  border-radius: 12px;
+}
+.sales-manager-lead-actions > select {
+  min-width: min(100%, 260px);
+}
+.sales-manager-lead-empty-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 180px;
+  padding: 24px 16px;
+  text-align: center;
+  background: #F8FAFC;
+  border: 1px dashed #CBD5E1;
+  border-radius: 12px;
+}
+.sales-manager-lead-empty-state button {
+  margin-top: 12px;
+  padding: 7px 12px;
+  border: 1px solid #BFDBFE;
+  border-radius: 8px;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sales-manager-lead-row-actions a,
+.sales-manager-lead-row-actions button {
+  min-height: 30px;
+}
+
+@media (max-width: 640px) {
+  .sales-manager-lead-panel {
+    padding: 13px !important;
+  }
+  .sales-manager-lead-actions {
+    width: 100%;
+  }
+  .sales-manager-lead-actions > select {
+    flex: 1 1 100%;
+    width: 100% !important;
+    min-width: 0;
+  }
+  .sales-manager-lead-actions > button {
+    flex: 1 1 140px;
+    min-height: 40px;
+  }
+  .sales-manager-lead-filters > input {
+    flex: 1 1 100% !important;
+    width: 100%;
+    max-width: none !important;
+  }
+  .sales-manager-lead-filters > div {
+    width: 100%;
+  }
+  .sales-manager-lead-filters > div > button {
+    flex: 1 1 auto;
+    min-height: 34px;
+  }
+  .sales-manager-lead-empty-state {
+    min-height: 150px;
+  }
+  .sales-manager-lead-row-actions {
+    width: 100% !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .sales-manager-analytics {
+    gap: 12px !important;
+  }
+  .sales-manager-analytics-header {
+    padding: 14px !important;
+    align-items: stretch !important;
+  }
+  .sales-manager-analytics-header > div:last-child {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sales-manager-analytics-header > div:last-child select {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .sales-manager-analytics-header > div:last-child button {
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .sales-manager-analytics-charts > .sales-card {
+    padding: 15px !important;
+  }
+  .sales-manager-analytics-charts > .sales-card > div {
+    min-height: 145px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .sales-manager-analytics-header > div:last-child {
+    grid-template-columns: 1fr;
+  }
+  .sales-manager-analytics-header > div:last-child button {
+    width: 100%;
+  }
+}
+
+/* Sales Manager portal shell and page layouts */
+.sales-manager-root {
+  width: 100%;
+  min-width: 0;
+}
+.sales-manager-sidebar {
+  width: 268px;
+  min-width: 268px;
+}
+.sales-manager-main {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0;
+}
+.sales-manager-content {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+}
+.sales-manager-menu-button {
+  display: none;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 10px;
+  color: #fff;
+  background: rgba(255,255,255,.1);
+}
+.sales-manager-sidebar-scrim {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .sales-manager-sidebar {
+    width: 238px;
+    min-width: 238px;
+  }
+  .sales-manager-content {
+    padding: 18px !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .sales-manager-root {
+    height: 100vh !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  .sales-manager-sidebar {
+    position: fixed !important;
+    z-index: 1001;
+    inset: 0 auto 0 0;
+    width: min(86vw, 300px) !important;
+    min-width: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    padding: 14px 12px !important;
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+    box-shadow: 18px 0 42px rgba(15,23,42,.24) !important;
+  }
+  .sales-manager-sidebar.is-open {
+    transform: translateX(0);
+  }
+  .sales-manager-sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    border: 0;
+    background: rgba(15,23,42,.46);
+    backdrop-filter: blur(2px);
+  }
+  .sales-manager-main {
+    width: 100%;
+    max-width: 100%;
+  }
+  .sales-manager-menu-button {
+    display: inline-flex;
+  }
+  .sales-manager-topbar-clean {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .sales-manager-identity {
+    flex: 1 1 0;
+  }
+  .sales-manager-content {
+    padding: 16px !important;
+    overflow-x: hidden !important;
+  }
+  .sales-manager-root main .sales-grid-2,
+  .sales-manager-root main .sales-charts-grid,
+  .sales-manager-root main .sales-inbox-grid {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  .sales-manager-root main [style*="minmax(320px"],
+  .sales-manager-root main [style*="minmax(340px"] {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .sales-manager-content {
+    padding: 13px 11px 24px !important;
+    gap: 12px !important;
+  }
+  .sales-manager-topbar-clean {
+    min-height: 58px;
+    padding: 8px 11px;
+    gap: 8px;
+  }
+  .sales-manager-identity {
+    flex: 1 1 0;
+    gap: 8px !important;
+  }
+  .sales-manager-identity > div {
+    min-width: 0;
+  }
+  .sales-manager-identity > div > div:first-child {
+    font-size: 13px !important;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-designation {
+    font-size: 9px !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-welcome {
+    padding: 15px !important;
+    gap: 12px !important;
+  }
+  .sales-manager-welcome > div:nth-child(2) {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+  .sales-manager-root main .sales-hero-4,
+  .sales-manager-root main .sales-kpi-grid-5 {
+    grid-template-columns: repeat(2, minmax(0,1fr)) !important;
+    gap: 9px !important;
+  }
+  .sales-manager-root main .sales-kpi-card {
+    min-width: 0;
+    padding: 12px !important;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-root main [style*="repeat(4,"] {
+    grid-template-columns: repeat(2, minmax(0,1fr)) !important;
+  }
+  .sales-manager-root main [style*="minmax(280px"],
+  .sales-manager-root main [style*="minmax(300px"],
+  .sales-manager-root main [style*="minmax(310px"] {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  .sales-manager-root main .sales-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 !important;
+    padding: 0 0 5px !important;
+  }
+  .sales-manager-root main .sales-table {
+    min-width: 620px;
+    width: max-content;
+  }
+  .sales-manager-root main .sales-table thead {
+    display: table-header-group !important;
+  }
+  .sales-manager-root main .sales-table tbody tr {
+    display: table-row !important;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .sales-manager-root main .sales-table tbody tr td {
+    display: table-cell !important;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+  .sales-manager-root main .sales-table tbody tr td::before {
+    content: none !important;
+  }
+  .sales-manager-root main button,
+  .sales-manager-root main select,
+  .sales-manager-root main input,
+  .sales-manager-root main textarea {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .sales-manager-content {
+    padding-inline: 9px !important;
+  }
+  .sales-manager-root main .sales-hero-4,
+  .sales-manager-root main .sales-kpi-grid-5 {
+    grid-template-columns: 1fr !important;
+  }
+  .sales-manager-welcome > div:nth-child(2) {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Keep manager KPI cards paired on every phone width, including compact phones. */
+@media (max-width: 640px) {
+  .sales-manager-root main [style*="minmax(190px"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+}
+
+.sales-manager-employee-detail-customer-list,
+.sales-manager-employee-lead-list {
+  display: grid;
+}
+.sales-manager-employee-customer-row,
+.sales-manager-employee-lead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid #E8EDF5;
+}
+.sales-manager-employee-lead-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.sales-manager-employee-lead-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 260px;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 800;
+}
+.sales-manager-employee-lead-status .sales-input {
+  min-width: 0;
+  width: 100%;
+  background: #FFFFFF;
+}
+
+@media (max-width: 640px) {
+  .sales-manager-employee-detail-modal {
+    max-height: calc(100dvh - 20px) !important;
+    border-radius: 14px !important;
+  }
+  .sales-manager-employee-detail-body {
+    max-height: calc(100dvh - 88px) !important;
+    padding: 12px !important;
+  }
+  .sales-manager-employee-detail-body > div:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .sales-manager-employee-lead-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .sales-manager-employee-lead-status {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .sales-manager-employee-customer-row {
+    align-items: flex-start;
+  }
+  .sales-manager-employee-detail-body > div:last-child {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .sales-manager-root main .sales-hero-4,
+  .sales-manager-root main .sales-kpi-grid-5,
+  .sales-manager-root main [style*="minmax(190px"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .sales-manager-root main .sales-kpi-card {
+    padding: 10px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .sales-manager-ai-panel {
+    width: 100%;
+    height: calc(100dvh - 92px) !important;
+    min-height: 360px !important;
+    border-radius: 14px !important;
+  }
+  .sales-manager-ai-header {
+    padding: 13px 15px !important;
+  }
+  .sales-manager-ai-header > div {
+    min-width: 0;
+  }
+  .sales-manager-ai-header > div > div {
+    min-width: 0;
+    font-size: 14px !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-ai-messages {
+    min-height: 0;
+    padding: 14px 12px !important;
+  }
+  .sales-manager-ai-messages > div > div {
+    max-width: 90% !important;
+    padding: 11px 12px !important;
+    font-size: 13px !important;
+  }
+  .sales-manager-ai-composer {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+    padding: 10px !important;
+    padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  }
+  .sales-manager-ai-input {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 13px !important;
+  }
+  .sales-manager-ai-voice,
+  .sales-manager-ai-send {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    justify-content: center;
+    padding: 9px 10px !important;
+    font-size: 12px;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .sales-manager-leaderboard {
+    padding: 14px !important;
+  }
+  .sales-manager-leaderboard .sales-table-wrap {
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table thead {
+    display: none !important;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody {
+    display: grid;
+    gap: 9px;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody tr {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 12px;
+    margin: 0 !important;
+    padding: 10px 12px;
+    border: 1px solid #DCE5F2 !important;
+    border-left: 3px solid #1E3A8A !important;
+    border-radius: 12px !important;
+    background: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(30,58,138,.05);
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody tr td {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    gap: 8px;
+    padding: 5px 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody tr td::before {
+    content: attr(data-label) !important;
+    flex: 0 0 auto;
+    color: #64748B;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody tr td:first-child {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-bottom: 8px !important;
+    border-bottom: 1px solid #E8EDF5 !important;
+    text-align: left;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody tr td:first-child::before {
+    display: none;
+  }
+  .sales-manager-root main .sales-manager-leaderboard-table tbody tr td:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* All manager tables become labelled data cards on narrow screens. */
+@media (max-width: 640px) {
+  .sales-manager-root main .sales-table-wrap {
+    width: 100%;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .sales-manager-root main table.sales-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .sales-manager-root main table.sales-table thead {
+    display: none !important;
+  }
+  .sales-manager-root main table.sales-table tbody {
+    display: grid !important;
+    gap: 9px;
+  }
+  .sales-manager-root main table.sales-table tbody tr {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 12px;
+    margin: 0 !important;
+    padding: 10px 12px;
+    border: 1px solid #DCE5F2 !important;
+    border-left: 3px solid #1E3A8A !important;
+    border-radius: 12px !important;
+    background: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(30,58,138,.05);
+  }
+  .sales-manager-root main table.sales-table tbody tr td {
+    display: flex !important;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-width: 0;
+    gap: 8px;
+    padding: 6px 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .sales-manager-root main table.sales-table tbody tr td::before {
+    content: attr(data-label) !important;
+    flex: 0 0 auto;
+    max-width: 45%;
+    color: #64748B;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .sales-manager-root main table.sales-table tbody tr td:first-child {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-bottom: 8px !important;
+    border-bottom: 1px solid #E8EDF5 !important;
+    text-align: left;
+  }
+  .sales-manager-root main table.sales-table tbody tr td:first-child::before {
+    display: none;
+  }
+  .sales-manager-root main table.sales-table tbody tr td:last-child {
+    grid-column: 1 / -1;
+  }
+  .sales-manager-root main table.sales-table tbody tr td[colspan] {
+    grid-column: 1 / -1;
+    display: block !important;
+  }
+  .sales-manager-root main table.sales-table tbody tr td > div {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .sales-manager-root main table.sales-table tbody tr td button {
+    flex: 0 1 auto;
+    width: auto;
+  }
+}
+
+/* Team & Targets: keep every employee field readable on narrow screens. */
+@media (max-width: 640px) {
+  .sales-manager-root main table.sales-manager-team-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 3px 0;
+  }
+  .sales-manager-root main table.sales-manager-team-table tbody tr td {
+    grid-column: 1 / -1;
+    width: 100%;
+    text-align: left;
+  }
+  .sales-manager-root main table.sales-manager-team-table tbody tr td::before {
+    max-width: 42%;
+  }
+  .sales-manager-root main table.sales-manager-team-table tbody tr td:last-child > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+  }
+  .sales-manager-root main table.sales-manager-team-table tbody tr td:last-child button {
+    flex: 1 1 120px;
+    min-height: 36px;
+    white-space: normal;
+  }
+}
+
 /* === Business Owner Portal: Sleek Dark Navy Sidebar & Premium Polish === */
 .owner-sidebar {
   background: linear-gradient(180deg, #131831 0%, #171c37 65%, #12162f 100%) !important;

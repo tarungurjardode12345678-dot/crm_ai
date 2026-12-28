@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, AlertCircle, ArrowDownToLine, ArrowRight, BadgeCheck, Building2, Check, ChevronDown, CircleHelp, CreditCard, Crown, Database, Eye, EyeOff, FileClock, Gauge, Globe2, Headphones, LayoutDashboard, LockKeyhole, LogOut, Menu, Plus, Search, Settings, Shield, ShieldCheck, SlidersHorizontal, Sparkles, Users, X, Zap } from 'lucide-react';
+import { Activity, AlertCircle, ArrowDownToLine, ArrowRight, BadgeCheck, Building2, Check, ChevronDown, CircleHelp, CreditCard, Crown, Database, Eye, EyeOff, FileClock, Gauge, Globe2, Headphones, LayoutDashboard, LockKeyhole, LogOut, Menu, Mic, MicOff, Plus, Search, Send, Settings, Shield, ShieldCheck, SlidersHorizontal, Sparkles, Users, X, Zap } from 'lucide-react';
 
 const API = (import.meta.env.VITE_API_BASE_URL || 'https://crm-ai-blue.vercel.app/api/v1').replace(/\/$/, '');
 const LOCAL_PREVIEW_TOKEN = 'local-super-admin-preview';
@@ -8,10 +8,11 @@ type Row = Record<string, any>;
 const groups: { name: string; icon: React.ComponentType<{ size?: number }>; items: [string, string, React.ComponentType<{ size?: number }>] [] }[] = [
   { name: 'Platform overview', icon: Gauge, items: [['Dashboard', 'dashboard', LayoutDashboard], ['Organizations', 'organizations', Building2], ['Global users', 'users', Users], ['Business owners', 'owners', Crown]] },
   { name: 'Revenue & plans', icon: CreditCard, items: [['Plans & subscriptions', 'plans', Sparkles], ['Billing & payments', 'billing', CreditCard]] },
-  { name: 'Operations', icon: Activity, items: [['Support center', 'support', Headphones], ['AI Support', 'ai-support', Sparkles], ['Approval center', 'approvals', BadgeCheck], ['Platform roles', 'roles', ShieldCheck]] },
+  { name: 'Operations', icon: Activity, items: [['AI Support', 'ai-support', Sparkles], ['Approval center', 'approvals', BadgeCheck], ['Platform roles', 'roles', ShieldCheck]] },
   { name: 'Security & control', icon: Shield, items: [['Security center', 'security', LockKeyhole], ['Audit logs', 'audit', FileClock], ['Platform settings', 'settings', Settings]] },
 ];
 const future: string[] = [];
+const normalizePage = (path: string) => path === 'support' ? 'ai-support' : path || 'dashboard';
 
 async function request(path: string, options: RequestInit = {}) {
   const token = sessionStorage.getItem('platformToken');
@@ -43,14 +44,14 @@ function downloadCsv(rows: Row[], filename: string) {
 export default function App() {
   const [token, setToken] = useState(sessionStorage.getItem('platformToken'));
   const [user, setUser] = useState<Row | null>(null);
-  const [page, setPage] = useState(() => (typeof window !== 'undefined' ? window.location.pathname.replace(/^\/+/, '').split('/')[0] || 'dashboard' : 'dashboard'));
+  const [page, setPage] = useState(() => (typeof window !== 'undefined' ? normalizePage(window.location.pathname.replace(/^\/+/, '').split('/')[0]) : 'dashboard'));
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const target = `/${page}`;
     if (window.location.pathname !== target) window.history.pushState({}, '', target);
   }, [page]);
   useEffect(() => {
-    const onPop = () => setPage(window.location.pathname.replace(/^\/+/, '').split('/')[0] || 'dashboard');
+    const onPop = () => setPage(normalizePage(window.location.pathname.replace(/^\/+/, '').split('/')[0]));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -86,7 +87,6 @@ export default function App() {
       else if (page === 'approvals') result = await request(`/users?limit=100`);
       else if (page === 'plans') result = await request('/plans');
       else if (page === 'billing') { const [a, b] = await Promise.all([request(`/billing/invoices?${queryText}`), request(`/billing/payments?${queryText}`)]); result = { invoices: a, payments: b }; }
-      else if (page === 'support') result = await request(`/support/tickets?${queryText}`);
       else if (page === 'audit') result = await request(`/audit?${queryText}`);
       else if (page === 'settings') result = await request('/settings');
       else if (page === 'security') result = await request('/dashboard');
@@ -101,7 +101,7 @@ export default function App() {
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 3600); return () => window.clearTimeout(timer); }, [notice]);
   useEffect(() => { document.documentElement.classList.toggle('large-text', largeText); localStorage.setItem('platformLargeText', String(largeText)); }, [largeText]);
 
-  const openPage = (key: string) => { setPage(key); setQuery(''); setFilter('all'); setPageNum(1); setMobileNav(false); setData(null); };
+  const openPage = (key: string) => { setPage(normalizePage(key)); setQuery(''); setFilter('all'); setPageNum(1); setMobileNav(false); setData(null); };
   const login = async (email: string, password: string) => { const r = await request('/login', { method: 'POST', body: JSON.stringify({ email, password }) }); sessionStorage.setItem('platformToken', r.token); setToken(r.token); setUser(r.user); };
   const logout = () => { sessionStorage.removeItem('platformToken'); setToken(null); setUser(null); setData(null); };
   const mutate = async (path: string, method: string, body: Row) => {
@@ -111,7 +111,7 @@ export default function App() {
     catch (err) { setError(err instanceof Error ? err.message : 'Could not save changes.'); }
     finally { setBusy(false); }
   };
-  const titles: Row = { dashboard: 'Platform overview', organizations: 'Organization management', users: 'Global user management', owners: 'Business owner management', plans: 'Plans & subscriptions', billing: 'Billing & payments', support: 'Support center', 'ai-support': 'AI Support Assistant', approvals: 'Approval center', roles: 'Platform roles & permissions', security: 'Security center', audit: 'Audit logs', settings: 'Platform settings' };
+  const titles: Row = { dashboard: 'Platform overview', organizations: 'Organization management', users: 'Global user management', owners: 'Business owner management', plans: 'Plans & subscriptions', billing: 'Billing & payments', 'ai-support': 'AI Support Assistant', approvals: 'Approval center', roles: 'Platform roles & permissions', security: 'Security center', audit: 'Audit logs', settings: 'Platform settings' };
   const [saAiMsgs, setSaAiMsgs] = useState<{ from: 'ai' | 'user'; text: string; time: string }[]>([
     { from: 'ai', text: 'Hello Super Admin! Main aapka Platform AI Assistant hoon. Aap mujhse Organizations, Global Users, Business Owners, Plans, Billing, ya Support Tickets ke baare mein pooch sakte hain.', time: 'Now' }
   ]);
@@ -195,7 +195,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="heading-wrap"><button className="icon-button menu-toggle" aria-label="Open menu" onClick={() => setMobileNav(true)}><Menu size={20}/></button><div className="breadcrumbs">Control plane <ArrowRight size={12}/> <b>{titles[page]}</b></div></div><div className="top-actions"><div className="status-chip">{import.meta.env.DEV&&token===LOCAL_PREVIEW_TOKEN?'Local preview · sample data':<><i/> Secure admin session</>}</div><button className="font-toggle" aria-label={largeText?'Use standard text size':'Increase text size'} title={largeText?'Standard text size':'Increase text size'} onClick={()=>setLargeText(!largeText)}>{largeText?'A−':'A+'}</button><div className="top-avatar">{initials(user?.name)}</div></div></header>
       <div className="content">
-        {page !== 'dashboard' && <section className="hero-panel"><div className="hero-grid"/><div className="hero-copy"><div className="eyebrow-tag"><span className="hero-spark">✦</span> PLATFORM CONTROL PLANE</div><h2>{titles[page]}, <em>in focus.</em></h2><div className="hero-meta"><span><i/> Database connected</span><span><i/> Live CRM records</span></div></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><div className="hero-core"><Crown size={30}/></div><div className="hero-orbit-icon org-orbit"><Building2 size={17}/></div><div className="hero-orbit-icon user-orbit"><Users size={17}/></div><div className="hero-orbit-icon shield-orbit"><ShieldCheck size={17}/></div></div><div className="hero-badge"><span className="health-pulse"/> PLATFORM HEALTH <b>HEALTHY</b></div></section>}
+        {page !== 'dashboard' && <section className={`hero-panel${page === 'ai-support' ? ' superadmin-ai-hero' : page === 'users' || page === 'owners' ? ' superadmin-users-hero' : page === 'settings' ? ' superadmin-settings-hero' : ''}`}><div className="hero-grid"/><div className="hero-copy"><div className="eyebrow-tag"><span className="hero-spark">✦</span> PLATFORM CONTROL PLANE</div><h2>{titles[page]}, <em>in focus.</em></h2><div className="hero-meta"><span><i/> Database connected</span><span><i/> Live CRM records</span></div></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><div className="hero-core"><Crown size={30}/></div><div className="hero-orbit-icon org-orbit"><Building2 size={17}/></div><div className="hero-orbit-icon user-orbit"><Users size={17}/></div><div className="hero-orbit-icon shield-orbit"><ShieldCheck size={17}/></div></div><div className="hero-badge"><span className="health-pulse"/> PLATFORM HEALTH <b>HEALTHY</b></div></section>}
         {error && <div className="alert error-alert"><AlertCircle size={17}/><span>{error}</span><button onClick={() => setError('')}><X size={16}/></button></div>}
         {notice && <div className="alert success-alert"><Check size={16}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
         {busy && <div className="loading-line"><span/></div>}
@@ -206,7 +206,7 @@ export default function App() {
         {page === 'plans' && <Plans data={data?.data} />}
         {page === 'billing' && <Billing data={data} />}
         {page === 'ai-support' && (
-          <section style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', boxShadow: '0 14px 34px rgba(15,23,42,0.08)', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 140px)', minHeight: '540px' }}>
+          <section className="superadmin-ai-chat" style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', boxShadow: '0 14px 34px rgba(15,23,42,0.08)', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 140px)', minHeight: '540px' }}>
             <div style={{ padding: '16px 22px', background: 'linear-gradient(120deg, #0F172A 0%, #1E1B4B 60%, #312E81 100%)', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #F59E0B' }}>
               <div>
                 <div style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '-0.2px' }}>✨ Super Admin AI Support Assistant</div>
@@ -231,30 +231,24 @@ export default function App() {
               )}
             </div>
 
-            <div style={{ padding: '10px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {['Platform organizations & users?', 'Pending approvals & tickets?', 'Revenue & plans overview', 'Super Admin dashboard overview'].map((chip) => (
-                <button key={chip} type="button" onClick={() => askSaAi(chip)} style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#1E1B4B', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}>✨ {chip}</button>
-              ))}
-            </div>
-
-            <div style={{ padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <div className="superadmin-ai-composer" style={{ padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '10px', alignItems: 'center' }}>
               <input
+                className="superadmin-ai-input"
                 value={saAiInput}
                 onChange={(e) => setSaAiInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') sendSaAi(); }}
-                placeholder="Ask AI anything about organizations, global users, billing, approvals..."
+                placeholder="Ask AI about organizations, users, billing, or approvals..."
                 style={{ flex: 1, padding: '11px 14px', borderRadius: '12px', border: '1px solid #CBD5E1', fontSize: '13.5px', outline: 'none' }}
               />
-              <button type="button" onClick={toggleSaVoice} style={{ padding: '11px 16px', borderRadius: '12px', border: 'none', background: saVoiceActive ? '#DC2626' : '#F59E0B', color: saVoiceActive ? '#FFFFFF' : '#0F172A', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
-                {saVoiceActive ? '🛑 Listening...' : '🎤 Voice Call'}
+              <button className="superadmin-ai-voice" type="button" onClick={toggleSaVoice} aria-label={saVoiceActive ? 'Stop voice input' : 'Start voice input'} title={saVoiceActive ? 'Stop voice input' : 'Start voice input'} style={{ padding: '11px 16px', borderRadius: '12px', border: 'none', background: saVoiceActive ? '#DC2626' : '#F59E0B', color: saVoiceActive ? '#FFFFFF' : '#0F172A', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
+                {saVoiceActive ? <MicOff size={17} /> : <Mic size={17} />}<span>{saVoiceActive ? 'Listening...' : 'Voice input'}</span>
               </button>
-              <button type="button" onClick={sendSaAi} disabled={saAiBusy} style={{ padding: '11px 20px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%)', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
-                Send
+              <button className="superadmin-ai-send" type="button" onClick={sendSaAi} disabled={saAiBusy} aria-label="Send message" title="Send message" style={{ padding: '11px 20px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%)', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
+                <Send size={16} /><span>Send</span>
               </button>
             </div>
           </section>
         )}
-        {page === 'support' && <Tickets rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} pageNum={pageNum} setPageNum={setPageNum} onStatus={(row: Row) => { setSelected(row); setForm({ status: row.status }); setDialog('ticket-status'); }} onExport={() => downloadCsv(data?.data || [], 'platform-support-tickets.csv')} />}
         {page === 'audit' && <Audit rows={data?.data || []} pagination={data?.pagination} query={query} setQuery={setQuery} pageNum={pageNum} setPageNum={setPageNum} onExport={() => downloadCsv(data?.data || [], 'platform-audit-log.csv')} />}
         {page === 'settings' && <SettingsPage data={data?.data} onSave={(payload) => { setForm(payload); setDialog('settings'); }} />}
         {page === 'security' && <Security data={data?.data} />}
@@ -320,7 +314,24 @@ function Organizations(props:Row){
     ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
     <section className="panel data-panel">
     <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search name, slug, email…" value={props.query} onChange={(e)=>{props.setQuery(e.target.value);props.setPageNum(1)}}/></label><select value={planFilter} onChange={(e)=>setPlanFilter(e.target.value)}><option value="all">All plans</option><option value="starter">Starter</option><option value="professional">Professional</option><option value="enterprise">Enterprise</option></select><select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div>
-    <div className="table-wrap"><table><thead><tr><th>ORGANIZATION</th><th>OWNER</th><th>PLAN</th><th>USERS</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><button className="org-cell" onClick={()=>props.onOpen(r)}><span className="org-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.slug} · {r.country||'Country not set'}</small></span></button></td><td>{r.owner?<span className="owner-cell"><b>{r.owner.name}</b><small>{r.owner.email}</small></span>:<span className="muted">No owner profile</span>}</td><td><span className={`plan-pill ${r.plan}`}>{r.plan}</span></td><td><span className="workspace-pill">{r.userCount}</span></td><td><span className={`status-tag ${r.status}`}>{r.status}</span></td><td>{date(r.createdAt)}</td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>props.onOpen(r)}>View</button><button className="row-action" onClick={()=>props.onEdit(r)}>Manage</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No organizations match these filters."/>}</div>
+    <div className="organizations-mobile-list">
+      {filteredRows.map((r:Row)=><article className="organization-mobile-card" key={r._id}>
+        <button className="organization-mobile-main" onClick={()=>props.onOpen(r)}>
+          <span className="org-avatar">{initials(r.name)}{r.logo&&<img className="org-logo-image" src={r.logo} alt="" onError={(event)=>{event.currentTarget.style.display='none'}}/>}</span>
+          <span className="organization-mobile-title"><b>{r.name}</b><small>{r.slug} · {r.country||'Country not set'}</small></span>
+          <span className={`status-tag ${r.status}`}>{r.status}</span>
+        </button>
+        <div className="organization-mobile-details">
+          <div><small>OWNER</small><b>{r.owner?.name || 'No owner profile'}</b>{r.owner?.email&&<span>{r.owner.email}</span>}</div>
+          <div><small>PLAN</small><b className={`plan-pill ${r.plan}`}>{r.plan}</b></div>
+          <div><small>USERS</small><b>{r.userCount}</b></div>
+          <div><small>CREATED</small><b>{date(r.createdAt)}</b></div>
+        </div>
+        <div className="organization-mobile-actions"><button className="row-action view-btn" onClick={()=>props.onOpen(r)}>View organization</button><button className="row-action" onClick={()=>props.onEdit(r)}>Manage</button></div>
+      </article>)}
+      {!filteredRows.length&&<div className="organization-mobile-empty">No organizations match these filters.</div>}
+    </div>
+    <div className="table-wrap organizations-desktop-table"><table><thead><tr><th>ORGANIZATION</th><th>OWNER</th><th>PLAN</th><th>USERS</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><button className="org-cell" onClick={()=>props.onOpen(r)}><span className="org-avatar">{initials(r.name)}{r.logo&&<img className="org-logo-image" src={r.logo} alt="" onError={(event)=>{event.currentTarget.style.display='none'}}/>}</span><span><b>{r.name}</b><small>{r.slug} · {r.country||'Country not set'}</small></span></button></td><td>{r.owner?<span className="owner-cell"><b>{r.owner.name}</b><small>{r.owner.email}</small></span>:<span className="muted">No owner profile</span>}</td><td><span className={`plan-pill ${r.plan}`}>{r.plan}</span></td><td><span className="workspace-pill">{r.userCount}</span></td><td><span className={`status-tag ${r.status}`}>{r.status}</span></td><td>{date(r.createdAt)}</td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>props.onOpen(r)}>View</button><button className="row-action" onClick={()=>props.onEdit(r)}>Manage</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No organizations match these filters."/>}</div>
     <Pagination {...props}/>
   </section></>;
 }
@@ -375,7 +386,26 @@ function UsersPage(props:Row){
     ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
     <section className="panel data-panel">
     <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder={props.ownerMode?"Search owner name or email…":"Search name, email or role…"} value={props.query} onChange={(e)=>{props.setQuery(e.target.value);props.setPageNum(1)}}/></label>{!props.ownerMode && <select value={roleFilter} onChange={(e)=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="Owner">Owner</option><option value="Admin">Admin</option><option value="Sales Manager">Sales Manager</option><option value="Sales Executive">Sales Executive</option></select>}<select value={props.filter} onChange={(e)=>props.setFilter(e.target.value)}><option value="all">All access states</option><option value="active">Active</option><option value="inactive">Inactive</option></select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button>{props.ownerMode && <button className="button primary" onClick={()=>{setCreateErr('');setCreateOpen(true);}}>+ Create Owner</button>}</div>
-    <div className="table-wrap"><table><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>WORKSPACE</th><th>LAST SIGN IN</th><th>ACCESS</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="person-cell"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email}</small></span></span></td><td><span className={roleBadgeClass(r.role)}>{r.role}</span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.lastLogin)}</td><td><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive? r.accountStatus:'Suspended'}</span></td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setSelectedUser(r)}>View</button><button className={`row-action ${r.isActive?'suspend-btn':'activate-btn'}`} onClick={()=>props.onStatus(r)}>{r.isActive?'Suspend':'Activate'}</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No accounts match these filters."/>}</div>
+    <div className="users-mobile-list">
+      {filteredRows.map((r:Row)=><article className="user-mobile-card" key={r._id}>
+        <div className="user-mobile-head">
+          <span className="person-avatar">{initials(r.name)}</span>
+          <span className="user-mobile-identity"><b>{r.name}</b><small>{r.email}</small></span>
+          <span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive?r.accountStatus:'Suspended'}</span>
+        </div>
+        <div className="user-mobile-details">
+          <div><small>ROLE</small><span className={roleBadgeClass(r.role)}>{r.role}</span></div>
+          <div><small>WORKSPACE</small><b>{r.tenantId?.name||'—'}</b></div>
+          <div><small>LAST SIGN IN</small><b>{date(r.lastLogin)}</b></div>
+        </div>
+        <div className="user-mobile-actions">
+          <button className="row-action view-btn" onClick={()=>setSelectedUser(r)}>View account</button>
+          <button className={`row-action ${r.isActive?'suspend-btn':'activate-btn'}`} onClick={()=>props.onStatus(r)}>{r.isActive?'Suspend':'Activate'}</button>
+        </div>
+      </article>)}
+      {!filteredRows.length&&<div className="user-mobile-empty">No accounts match these filters.</div>}
+    </div>
+    <div className="table-wrap users-desktop-table"><table><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>WORKSPACE</th><th>LAST SIGN IN</th><th>ACCESS</th><th>ACTIONS</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="person-cell"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email}</small></span></span></td><td><span className={roleBadgeClass(r.role)}>{r.role}</span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.lastLogin)}</td><td><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive? r.accountStatus:'Suspended'}</span></td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setSelectedUser(r)}>View</button><button className={`row-action ${r.isActive?'suspend-btn':'activate-btn'}`} onClick={()=>props.onStatus(r)}>{r.isActive?'Suspend':'Activate'}</button></td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No accounts match these filters."/>}</div>
     <Pagination {...props}/>
     {selectedUser && <div className="modal-backdrop" onClick={()=>setSelectedUser(null)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>ACCOUNT PROFILE</small><h3>{selectedUser.name}</h3></div><button className="icon-btn" onClick={()=>setSelectedUser(null)}><X size={18}/></button></div><div className="user-modal-body"><div className="user-modal-grid"><div><span>Email</span><b>{selectedUser.email}</b></div><div><span>Role</span><b>{selectedUser.role}</b></div><div><span>Workspace</span><b>{selectedUser.tenantId?.name||'—'}</b></div><div><span>Status</span><b>{selectedUser.isActive?selectedUser.accountStatus:'Suspended'}</b></div><div><span>Last Sign In</span><b>{date(selectedUser.lastLogin)}</b></div><div><span>Account ID</span><b>{selectedUser._id}</b></div></div><div className="user-modal-actions"><button className={`button ${selectedUser.isActive?'danger':'primary'}`} onClick={()=>{props.onStatus(selectedUser);setSelectedUser(null);}}>{selectedUser.isActive?'Suspend Account':'Activate Account'}</button></div></div></div></div>}
     {createOpen && <div className="modal-backdrop" onClick={()=>setCreateOpen(false)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>NEW BUSINESS OWNER</small><h3>Create Owner Account</h3></div><button className="icon-btn" onClick={()=>setCreateOpen(false)}><X size={18}/></button></div><form className="user-modal-body" onSubmit={handleCreateOwner}>{createErr && <div className="banner error" style={{marginBottom:14}}>{createErr}</div>}<div className="form-grid"><label className="field">Full Name<input required value={ownerForm.adminName} onChange={(e)=>setOwnerForm({...ownerForm,adminName:e.target.value})} placeholder="e.g. Rahul Sharma"/></label><label className="field">Work Email<input type="email" required value={ownerForm.email} onChange={(e)=>setOwnerForm({...ownerForm,email:e.target.value})} placeholder="owner@company.com"/></label><label className="field">Password<input type="password" required minLength={6} value={ownerForm.password} onChange={(e)=>setOwnerForm({...ownerForm,password:e.target.value})} placeholder="Min 6 characters"/></label><label className="field">Mobile Number<input value={ownerForm.mobile} onChange={(e)=>setOwnerForm({...ownerForm,mobile:e.target.value})} placeholder="+91 98765 43210"/></label><label className="field">Company / Organization Name<input required value={ownerForm.tenantName} onChange={(e)=>setOwnerForm({...ownerForm,tenantName:e.target.value})} placeholder="e.g. Acme Pvt Ltd"/></label><label className="field">Workspace Slug<input value={ownerForm.slug} onChange={(e)=>setOwnerForm({...ownerForm,slug:e.target.value})} placeholder="auto-generated if empty"/></label></div><div className="user-modal-actions" style={{marginTop:18,gap:10}}><button type="button" className="button ghost" onClick={()=>setCreateOpen(false)}>Cancel</button><button type="submit" className="button primary" disabled={creating}>{creating?'Creating…':'Create Business Owner'}</button></div></form></div></div>}
@@ -416,19 +446,27 @@ function Billing({data}:{data?:Row}){
   const rows=q.trim()?rawRows.filter((r:Row)=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase())):rawRows;
   const totalRecords=(data?.invoices?.pagination?.total||0)+(data?.payments?.pagination?.total||0);
   return <>
-    <div className="metric-grid">{[
+    <div className="metric-grid billing-metric-grid">{[
       ['Invoice Value',money(invSummary.invoiceValue||0),'Total billed across workspaces',CreditCard,'violet'],
       ['Collected',money(invSummary.paid||0),'Payments received',ShieldCheck,'teal'],
       ['Outstanding',money(invSummary.outstanding||0),'Pending collection',AlertCircle,'amber'],
       ['Billing Records',totalRecords,'Invoices & payment receipts',Activity,'blue']
     ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
     <section className="panel data-panel">
-      <div className="filterbar">
+      <div className="filterbar billing-filterbar">
         <label className="searchbox"><Search size={16}/><input placeholder={`Search ${tab} by number or workspace…`} value={q} onChange={(e)=>setQ(e.target.value)}/></label>
         <div className="segmented"><button className={tab==='invoices'?'selected':''} onClick={()=>setTab('invoices')}>Invoices</button><button className={tab==='payments'?'selected':''} onClick={()=>setTab('payments')}>Payments</button></div>
         <button className="button ghost" onClick={()=>downloadCsv(rows,`platform-${tab}.csv`)}><ArrowDownToLine size={15}/> Export CSV</button>
       </div>
-      <div className="table-wrap"><table><thead><tr>{tab==='invoices'?<><th>INVOICE</th><th>WORKSPACE</th><th>ISSUED</th><th>DUE</th><th>VALUE</th><th>PAID</th><th>STATUS</th></>:<><th>RECEIPT</th><th>WORKSPACE</th><th>PAYMENT DATE</th><th>METHOD</th><th>AMOUNT</th><th>STATUS</th></>}</tr></thead><tbody>{rows.map((r:Row)=><tr key={r._id}>{tab==='invoices'?<><td><b>{r.invoiceNumber}</b></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.invoiceDate)}</td><td>{date(r.dueDate)}</td><td>{money(r.totalAmount)}</td><td>{money(r.amountPaid)}</td><td><span className="status-tag active">{r.status}</span></td></>:<><td><b>{r.receiptNumber}</b></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.paymentDate)}</td><td>{r.paymentMode}</td><td>{money(r.amount)}</td><td><span className={`status-tag ${r.status==='Paid'||r.status==='Verified'?'active':'pending'}`}>{r.status}</span></td></>}</tr>)}</tbody></table>{!rows.length&&<EmptyRows text="No billing records found."/>}</div>
+      <div className="billing-mobile-list">
+        {rows.map((r:Row)=><article className="billing-mobile-card" key={r._id}>
+          <div className="billing-mobile-head"><div><small>{tab==='invoices'?'INVOICE':'PAYMENT RECEIPT'}</small><b>{tab==='invoices'?r.invoiceNumber:r.receiptNumber}</b></div><span className={`status-tag ${tab==='invoices'?'active':r.status==='Paid'||r.status==='Verified'?'active':'pending'}`}>{r.status}</span></div>
+          <div className="billing-mobile-workspace"><small>WORKSPACE</small><b>{r.tenantId?.name||'—'}</b></div>
+          {tab==='invoices'?<div className="billing-mobile-details"><div><small>ISSUED</small><b>{date(r.invoiceDate)}</b></div><div><small>DUE</small><b>{date(r.dueDate)}</b></div><div><small>VALUE</small><b>{money(r.totalAmount)}</b></div><div><small>PAID</small><b>{money(r.amountPaid)}</b></div></div>:<div className="billing-mobile-details"><div><small>PAYMENT DATE</small><b>{date(r.paymentDate)}</b></div><div><small>METHOD</small><b>{r.paymentMode||'—'}</b></div><div><small>AMOUNT</small><b>{money(r.amount)}</b></div></div>}
+        </article>)}
+        {!rows.length&&<div className="billing-mobile-empty"><span><Search size={16}/></span><b>No billing records found.</b><small>Try another search or clear the current filters.</small></div>}
+      </div>
+      <div className="table-wrap billing-desktop-table"><table><thead><tr>{tab==='invoices'?<><th>INVOICE</th><th>WORKSPACE</th><th>ISSUED</th><th>DUE</th><th>VALUE</th><th>PAID</th><th>STATUS</th></>:<><th>RECEIPT</th><th>WORKSPACE</th><th>PAYMENT DATE</th><th>METHOD</th><th>AMOUNT</th><th>STATUS</th></>}</tr></thead><tbody>{rows.map((r:Row)=><tr key={r._id}>{tab==='invoices'?<><td><b>{r.invoiceNumber}</b></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.invoiceDate)}</td><td>{date(r.dueDate)}</td><td>{money(r.totalAmount)}</td><td>{money(r.amountPaid)}</td><td><span className="status-tag active">{r.status}</span></td></>:<><td><b>{r.receiptNumber}</b></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.paymentDate)}</td><td>{r.paymentMode}</td><td>{money(r.amount)}</td><td><span className={`status-tag ${r.status==='Paid'||r.status==='Verified'?'active':'pending'}`}>{r.status}</span></td></>}</tr>)}</tbody></table>{!rows.length&&<EmptyRows text="No billing records found."/>}</div>
       <div className="notice-strip"><LockKeyhole size={14}/> Platform admin has read-only visibility here. Payment verification and refunds remain in the tenant billing workflow.</div>
     </section>
   </>;
@@ -472,14 +510,18 @@ function Audit(props:Row){
     ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
     <section className="panel data-panel">
     <div className="filterbar"><label className="searchbox"><Search size={16}/><input placeholder="Search action, actor or target…" value={props.query} onChange={(e)=>props.setQuery(e.target.value)}/></label><select value={typeFilter} onChange={(e)=>setTypeFilter(e.target.value)}><option value="all">All event types</option><option value="organization">Organization</option><option value="user">User</option><option value="other">Settings &amp; System</option></select><button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button></div>
-    <div className="table-wrap"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>TARGET</th><th>REASON</th><th>DATE</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="audit-action"><span className="audit-marker"><Activity size={14}/></span><b>{r.action}</b></span></td><td>{r.actorName}<small className="block-muted">{r.actorEmail}</small></td><td><span className="workspace-pill">{r.targetLabel||r.targetType}</span></td><td className="reason-cell">{r.reason}</td><td>{date(r.createdAt)}</td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No platform changes recorded for this search."/>}</div><Pagination {...props}/></section></>;
+    <div className="audit-mobile-list">{filteredRows.map((r:Row)=><article className="audit-mobile-card" key={r._id}>
+      <div className="audit-mobile-head"><span className="audit-marker"><Activity size={14}/></span><b>{r.action}</b></div>
+      <div className="audit-mobile-details"><div><small>ACTOR</small><b>{r.actorName||'—'}</b>{r.actorEmail&&<span>{r.actorEmail}</span>}</div><div><small>TARGET</small><b>{r.targetLabel||r.targetType||'—'}</b></div><div><small>DATE</small><b>{date(r.createdAt)}</b></div><div className="audit-mobile-reason"><small>REASON</small><p>{r.reason||'No reason provided'}</p></div></div>
+    </article>)}{!filteredRows.length&&<div className="audit-mobile-empty">No platform changes recorded for this search.</div>}</div>
+    <div className="table-wrap audit-desktop-table"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>TARGET</th><th>REASON</th><th>DATE</th></tr></thead><tbody>{filteredRows.map((r:Row)=><tr key={r._id}><td><span className="audit-action"><span className="audit-marker"><Activity size={14}/></span><b>{r.action}</b></span></td><td>{r.actorName}<small className="block-muted">{r.actorEmail}</small></td><td><span className="workspace-pill">{r.targetLabel||r.targetType}</span></td><td className="reason-cell">{r.reason}</td><td>{date(r.createdAt)}</td></tr>)}</tbody></table>{!filteredRows.length && <EmptyRows text="No platform changes recorded for this search."/>}</div><Pagination {...props}/></section></>;
 }
 
 function SettingsPage({data,onSave}:{data?:Row,onSave:(data:Row)=>void}){
   const [form,setForm]=useState<Row>({});
   useEffect(()=>setForm({platformName:data?.platformName||'',supportEmail:data?.supportEmail||'',defaultCountry:data?.defaultCountry||'India',defaultCurrency:data?.defaultCurrency||'INR',locale:data?.locale||'en-IN'}),[data]);
   return <>
-    <div className="metric-grid">{[
+    <div className="metric-grid settings-metric-grid">{[
       ['Platform Name',form.platformName||'CRM Platform','Global console identity',Settings,'violet'],
       ['Default Country',form.defaultCountry||'India','Primary operating region',Globe2,'teal'],
       ['Currency',form.defaultCurrency||'INR','Default display currency',CreditCard,'amber'],
@@ -499,14 +541,19 @@ function Security({data}:{data?:Row}){
     ['Audit Logging','Active','Platform Console','Organization & user actions are recorded']
   ];
   return <>
-    <div className="metric-grid">{[
+    <div className="metric-grid security-metric-grid">{[
       ['Platform API','Online','Responded to admin session',Zap,'violet'],
       ['Database',dbOk?'Connected':'Check','MongoDB runtime status',Database,'teal'],
       ['Role Gate','Super Admin','Token & role protected',ShieldCheck,'amber'],
       ['Audit Coverage','Active','Console change logging',FileClock,'blue']
     ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
-    <section className="panel data-panel">
-      <div className="table-wrap"><table><thead><tr><th>SECURITY CONTROL</th><th>STATUS</th><th>ENFORCEMENT LAYER</th><th>DETAILS</th></tr></thead><tbody>{controls.map(([ctrl,status,layer,desc])=><tr key={ctrl}><td><b>{ctrl}</b></td><td><span className={`status-tag ${status==='Check'?'pending':'active'}`}>{status}</span></td><td><span className="workspace-pill">{layer}</span></td><td>{desc}</td></tr>)}</tbody></table></div>
+    <section className="panel data-panel security-controls-panel">
+      <div className="security-controls-mobile">{controls.map(([ctrl,status,layer,desc])=><article className="security-control-card" key={ctrl}>
+        <div className="security-control-head"><b>{ctrl}</b><span className={`status-tag ${status==='Check'?'pending':'active'}`}>{status}</span></div>
+        <div className="security-control-layer"><small>ENFORCEMENT LAYER</small><span className="workspace-pill">{layer}</span></div>
+        <p>{desc}</p>
+      </article>)}</div>
+      <div className="table-wrap security-controls-desktop"><table><thead><tr><th>SECURITY CONTROL</th><th>STATUS</th><th>ENFORCEMENT LAYER</th><th>DETAILS</th></tr></thead><tbody>{controls.map(([ctrl,status,layer,desc])=><tr key={ctrl}><td><b>{ctrl}</b></td><td><span className={`status-tag ${status==='Check'?'pending':'active'}`}>{status}</span></td><td><span className="workspace-pill">{layer}</span></td><td>{desc}</td></tr>)}</tbody></table></div>
     </section>
   </>;
 }
@@ -529,7 +576,11 @@ function Roles(){
     ].map(([label,val,sub,Icon,tone]:any)=><article className={`metric-card tone-${tone}`} key={label}><div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={16}/></div></div><strong>{val}</strong><small>{sub}</small><div className="metric-foot">PLATFORM-WIDE</div></article>)}</div>
     <div className="role-grid"><article className="role-card platform-role"><div className="role-card-head"><div className="role-symbol"><ShieldCheck size={19}/></div><span className="role-pill">PLATFORM</span></div><h3>Super Admin</h3><p>Cross-organization operations through the separate platform console API.</p><ul><li>View organization and account metadata</li><li>Change workspace status and CRM plan tier</li><li>Manage user access with a reason</li><li>Review support and platform audit records</li></ul></article><article className="role-card tenant-role"><div className="role-card-head"><div className="role-symbol"><Building2 size={19}/></div><span className="role-pill">TENANT</span></div><h3>Company roles</h3><p>Operate inside a single organization, protected by tenant-scoped APIs.</p><ul><li>Owner and Business Owner</li><li>Admin and Business Admin</li><li>Sales, Support and Accounts roles</li><li>Customer portal users</li></ul></article></div>
     <section className="panel data-panel" style={{marginTop:18}}>
-      <div className="table-wrap"><table><thead><tr><th>ROLE</th><th>SCOPE</th><th>AUTHORITY</th><th>DATA BOUNDARY</th><th>ACCESS LEVEL</th><th>PRIMARY CAPABILITY</th></tr></thead><tbody>{matrix.map(([role,scope,auth,bound,level,cap])=><tr key={role}><td><b>{role}</b></td><td><span className={`status-tag ${scope==='Platform'?'active':'pending'}`}>{scope}</span></td><td>{auth}</td><td><span className="workspace-pill">{bound}</span></td><td>{level}</td><td>{cap}</td></tr>)}</tbody></table></div>
+      <div className="roles-mobile-list">{matrix.map(([role,scope,auth,bound,level,cap])=><article className="roles-mobile-card" key={role}>
+        <div className="roles-mobile-head"><b>{role}</b><span className={`status-tag ${scope==='Platform'?'active':'pending'}`}>{scope}</span></div>
+        <div className="roles-mobile-details"><div><small>AUTHORITY</small><b>{auth}</b></div><div><small>DATA BOUNDARY</small><span className="workspace-pill">{bound}</span></div><div><small>ACCESS LEVEL</small><b>{level}</b></div><div><small>PRIMARY CAPABILITY</small><b>{cap}</b></div></div>
+      </article>)}</div>
+      <div className="table-wrap roles-desktop-table"><table><thead><tr><th>ROLE</th><th>SCOPE</th><th>AUTHORITY</th><th>DATA BOUNDARY</th><th>ACCESS LEVEL</th><th>PRIMARY CAPABILITY</th></tr></thead><tbody>{matrix.map(([role,scope,auth,bound,level,cap])=><tr key={role}><td><b>{role}</b></td><td><span className={`status-tag ${scope==='Platform'?'active':'pending'}`}>{scope}</span></td><td>{auth}</td><td><span className="workspace-pill">{bound}</span></td><td>{level}</td><td>{cap}</td></tr>)}</tbody></table></div>
     </section>
   </>;
 }
@@ -591,7 +642,15 @@ function ApprovalCenter(props:Row){
         <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)}><option value="all">All requests</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="suspended">Suspended</option></select>
         <button className="button ghost" onClick={props.onExport}><ArrowDownToLine size={15}/> Export CSV</button>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>APPLICANT</th><th>ROLE</th><th>WORKSPACE</th><th>REQUESTED</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map((r:Row)=><tr key={r._id}><td><span className="person-cell"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email}</small></span></span></td><td><span className={roleBadge(r.role)}>{r.role}</span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.createdAt)}</td><td><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive?r.accountStatus:'Suspended'}</span></td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setEditUser(r)}>Edit</button><button className={`row-action ${r.accountStatus==='Pending'||!r.isActive?'activate-btn':'suspend-btn'}`} onClick={()=>props.onStatus(r)}>{r.accountStatus==='Pending'?'Accept':r.isActive?'Suspend':'Activate'}</button></td></tr>)}</tbody></table>{!filtered.length&&<EmptyRows text="No account requests match these filters."/>}</div>
+      <div className="approvals-mobile-list">
+        {filtered.map((r:Row)=><article className="approval-mobile-card" key={r._id}>
+          <div className="approval-mobile-head"><span className="person-avatar">{initials(r.name)}</span><span className="approval-mobile-identity"><b>{r.name}</b><small>{r.email}</small></span><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive?r.accountStatus:'Suspended'}</span></div>
+          <div className="approval-mobile-details"><div><small>ROLE</small><span className={roleBadge(r.role)}>{r.role}</span></div><div><small>WORKSPACE</small><b>{r.tenantId?.name||'—'}</b></div><div><small>REQUESTED</small><b>{date(r.createdAt)}</b></div></div>
+          <div className="approval-mobile-actions"><button className="row-action view-btn" onClick={()=>setEditUser(r)}>View request</button><button className={`row-action ${r.accountStatus==='Pending'||!r.isActive?'activate-btn':'suspend-btn'}`} onClick={()=>props.onStatus(r)}>{r.accountStatus==='Pending'?'Accept':r.isActive?'Suspend':'Activate'}</button></div>
+        </article>)}
+        {!filtered.length&&<div className="approval-mobile-empty">No account requests match these filters.</div>}
+      </div>
+      <div className="table-wrap approvals-desktop-table"><table><thead><tr><th>APPLICANT</th><th>ROLE</th><th>WORKSPACE</th><th>REQUESTED</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map((r:Row)=><tr key={r._id}><td><span className="person-cell"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email}</small></span></span></td><td><span className={roleBadge(r.role)}>{r.role}</span></td><td><span className="workspace-pill">{r.tenantId?.name||'—'}</span></td><td>{date(r.createdAt)}</td><td><span className={`status-tag ${r.isActive&&r.accountStatus==='Approved'?'active':'inactive'}`}>{r.isActive?r.accountStatus:'Suspended'}</span></td><td className="actions-cell"><button className="row-action view-btn" onClick={()=>setEditUser(r)}>Edit</button><button className={`row-action ${r.accountStatus==='Pending'||!r.isActive?'activate-btn':'suspend-btn'}`} onClick={()=>props.onStatus(r)}>{r.accountStatus==='Pending'?'Accept':r.isActive?'Suspend':'Activate'}</button></td></tr>)}</tbody></table>{!filtered.length&&<EmptyRows text="No account requests match these filters."/>}</div>
     {editUser && <div className="modal-backdrop" onClick={()=>setEditUser(null)}><div className="modal-card" onClick={(e)=>e.stopPropagation()}><div className="modal-head"><div><small>APPLICANT DETAILS</small><h3>{editUser.name}</h3></div><button className="icon-btn" onClick={()=>setEditUser(null)}><X size={18}/></button></div><div className="user-modal-body"><div className="user-modal-grid"><div><span>Full Name</span><b>{editUser.name}</b></div><div><span>Email</span><b>{editUser.email}</b></div><div><span>Role</span><b>{editUser.role}</b></div><div><span>Workspace</span><b>{editUser.tenantId?.name||'—'}</b></div><div><span>Account Status</span><b>{editUser.isActive?editUser.accountStatus:'Suspended'}</b></div><div><span>Requested On</span><b>{date(editUser.createdAt)}</b></div></div><div className="user-modal-actions" style={{gap:10}}><button className="button ghost" onClick={()=>setEditUser(null)}>Close</button><button className={`button ${editUser.accountStatus==='Pending'||!editUser.isActive?'primary':'danger'}`} onClick={()=>{props.onStatus(editUser);setEditUser(null);}}>{editUser.accountStatus==='Pending'?'Accept Account':editUser.isActive?'Suspend Account':'Activate Account'}</button></div></div></div></div>}
     </section>
   </>;

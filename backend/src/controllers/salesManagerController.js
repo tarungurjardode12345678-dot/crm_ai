@@ -5,7 +5,6 @@ const SalesLead = require('../models/SalesLead');
 const SalesDeal = require('../models/SalesDeal');
 const Customer = require('../models/Customer');
 const Quotation = require('../models/Quotation');
-const SupportTicket = require('../models/SupportTicket');
 const { Meeting, Task, Activity } = require('../models/CRMOperations');
 const { FollowUp, CallLog, EmployeeNotification } = require('../models/SalesWorkspaceAssets');
 
@@ -25,7 +24,7 @@ exports.getManagerDashboard = async (req, res) => {
     const now = new Date();
 
     const [tenant, teamUsers] = await Promise.all([
-      Tenant.findById(tenantId).select('name slug').lean(),
+      Tenant.findById(tenantId).select('name slug logo').lean(),
       User.find({
         tenantId,
         $or: [
@@ -103,13 +102,6 @@ exports.getManagerDashboard = async (req, res) => {
     ]);
 
     const executives = teamUsers.filter((u) => u.role !== 'Sales Manager');
-    const tickets = await SupportTicket.find({ tenantId, $or: [{ customer: { $in: customers.map((customer) => customer._id) } }, { assignedTo: { $in: teamIds } }] })
-      .populate('customer', 'name companyName customerId email mobile')
-      .populate('assignedTo', 'name employeeId role reportingManagerName')
-      .sort({ updatedAt: -1 })
-      .limit(300)
-      .lean();
-
     // Enrich each team member with live DB metrics
     const teamMembers = executives.map((emp) => {
       const empIdStr = String(emp._id);
@@ -185,6 +177,7 @@ exports.getManagerDashboard = async (req, res) => {
           name: tenant?.name || 'Company',
           companyId: tenant?.slug || String(tenantId),
           tenantId: String(tenantId),
+          logo: tenant?.logo || '',
         },
         manager: {
           id: req.user._id,
@@ -207,7 +200,6 @@ exports.getManagerDashboard = async (req, res) => {
         followUps,
         meetings,
         calls,
-        tickets,
       },
     });
   } catch (err) {
@@ -225,10 +217,24 @@ exports.assignLeads = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid leadIds array and employeeId are required.' });
     }
 
-    const emp = await User.findOne({ _id: employeeId, tenantId: req.tenantId, role: { $in: ['Sales Executive', 'Sales Employee'] }, isActive: { $ne: false }, accountStatus: 'Approved' }).select('name email reportingManagerName').lean();
+    const emp = await User.findOne({ _id: employeeId, tenantId: req.tenantId, role: { $in: ['Sales Executive', 'Sales Employee'] }, isActive: { $ne: false }, accountStatus: 'Approved' }).select('name email reportingManagerId reportingManagerName').lean();
     if (!emp) return res.status(404).json({ success: false, message: 'Target employee not found in tenant.' });
-    if (req.user.role === 'Sales Manager' && emp.reportingManagerName !== req.user.name) return res.status(403).json({ success: false, message: 'You can assign leads only to your own team members.' });
-    const leads = await SalesLead.find({ _id: { $in: [...new Set(leadIds.map(String))] }, tenantId: req.tenantId });
+    const isOwnTeamMember = String(emp.reportingManagerId || '') === String(req.user._id) || emp.reportingManagerName === req.user.name;
+    if (req.user.role === 'Sales Manager' && !isOwnTeamMember) return res.status(403).json({ success: false, message: 'You can assign leads only to your own team members.' });
+    let leadScope = {};
+    if (req.user.role === 'Sales Manager') {
+      const teamEmployeeIds = await User.find({
+        tenantId: req.tenantId,
+        role: { $in: ['Sales Executive', 'Sales Employee'] },
+        $or: [{ reportingManagerId: req.user._id }, { reportingManagerName: req.user.name }],
+      }).distinct('_id');
+      leadScope = { $or: [
+        { assignedManagerId: req.user._id },
+        { assignedManagerName: req.user.name },
+        { assignedTo: { $in: teamEmployeeIds } },
+      ] };
+    }
+    const leads = await SalesLead.find({ _id: { $in: [...new Set(leadIds.map(String))] }, tenantId: req.tenantId, ...leadScope });
     if (leads.length === 0) return res.status(404).json({ success: false, message: 'No matching leads found in your company.' });
     const note = String(reason || 'Manager workload distribution').trim();
     const assignedAt = new Date();
@@ -270,6 +276,64 @@ exports.assignLeads = async (req, res) => {
     res.status(200).json({ success: true, message: `${leads.length} lead(s) assigned to ${emp.name}.` });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/** Update a lead stage from the selected employee's manager view. */
+exports.updateTeamLeadStage = async (req, res) => {
+  try {
+    const { lifecycleStage, lostReason = '' } = req.body;
+    const validStages = [
+      'New', 'Under Review', 'Assigned', 'Contacted', 'Requirement Gathering',
+      'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost', 'On Hold',
+    ];
+    if (!validStages.includes(lifecycleStage)) {
+      return res.status(400).json({ success: false, message: 'Select a valid lead status.' });
+    }
+
+    const lead = await SalesLead.findOne({ _id: req.params.id, tenantId: req.tenantId })
+      .populate('assignedTo', 'name reportingManagerId reportingManagerName');
+    if (!lead) return res.status(404).json({ success: false, message: 'Lead not found in your company.' });
+
+    const employee = lead.assignedTo;
+    if (!employee) return res.status(409).json({ success: false, message: 'This lead is not assigned to an employee.' });
+    if (req.user.role === 'Sales Manager') {
+      const reportsToManager = String(employee.reportingManagerId || '') === String(req.user._id) ||
+        employee.reportingManagerName === req.user.name;
+      const assignedByManager = String(lead.assignedManagerId || '') === String(req.user._id) ||
+        lead.assignedManagerName === req.user.name;
+      if (!reportsToManager && !assignedByManager) {
+        return res.status(403).json({ success: false, message: 'You can update leads assigned to your team only.' });
+      }
+    }
+    if (lifecycleStage === 'Lost' && !String(lostReason).trim()) {
+      return res.status(400).json({ success: false, message: 'A reason is required when marking a lead as Lost.' });
+    }
+
+    const previousStage = lead.lifecycleStage;
+    lead.lifecycleStage = lifecycleStage;
+    lead.statusUpdatedBy = req.user.name || req.user.email || 'Sales Manager';
+    if (lifecycleStage === 'Lost') lead.lostReason = String(lostReason).trim();
+    if (!lead.firstContactedAt && !['New', 'Under Review', 'Assigned'].includes(lifecycleStage)) {
+      lead.firstContactedAt = new Date();
+    }
+    if (previousStage !== lifecycleStage) {
+      lead.timeline.unshift({
+        type: 'StatusChange',
+        title: `Lead status changed to ${lifecycleStage}`,
+        description: `Updated by ${req.user.name || 'Sales Manager'}${lifecycleStage === 'Lost' ? `: ${String(lostReason).trim()}` : ''}`,
+        actorName: req.user.name || 'Sales Manager',
+        createdAt: new Date(),
+      });
+    }
+    await lead.save();
+
+    return res.status(200).json({
+      success: true,
+      data: { _id: lead._id, leadId: lead.leadId, lifecycleStage: lead.lifecycleStage, statusUpdatedBy: lead.statusUpdatedBy },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message || 'Failed to update lead status.' });
   }
 };
 
@@ -380,78 +444,6 @@ exports.setEmployeeTarget = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-
-/**
- * 5. Create & Assign Task to Team Employee
- */
-exports.assignTask = async (req, res) => {
-  try {
-    const { employeeId, title, description, priority = 'High', taskType = 'General Sales Task', dueDate, dueTime = '05:00 PM' } = req.body;
-    if (!mongoose.Types.ObjectId.isValid(employeeId) || !title) {
-      return res.status(400).json({ success: false, message: 'Valid employeeId and task title required.' });
-    }
-
-    const count = await Task.countDocuments({ tenantId: req.tenantId });
-    const task = await Task.create({
-      tenantId: req.tenantId,
-      taskId: `TSK-${count + 3001}`,
-      title,
-      description,
-      assignedTo: employeeId,
-      assignedBy: req.user._id,
-      priority,
-      taskType,
-      dueDate: dueDate ? new Date(`${dueDate}T12:00:00`) : new Date(Date.now() + 86400000),
-      dueTime,
-      status: 'Pending',
-    });
-
-    await EmployeeNotification.create({
-      tenantId: req.tenantId,
-      employee: employeeId,
-      category: 'Task & Meeting',
-      title: `New Task Assigned: ${title}`,
-      message: `${req.user.name} assigned a ${priority} priority task (${task.taskId}).`,
-    });
-
-    res.status(201).json({ success: true, data: task });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-};
-
-/**
- * 6. Broadcast Team Announcement
- */
-exports.sendAnnouncement = async (req, res) => {
-  try {
-    const { title, message, employeeId } = req.body;
-    if (!title || !message) {
-      return res.status(400).json({ success: false, message: 'Announcement title and message are required.' });
-    }
-
-    const targets = employeeId && mongoose.Types.ObjectId.isValid(employeeId)
-      ? [{ _id: employeeId }]
-      : await User.find({ tenantId: req.tenantId, role: { $in: ['Sales Executive', 'Sales Employee'] }, isActive: { $ne: false } }).select('_id').lean();
-
-    if (targets.length > 0) {
-      await EmployeeNotification.insertMany(
-        targets.map((t) => ({
-          tenantId: req.tenantId,
-          employee: t._id,
-          category: 'System',
-          title: `Manager Announcement: ${title}`,
-          message,
-        }))
-      );
-    }
-
-    res.status(201).json({ success: true, message: `Announcement sent to ${targets.length} team member(s).` });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-};
-
 
 // GET /api/v1/sales-manager/account-requests
 exports.getAccountRequests = async (req, res) => {

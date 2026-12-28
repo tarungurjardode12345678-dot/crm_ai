@@ -118,6 +118,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
   const [reportPeriod, setReportPeriod] = useState<'Weekly' | 'Monthly' | 'Yearly' | 'Overall'>('Monthly');
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [roleMemberSearch, setRoleMemberSearch] = useState('');
+  const [roleMemberFilter, setRoleMemberFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>(() => (typeof window !== 'undefined' && window.innerWidth <= 600 ? 'cards' : 'table'));
   const [editingUser, setEditingUser] = useState<any>(null);
@@ -253,6 +255,20 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
       if (!res.ok || !json.success) {
         setBanner({ type: 'error', text: json.message || 'Failed to load Business Admin dashboard.' });
         return;
+      }
+      setMyProfileForm({
+        name: json.data?.admin?.name || '',
+        mobile: json.data?.admin?.mobile || '',
+        designation: json.data?.admin?.designation || 'Business Admin',
+      });
+      setMyPrefs((current) => ({ ...current, ...(json.data?.admin?.preferences || {}) }));
+      const savedRolePermissions = json.data?.config?.rolePermissions;
+      if (savedRolePermissions && typeof savedRolePermissions === 'object') {
+        setRolePerms((current) => ({
+          ...current,
+          'Sales Manager': { ...current['Sales Manager'], ...(savedRolePermissions['Sales Manager'] || {}) },
+          'Sales Executive': { ...current['Sales Executive'], ...(savedRolePermissions['Sales Executive'] || {}) },
+        }));
       }
       setData(json.data);
     } catch (err: any) {
@@ -591,7 +607,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         <button
           type="button"
           onClick={onLogout}
-          style={{ background: '#0F766E', color: '#FFF', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer' }}
+          style={{ background: '#312E81', color: '#FFF', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer' }}
         >
           Return to Login
         </button>
@@ -612,12 +628,17 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
     if (!q) return true;
     return `${u.name} ${u.email} ${u.mobile || ''} ${u.role} ${u.employeeId || ''}`.toLowerCase().includes(q);
   });
+  const roleTeamMembers = users.filter((u: any) => ['Sales Manager', 'Manager', 'Sales Executive'].includes(u.role)).filter((u: any) => {
+    if (roleMemberFilter !== 'all' && u.role !== roleMemberFilter) return false;
+    const q = roleMemberSearch.trim().toLowerCase();
+    return !q || `${u.name} ${u.email} ${u.department || ''} ${u.reportingManagerName || ''}`.toLowerCase().includes(q);
+  });
 
   const activeGroupObj = NAV_GROUPS.find((g) => g.id === activeGroup);
   const activeItemObj = activeGroupObj?.items.find((i) => i.id === activeItem);
 
   return (
-    <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', background: 'linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 50%, #F0FDFA 100%)', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', background: 'linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 50%, #EEF2FF 100%)', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <style>{`
         @keyframes adminShimmer { 0% { background-position: -600px 0; } 100% { background-position: 600px 0; } }
         @keyframes adminFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -627,6 +648,11 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         .admin-bar-grow { transform-origin: left; animation: adminBarGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
         .admin-card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease; background: #FFFFFF !important; border: 1px solid #E7EAF2 !important; border-top-width: 1px !important; border-left: 3px solid #6656DD !important; border-radius: 16px !important; box-shadow: 0 10px 28px rgba(32, 42, 82, 0.05) !important; }
         .admin-card-hover:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(32, 42, 82, 0.08) !important; }
+        .admin-overview-summary { min-height: 136px; border-radius: 16px !important; box-shadow: 0 8px 24px rgba(19, 24, 49, 0.06) !important; }
+        .admin-overview-summary:hover { box-shadow: 0 14px 30px rgba(49, 46, 129, 0.12) !important; }
+        .admin-overview-scorecard { border-radius: 18px !important; box-shadow: 0 10px 28px rgba(19, 24, 49, 0.06) !important; }
+        .admin-overview-scorecard button { min-height: 82px; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+        .admin-overview-scorecard button:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(49, 46, 129, 0.10); }
         .admin-sidebar { background: linear-gradient(180deg, #131831, #171c37 65%, #12162f) !important; color: #E7E9F7 !important; border-right: 1px solid rgba(255, 255, 255, 0.07) !important; }
         .admin-sidebar * { color: #E7E9F7 !important; }
         .admin-sidebar nav > div > button { background: transparent !important; color: #E8C77E !important; }
@@ -649,6 +675,23 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           main { padding: 12px !important; }
         }
         @media (max-width: 600px) {
+          .admin-topbar { flex-direction: column !important; align-items: stretch !important; }
+          .admin-topbar-brand { width: 100%; min-width: 0; }
+          .admin-topbar-brand > div:last-child { min-width: 0; flex: 1; }
+          .admin-topbar-actions { width: 100% !important; flex-wrap: wrap !important; justify-content: stretch !important; }
+          .admin-topbar-add-team { flex: 1 1 120px; justify-content: center !important; min-height: 40px; }
+          .admin-topbar .admin-topbar-account { flex: 1 1 145px; width: auto; max-width: none !important; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+          .admin-overview-tools { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px !important; padding: 12px !important; }
+          .admin-overview-tools > div:first-child { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px !important; }
+          .admin-overview-tools > div:first-child svg { display: none; }
+          .admin-overview-tools > div:last-child { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+          .admin-overview-tools > div:last-child button { width: 100%; min-height: 40px; text-align: center; white-space: normal !important; justify-content: center; }
+          .admin-overview-tools select { width: 100%; min-width: 0; min-height: 40px; }
+          .admin-overview-scorecard-head { flex-direction: column !important; align-items: stretch !important; }
+          .admin-overview-scorecard-tabs { width: 100%; max-width: 100%; flex-wrap: nowrap !important; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+          .admin-overview-scorecard-tabs button { flex: 0 0 auto; white-space: nowrap !important; }
+        }
+        @media (max-width: 600px) {
           .admin-desktop-only { display: none !important; }
           .admin-mobile-only { display: grid !important; gap: 10px !important; }
           .admin-topbar { padding: 10px 12px !important; gap: 8px !important; }
@@ -669,6 +712,17 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           table { font-size: 11.5px !important; min-width: 680px !important; }
           main table th, main table td { padding: 7px 8px !important; }
           main table td:last-child { white-space: nowrap !important; flex-wrap: nowrap !important; }
+          .admin-topbar .admin-topbar-actions.admin-topbar-actions { flex-wrap: wrap !important; justify-content: flex-end !important; align-items: center !important; gap: 7px !important; }
+          .admin-topbar .admin-topbar-add-team.admin-topbar-add-team { flex: 0 0 auto; width: auto; min-height: 36px; padding: 7px 11px !important; font-size: 11.5px !important; border-radius: 9px; box-shadow: 0 3px 8px rgba(49, 46, 129, 0.18) !important; }
+          .admin-topbar .admin-topbar-account.admin-topbar-account { flex: 0 1 auto; max-width: 150px !important; padding: 7px 9px !important; font-size: 10.5px !important; }
+          .admin-manager-drilldown { padding: 14px !important; }
+          .admin-manager-drilldown h3 { line-height: 1.4; overflow-wrap: anywhere; }
+          .admin-manager-drilldown > div > div > button { display: flex !important; flex-direction: column !important; align-items: stretch !important; align-self: stretch !important; gap: 9px !important; padding: 10px !important; }
+          .admin-manager-drilldown > div > div > button > div:first-child { display: flex !important; width: 100%; align-items: center; justify-content: space-between; flex-wrap: wrap !important; gap: 4px 8px !important; }
+          .admin-manager-drilldown > div > div > button > div:last-child { display: grid !important; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch !important; gap: 6px !important; }
+          .admin-manager-drilldown > div > div > button > div:last-child > span { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 30px; padding: 5px 7px !important; text-align: center; white-space: normal; line-height: 1.25; }
+          .admin-topbar .admin-topbar-actions .admin-topbar-account.admin-topbar-account { max-width: none !important; }
+          .admin-overview-scorecard.admin-overview-scorecard .admin-overview-scorecard-tabs { flex-wrap: nowrap !important; }
         }
       `}</style>
       {/* Clean Light Enterprise Sidebar */}
@@ -677,26 +731,26 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         style={{
           width: '272px',
           flexShrink: 0,
-          background: 'linear-gradient(180deg, #FFFFFF 0%, #F0FDFA 100%)',
+          background: 'linear-gradient(180deg, #FFFFFF 0%, #EEF2FF 100%)',
           color: '#0F172A',
           display: mobileMenuOpen ? 'flex' : 'flex',
           flexDirection: 'column',
           position: 'sticky',
           top: 0,
           height: '100vh',
-          borderRight: '1px solid #CCFBF1',
-          boxShadow: '4px 0 20px rgba(15, 118, 110, 0.05)',
+          borderRight: '1px solid #E0E7FF',
+          boxShadow: '4px 0 20px rgba(49, 46, 129, 0.05)',
           zIndex: 40,
         }}
       >
         <div style={{ padding: '18px 16px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(13, 148, 136, 0.28)' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(79, 70, 229, 0.28)' }}>
               {data?.tenant?.logo ? <img src={data.tenant.logo} alt="Company Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '11px' }} /> : <ShieldCheck size={20} color="#FFF" />}
             </div>
             <div>
               <div style={{ fontWeight: 900, fontSize: '14.5px', color: '#0F172A' }}>Business Admin</div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#0F766E' }}>Enterprise Control</div>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#312E81' }}>Enterprise Control</div>
             </div>
           </div>
           {mobileMenuOpen && (
@@ -723,8 +777,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     padding: '8px 10px',
                     borderRadius: '9px',
                     border: 'none',
-                    background: isGroupActive ? '#CCFBF1' : 'transparent',
-                    color: isGroupActive ? '#0F766E' : '#334155',
+                    background: isGroupActive ? '#E0E7FF' : 'transparent',
+                    color: isGroupActive ? '#312E81' : '#334155',
                     fontWeight: 800,
                     fontSize: '12.5px',
                     cursor: 'pointer',
@@ -759,7 +813,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
-                            boxShadow: isActive ? '0 3px 8px rgba(13, 148, 136, 0.25)' : 'none',
+                            boxShadow: isActive ? '0 3px 8px rgba(79, 70, 229, 0.25)' : 'none',
                           }}
                         >
                           <span style={{ display: 'inline-flex', opacity: 0.85 }}>{group.icon}</span>
@@ -805,7 +859,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         <header
           className="admin-topbar"
           style={{
-            background: 'linear-gradient(135deg, #042F2E 0%, #0F766E 55%, #0D9488 100%)',
+            background: 'linear-gradient(135deg, #131831 0%, #312E81 55%, #4F46E5 100%)',
             borderBottom: '2px solid #D4AF37',
             padding: '14px 24px',
             display: 'flex',
@@ -817,7 +871,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             boxShadow: '0 4px 20px rgba(4, 47, 46, 0.18)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="admin-topbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
               type="button"
               className="admin-mobile-menu-btn"
@@ -832,22 +886,23 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               </h1>
               <div
                 title={`${data?.tenant?.name || 'Company'} | Company ID: ${data?.tenant?.companyId || admin.tenantId || 'N/A'} | ${admin.role || 'Business Admin'}`}
-                style={{ marginTop: '3px', fontSize: '10.5px', fontWeight: 700, color: '#CCFBF1', maxWidth: 'min(60vw, 620px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                style={{ marginTop: '3px', fontSize: '10.5px', fontWeight: 700, color: '#E0E7FF', maxWidth: 'min(60vw, 620px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
                 {data?.tenant?.name || 'Company'} | Company ID: {data?.tenant?.companyId || admin.tenantId || 'N/A'} | {admin.role || 'Business Admin'}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="admin-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <button
               type="button"
               onClick={() => setShowCreateUser(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', color: '#FFFFFF', border: 'none', padding: '8px 14px', borderRadius: '9px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(217, 119, 6, 0.35)' }}
+              className="admin-topbar-add-team"
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg, #312E81 0%, #4F46E5 100%)', color: '#FFFFFF', border: 'none', padding: '8px 14px', borderRadius: '9px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(49, 46, 129, 0.22)' }}
             >
-              <UserPlus size={14} /> Add Team
+              <UserPlus size={14} color="#F3D27B" /> Add Team
             </button>
-            <div style={{ padding: '6px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(253, 230, 138, 0.45)', fontSize: '12px', fontWeight: 800, color: '#FDE68A' }}>
+            <div className="admin-topbar-account" style={{ padding: '6px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(253, 230, 138, 0.45)', fontSize: '12px', fontWeight: 800, color: '#FDE68A' }}>
               {admin.name || 'Business Admin'} {data?.tenant?.name ? `• ${data.tenant.name}` : ''}
             </div>
           </div>
@@ -876,15 +931,15 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           )}
           {/* 1A. DASHBOARD OVERVIEW */}
           {activeGroup === 'dashboard' && activeItem === 'overview' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="admin-overview" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
                 {[
-                  { label: 'COMPANY PIPELINE', value: `₹${Number(kpis.pipelineValue || 0).toLocaleString('en-IN')}`, sub: `${leads.length} Leads • ${deals.length} Deals`, pill: 'Live Pipeline', accent: '#2563EB', bg: '#EFF6FF', path: 'M2 18 L18 14 L34 15 L50 8 L66 10 L82 3' },
-                  { label: 'TOTAL WON REVENUE', value: `₹${Number(kpis.wonRevenue || 0).toLocaleString('en-IN')}`, sub: `${kpis.wonDeals ?? 0} Won Deals`, pill: 'Verified', accent: '#059669', bg: '#ECFDF5', path: 'M2 19 L20 15 L38 12 L56 7 L82 2' },
+                  { label: 'COMPANY PIPELINE', value: `₹${Number(kpis.pipelineValue || 0).toLocaleString('en-IN')}`, sub: `${leads.length} Leads • ${deals.length} Deals`, pill: 'Live Pipeline', accent: '#4F46E5', bg: '#EEF2FF', path: 'M2 18 L18 14 L34 15 L50 8 L66 10 L82 3' },
+                  { label: 'TOTAL WON REVENUE', value: `₹${Number(kpis.wonRevenue || 0).toLocaleString('en-IN')}`, sub: `${kpis.wonDeals ?? 0} Won Deals`, pill: 'Verified', accent: '#312E81', bg: '#E0E7FF', path: 'M2 19 L20 15 L38 12 L56 7 L82 2' },
                   { label: 'QUOTATION PORTFOLIO', value: `${quotations.length} Quotes`, sub: `${kpis.pendingQuotations ?? 0} Pending Approval`, pill: `${quotations.length} Quotes`, accent: '#D97706', bg: '#FFFBEB', path: 'M2 16 L22 15 L42 12 L62 6 L82 2' },
-                  { label: 'WORKFORCE & CUSTOMERS', value: `${users.length} / ${customers.length}`, sub: `${users.filter((u: any) => u.role === 'Sales Manager').length} Mgrs • ${users.filter((u: any) => u.role === 'Sales Executive').length} Execs`, pill: 'Active Org', accent: '#E11D48', bg: '#FFF1F2', path: 'M2 10 L20 13 L38 11 L56 15 L70 10 L82 6' },
+                  { label: 'WORKFORCE & CUSTOMERS', value: `${users.length} / ${customers.length}`, sub: `${users.filter((u: any) => u.role === 'Sales Manager').length} Mgrs • ${users.filter((u: any) => u.role === 'Sales Executive').length} Execs`, pill: 'Active Org', accent: '#131831', bg: '#F1F5F9', path: 'M2 10 L20 13 L38 11 L56 15 L70 10 L82 6' },
                 ].map((c) => (
-                  <div key={c.label} className="admin-card-hover" style={{ background: '#FFFFFF', padding: '16px 18px', borderRadius: '16px', border: '1px solid #E7EAF2', borderLeft: `3px solid ${c.accent}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '8px' }}>
+                  <div key={c.label} className="admin-card-hover admin-overview-summary" style={{ background: '#FFFFFF', padding: '18px 20px', borderRadius: '16px', border: '1px solid #E7EAF2', borderLeft: `3px solid ${c.accent}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                       <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>{c.label}</div>
                       <span style={{ width: '32px', height: '32px', borderRadius: '10px', background: c.bg, color: c.accent, display: 'grid', placeItems: 'center', fontSize: '12px', fontWeight: 900 }}>{c.pill.slice(0, 2).toUpperCase()}</span>
@@ -895,9 +950,9 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 ))}
               </div>
               {/* Filters + Quick Actions */}
-              <div style={{ background: '#FFF', padding: '14px 18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="admin-overview-tools" style={{ background: '#FFF', padding: '14px 18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <Filter size={15} color="#0F766E" />
+                  <Filter size={15} color="#312E81" />
                   <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12px', fontWeight: 700 }}>
                     {['Today', 'Yesterday', 'Last 7 Days', 'Last 30 Days', 'This Month', 'Last Month', 'This Quarter', 'This Year'].map((d) => (
                       <option key={d} value={d}>{d}</option>
@@ -911,21 +966,21 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   </select>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button type="button" onClick={() => setShowCreateUser(true)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #0D9488', background: '#F0FDFA', color: '#0F766E', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>+ Add Employee</button>
+                  <button type="button" onClick={() => setShowCreateUser(true)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #4F46E5', background: '#EEF2FF', color: '#312E81', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>+ Add Employee</button>
                   <button type="button" onClick={() => selectNav('users', 'departments')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Create Department</button>
                   <button type="button" onClick={() => selectNav('users', 'role-management')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Manage Permissions</button>
                   <button type="button" onClick={() => exportCsv(users, 'crm-users.csv')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export Users</button>
                 </div>
               </div>
 
-              {/* Live 20-Metric Business Admin Scorecard */}
-              <div style={{ background: '#FFF', padding: '18px 20px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15,23,42,0.04)' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+              {/* Business Health & Performance */}
+              <div className="admin-card-hover admin-overview-scorecard" style={{ background: '#FFF', padding: '20px 22px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15,23,42,0.04)' }}>
+                <div className="admin-overview-scorecard-head" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                   <div>
-                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>Live 20-Metric Business Admin Scorecard</div>
-                    <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>Click any metric card to jump directly to its live management module</div>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>Business Health & Performance</div>
+                    <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>Select a metric to open its management page</div>
                   </div>
-                  <div style={{ display: 'flex', gap: '4px', background: '#F1F5F9', padding: '4px', borderRadius: '10px', flexWrap: 'wrap' }}>
+                  <div className="admin-overview-scorecard-tabs" style={{ display: 'flex', gap: '4px', background: '#F1F5F9', padding: '4px', borderRadius: '10px', flexWrap: 'wrap' }}>
                     {[
                       { id: 'all' as const, label: 'All 20 KPIs' },
                       { id: 'org' as const, label: 'Users & Org' },
@@ -941,7 +996,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           borderRadius: '8px',
                           border: 'none',
                           background: scorecardTab === t.id ? '#FFFFFF' : 'transparent',
-                          color: scorecardTab === t.id ? '#0F766E' : '#475569',
+                          color: scorecardTab === t.id ? '#312E81' : '#475569',
                           fontWeight: 800,
                           fontSize: '12px',
                           cursor: 'pointer',
@@ -956,20 +1011,20 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(205px, 1fr))', gap: '12px' }}>
                   {[
-                    { cat: 'org', label: 'TOTAL REGISTERED USERS', value: kpis.totalUsers ?? users.length, accent: '#0D9488', bg: '#F0FDFA', nav: ['users', 'all-users'] },
+                    { cat: 'org', label: 'TOTAL REGISTERED USERS', value: kpis.totalUsers ?? users.length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['users', 'all-users'] },
                     { cat: 'org', label: 'ACTIVE USERS', value: kpis.activeUsers ?? users.filter((u: any) => u.accountStatus !== 'Suspended' && u.accountStatus !== 'Inactive').length, accent: '#059669', bg: '#ECFDF5', nav: ['users', 'all-users'] },
                     { cat: 'org', label: 'PENDING APPROVALS', value: kpis.pendingUsers ?? users.filter((u: any) => u.accountStatus === 'Pending').length, accent: '#D97706', bg: '#FFFBEB', nav: ['users', 'account-requests'] },
-                    { cat: 'org', label: 'SALES MANAGERS', value: kpis.salesManagers ?? users.filter((u: any) => u.role === 'Sales Manager').length, accent: '#2563EB', bg: '#EFF6FF', nav: ['users', 'all-users'] },
-                    { cat: 'org', label: 'SALES EXECUTIVES', value: kpis.salesExecutives ?? users.filter((u: any) => u.role === 'Sales Executive').length, accent: '#7C3AED', bg: '#F5F3FF', nav: ['users', 'all-users'] },
-                    { cat: 'org', label: 'TOTAL CUSTOMERS', value: kpis.totalCustomers ?? customers.length, accent: '#0284C7', bg: '#F0F9FF', },
+                    { cat: 'org', label: 'SALES MANAGERS', value: kpis.salesManagers ?? users.filter((u: any) => u.role === 'Sales Manager').length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['users', 'all-users'] },
+                    { cat: 'org', label: 'SALES EXECUTIVES', value: kpis.salesExecutives ?? users.filter((u: any) => u.role === 'Sales Executive').length, accent: '#312E81', bg: '#E0E7FF', nav: ['users', 'all-users'] },
+                    { cat: 'org', label: 'TOTAL CUSTOMERS', value: kpis.totalCustomers ?? customers.length, accent: '#131831', bg: '#F1F5F9', },
                     { cat: 'org', label: 'DEPARTMENTS', value: (config.departments || []).length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['users', 'departments'] },
-                    { cat: 'org', label: 'ACTIVE TEAMS', value: (config.teams || []).length, accent: '#0F766E', bg: '#F0FDFA', nav: ['users', 'departments'] },
+                    { cat: 'org', label: 'ACTIVE TEAMS', value: (config.teams || []).length, accent: '#312E81', bg: '#EEF2FF', nav: ['users', 'departments'] },
                     { cat: 'sales', label: 'TOTAL LEADS', value: kpis.totalLeads ?? leads.length, accent: '#EA580C', bg: '#FFF7ED', nav: ['sales-admin', 'lead-management'] },
                     { cat: 'sales', label: 'UNASSIGNED LEADS', value: kpis.unassignedLeads ?? leads.filter((l: any) => !l.assignedTo).length, accent: '#E11D48', bg: '#FFF1F2', nav: ['sales-admin', 'lead-management'] },
-                    { cat: 'sales', label: 'QUALIFIED LEADS', value: leads.filter((l: any) => l.status === 'Qualified').length, accent: '#7C3AED', bg: '#F5F3FF', nav: ['sales-admin', 'lead-management'] },
-                    { cat: 'sales', label: 'ACTIVE DEALS', value: kpis.totalDeals ?? deals.length, accent: '#2563EB', bg: '#EFF6FF', nav: ['sales-admin', 'pipeline-config'] },
+                    { cat: 'sales', label: 'QUALIFIED LEADS', value: leads.filter((l: any) => l.status === 'Qualified').length, accent: '#312E81', bg: '#E0E7FF', nav: ['sales-admin', 'lead-management'] },
+                    { cat: 'sales', label: 'ACTIVE DEALS', value: kpis.totalDeals ?? deals.length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['sales-admin', 'pipeline-config'] },
                     { cat: 'sales', label: 'WON DEALS', value: kpis.wonDeals ?? deals.filter((d: any) => d.stage === 'Won').length, accent: '#059669', bg: '#ECFDF5', nav: ['sales-admin', 'pipeline-config'] },
-                    { cat: 'sales', label: 'PIPELINE VALUE', value: `₹${Number(kpis.pipelineValue || 0).toLocaleString('en-IN')}`, accent: '#0D9488', bg: '#F0FDFA', nav: ['sales-admin', 'pipeline-config'] },
+                    { cat: 'sales', label: 'PIPELINE VALUE', value: `₹${Number(kpis.pipelineValue || 0).toLocaleString('en-IN')}`, accent: '#4F46E5', bg: '#EEF2FF', nav: ['sales-admin', 'pipeline-config'] },
                     { cat: 'sales', label: 'WON REVENUE', value: `₹${Number(kpis.wonRevenue || 0).toLocaleString('en-IN')}`, accent: '#16A34A', bg: '#F0FDF4', nav: ['sales-admin', 'pipeline-config'] },
                     { cat: 'sales', label: 'TOTAL QUOTATIONS', value: quotations.length, accent: '#D97706', bg: '#FFFBEB', nav: ['sales-admin', 'products-services'] },
                     { cat: 'governance', label: 'PENDING QUOTES', value: kpis.pendingQuotations ?? quotations.filter((q: any) => q.status === 'Pending Approval').length, accent: '#EA580C', bg: '#FFF7ED', nav: ['portals', 'pending-approvals'] },
@@ -1005,11 +1060,11 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontWeight: 900, fontSize: '15px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <BarChart3 size={17} color="#0F766E" /> Organization Activity Breakdown ({dateFilter})
+                    <BarChart3 size={17} color="#312E81" /> Organization Activity Breakdown ({dateFilter})
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
                     {[
-                      { name: 'Users', count: users.length, max: Math.max(users.length, 10), grad: 'linear-gradient(90deg, #0D9488, #2DD4BF)' },
+                      { name: 'Users', count: users.length, max: Math.max(users.length, 10), grad: 'linear-gradient(90deg, #4F46E5, #818CF8)' },
                       { name: 'Customers', count: customers.length, max: Math.max(customers.length, 10), grad: 'linear-gradient(90deg, #2563EB, #60A5FA)' },
                       { name: 'Leads', count: leads.length, max: Math.max(leads.length, 10), grad: 'linear-gradient(90deg, #D97706, #FBBF24)' },
                       { name: 'Deals', count: deals.length, max: Math.max(deals.length, 10), grad: 'linear-gradient(90deg, #7C3AED, #A78BFA)' },
@@ -1037,12 +1092,12 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
                     <svg width="120" height="120" viewBox="0 0 36 36">
                       <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#E2E8F0" strokeWidth="3.5" />
-                      <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#0D9488" strokeWidth="3.5" strokeDasharray="40 60" strokeDashoffset="25" />
+                      <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#4F46E5" strokeWidth="3.5" strokeDasharray="40 60" strokeDashoffset="25" />
                       <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#6366F1" strokeWidth="3.5" strokeDasharray="35 65" strokeDashoffset="85" />
                       <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#F59E0B" strokeWidth="3.5" strokeDasharray="25 75" strokeDashoffset="50" />
                     </svg>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px', fontWeight: 700 }}>
-                      <div><span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: '#0D9488', marginRight: '8px' }} />Active Users: {users.length}</div>
+                      <div><span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: '#4F46E5', marginRight: '8px' }} />Active Users: {users.length}</div>
                       <div><span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: '#6366F1', marginRight: '8px' }} />Customers: {customers.length}</div>
                       <div><span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: '#F59E0B', marginRight: '8px' }} />Leads & Deals: {leads.length + deals.length}</div>
                     </div>
@@ -1050,7 +1105,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 </div>
               </div>
               {/* Interactive Manager -> Executive -> Client/Lead/Deal/Quote Drill-Down */}
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', borderTop: '4px solid #7C3AED' }}>
+              <div className="admin-card-hover admin-manager-drilldown" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', borderTop: '4px solid #7C3AED' }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>
                   Interactive Manager → Sales Executive → Client & Deal Drill-Down
                 </h3>
@@ -1075,7 +1130,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                 e.stopPropagation();
                                 setAnalysisManager(mgr);
                               }}
-                              style={{ padding: '4px 10px', borderRadius: '99px', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                              style={{ padding: '4px 10px', borderRadius: '99px', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                             >
                               Analysis & Graph
                             </span>
@@ -1098,7 +1153,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                   <button
                                     type="button"
                                     onClick={() => setExpandedExecId(isExOpen ? null : ex._id)}
-                                    style={{ width: '100%', padding: '10px 12px', background: isExOpen ? '#F0FDFA' : '#F8FAFC', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', textAlign: 'left', flexWrap: 'wrap', gap: '8px' }}
+                                    style={{ width: '100%', padding: '10px 12px', background: isExOpen ? '#EEF2FF' : '#F8FAFC', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', textAlign: 'left', flexWrap: 'wrap', gap: '8px' }}
                                   >
                                     <div>
                                       <strong style={{ fontSize: '13px', color: '#0F172A' }}>{ex.name}</strong>
@@ -1114,7 +1169,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                           e.stopPropagation();
                                           setInfoExec(ex);
                                         }}
-                                        style={{ padding: '2px 9px', borderRadius: '99px', background: '#0F766E', color: '#FFF', cursor: 'pointer' }}
+                                        style={{ padding: '2px 9px', borderRadius: '99px', background: '#312E81', color: '#FFF', cursor: 'pointer' }}
                                       >
                                         Info
                                       </span>
@@ -1155,7 +1210,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         return acc;
                       }, {})
                     ).map(([src, cnt]: [string, any], i) => {
-                      const colors = ['#0D9488', '#2563EB', '#D97706', '#7C3AED', '#E11D48', '#059669'];
+                      const colors = ['#4F46E5', '#2563EB', '#D97706', '#7C3AED', '#E11D48', '#059669'];
                       const pct = leads.length ? Math.round((cnt / leads.length) * 100) : 0;
                       return (
                         <div key={src} style={{ fontSize: '12.5px' }}>
@@ -1313,7 +1368,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   { label: 'PENDING ACCOUNT APPROVALS', val: users.filter((u: any) => u.accountStatus === 'Pending').length, sub: 'Awaiting Review', pill: 'Action Needed', accent: '#D97706', bg: '#FFFBEB', path: 'M2 16 L22 14 L42 12 L62 6 L82 3' },
                   { label: 'PENDING QUOTATIONS', val: quotations.filter((q: any) => q.status === 'Pending Approval').length, sub: `${quotations.length} Total Quotes`, pill: 'Approvals', accent: '#7C3AED', bg: '#F5F3FF', path: 'M2 18 L20 15 L40 13 L60 8 L82 4' },
                   { label: 'OPEN SUPPORT TICKETS', val: tickets.length, sub: 'Support Queue', pill: 'Live Queue', accent: '#E11D48', bg: '#FFF1F2', path: 'M2 12 L22 14 L42 10 L62 15 L82 7' },
-                  { label: 'UNASSIGNED LEADS', val: leads.filter((l: any) => !l.assignedTo).length, sub: `${leads.length} Total Leads`, pill: 'Lead Routing', accent: '#0D9488', bg: '#F0FDFA', path: 'M2 19 L22 14 L42 15 L62 9 L82 3' },
+                  { label: 'UNASSIGNED LEADS', val: leads.filter((l: any) => !l.assignedTo).length, sub: `${leads.length} Total Leads`, pill: 'Lead Routing', accent: '#4F46E5', bg: '#EEF2FF', path: 'M2 19 L22 14 L42 15 L62 9 L82 3' },
                 ].map((c) => (
                   <div key={c.label} className="admin-card-hover" style={{ background: c.bg, padding: '14px 16px', borderRadius: '14px', border: `1px solid ${c.accent}33`, borderTop: `4px solid ${c.accent}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>{c.label}</div>
@@ -1349,8 +1404,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <option value="Sales Manager">Sales Manager</option>
                       <option value="Admin">Business Admin</option>
                     </select>
-                    <button type="button" onClick={() => setViewMode('table')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'table' ? '#0F766E' : '#F8FAFC', color: viewMode === 'table' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Table</button>
-                    <button type="button" onClick={() => setViewMode('cards')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'cards' ? '#0F766E' : '#F8FAFC', color: viewMode === 'cards' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Cards</button>
+                    <button type="button" onClick={() => setViewMode('table')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'table' ? '#312E81' : '#F8FAFC', color: viewMode === 'table' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Table</button>
+                    <button type="button" onClick={() => setViewMode('cards')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'cards' ? '#312E81' : '#F8FAFC', color: viewMode === 'cards' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Cards</button>
                   </div>
                 </div>
 
@@ -1408,13 +1463,13 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           )}
 
           {activeItem === 'ai-support' && (
-            <div style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #CCFBF1', overflow: 'hidden', boxShadow: '0 10px 30px rgba(15,118,110,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
+            <div style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #E0E7FF', overflow: 'hidden', boxShadow: '0 10px 30px rgba(15,118,110,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
               <div style={{ background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', padding: '16px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #FDE68A' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span style={{ fontSize: 18 }}>✨</span>
                   <div>
                     <div style={{ fontSize: 16, fontWeight: 900 }}>Admin AI Support Assistant</div>
-                    <div style={{ fontSize: 11.5, color: '#CCFBF1' }}>Real-time Gemini AI · Organization, Managers &amp; Leads</div>
+                    <div style={{ fontSize: 11.5, color: '#E0E7FF' }}>Real-time Gemini AI · Organization, Managers &amp; Leads</div>
                   </div>
                 </div>
                 <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 99, background: 'rgba(253,230,138,0.18)', color: '#FDE68A', border: '1px solid rgba(253,230,138,0.35)' }}>● Live AI</span>
@@ -1422,15 +1477,15 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {admAiMsgs.map((m) => (
                   <div key={m.id} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
-                    <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? 'linear-gradient(135deg, #131831 0%, #1B2142 100%)' : '#FFFFFF', color: m.role === 'user' ? '#FFF' : '#0F172A', border: m.role === 'user' ? 'none' : '1px solid #CCFBF1', boxShadow: '0 4px 12px rgba(15,118,110,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                    <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? 'linear-gradient(135deg, #131831 0%, #1B2142 100%)' : '#FFFFFF', color: m.role === 'user' ? '#FFF' : '#0F172A', border: m.role === 'user' ? 'none' : '1px solid #E0E7FF', boxShadow: '0 4px 12px rgba(15,118,110,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
                       <div>{m.text}</div>
                       <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: 'right' }}>{m.time}</div>
                     </div>
                   </div>
                 ))}
-                {admAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0F766E' }}>✨ AI Assistant is typing...</div>}
+                {admAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#312E81' }}>✨ AI Assistant is typing...</div>}
               </div>
-              <form onSubmit={sendAdmAi} style={{ padding: 14, borderTop: '1px solid #CCFBF1', background: '#FFF', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <form onSubmit={sendAdmAi} style={{ padding: 14, borderTop: '1px solid #E0E7FF', background: '#FFF', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <input value={admAiInput} onChange={(e) => setAdmAiInput(e.target.value)} placeholder="Ask AI anything about company, managers, leads..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
                 <button type="button" onClick={toggleAdmVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: admVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)', color: admVoiceActive ? '#FFF' : '#0F172A', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   {admVoiceActive ? '🛑 Listening...' : '🎤 Voice Call'}
@@ -1456,7 +1511,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         padding: '6px 14px',
                         borderRadius: '8px',
                         border: 'none',
-                        background: reportPeriod === p ? '#0F766E' : 'transparent',
+                        background: reportPeriod === p ? '#312E81' : 'transparent',
                         color: reportPeriod === p ? '#FFFFFF' : '#475569',
                         fontWeight: 800,
                         fontSize: '12px',
@@ -1468,7 +1523,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   ))}
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button type="button" onClick={() => exportCsv(users, 'users-report.csv')} style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid #0D9488', background: '#F0FDFA', color: '#0F766E', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export Users ({users.length})</button>
+                  <button type="button" onClick={() => exportCsv(users, 'users-report.csv')} style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid #4F46E5', background: '#EEF2FF', color: '#312E81', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export Users ({users.length})</button>
                   <button type="button" onClick={() => exportCsv(customers, 'customers-report.csv')} style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid #2563EB', background: '#EFF6FF', color: '#1D4ED8', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export Customers ({customers.length})</button>
                   <button type="button" onClick={() => exportCsv(leads, 'leads-report.csv')} style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid #D97706', background: '#FFFBEB', color: '#B45309', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export Leads ({leads.length})</button>
                   <button type="button" onClick={() => exportCsv(deals, 'deals-report.csv')} style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid #7C3AED', background: '#F5F3FF', color: '#6D28D9', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export Deals ({deals.length})</button>
@@ -1508,7 +1563,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
                     <svg width="120" height="120" viewBox="0 0 36 36">
                       <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#E2E8F0" strokeWidth="4" />
-                      <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#0D9488" strokeWidth="4" strokeDasharray="45 55" strokeDashoffset="25" />
+                      <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#4F46E5" strokeWidth="4" strokeDasharray="45 55" strokeDashoffset="25" />
                       <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#2563EB" strokeWidth="4" strokeDasharray="30 70" strokeDashoffset="80" />
                       <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#D97706" strokeWidth="4" strokeDasharray="25 75" strokeDashoffset="50" />
                     </svg>
@@ -1520,7 +1575,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           return acc;
                         }, {})
                       ).map(([src, cnt]: [string, any], i) => {
-                        const colors = ['#0D9488', '#2563EB', '#D97706', '#7C3AED', '#E11D48'];
+                        const colors = ['#4F46E5', '#2563EB', '#D97706', '#7C3AED', '#E11D48'];
                         const pct = leads.length ? Math.round((cnt / leads.length) * 100) : 0;
                         return (
                           <div key={src} style={{ fontSize: '12px' }}>
@@ -1547,12 +1602,12 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   <svg width="100%" height="140" viewBox="0 0 300 100" preserveAspectRatio="none">
                     <defs>
                       <linearGradient id="adminAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0D9488" stopOpacity="0.38" />
-                        <stop offset="100%" stopColor="#0D9488" stopOpacity="0.02" />
+                        <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.38" />
+                        <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02" />
                       </linearGradient>
                     </defs>
                     <path d="M0 85 L50 70 L100 75 L150 48 L200 55 L250 28 L300 15 L300 100 L0 100 Z" fill="url(#adminAreaGrad)" />
-                    <path d="M0 85 L50 70 L100 75 L150 48 L200 55 L250 28 L300 15" fill="none" stroke="#0F766E" strokeWidth="3" strokeLinecap="round" />
+                    <path d="M0 85 L50 70 L100 75 L150 48 L200 55 L250 28 L300 15" fill="none" stroke="#312E81" strokeWidth="3" strokeLinecap="round" />
                   </svg>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginTop: '8px' }}>
                     <span>Active Deals: {deals.length}</span>
@@ -1617,7 +1672,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     {[
                       { label: 'Total Leads', val: leads.length, pct: 100, color: '#4F46E5' },
                       { label: 'Qualified', val: leads.filter((l: any) => l.lifecycleStage === 'Qualified').length, pct: 72, color: '#2563EB' },
-                      { label: 'Active Deals', val: deals.length, pct: 50, color: '#0D9488' },
+                      { label: 'Active Deals', val: deals.length, pct: 50, color: '#4F46E5' },
                       { label: 'Won Deals', val: deals.filter((d: any) => d.stage === 'Won').length, pct: 32, color: '#059669' },
                     ].map((f) => (
                       <div key={f.label} style={{ display: 'grid', gap: '3px', fontSize: '12px' }}>
@@ -1647,7 +1702,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                             <span>{mLeads} Leads</span>
                           </div>
                           <div style={{ height: '8px', borderRadius: '99px', background: '#F1F5F9' }}>
-                            <div style={{ width: `${Math.round((mLeads / maxM) * 100)}%`, height: '100%', background: '#0F766E', borderRadius: '99px' }} />
+                            <div style={{ width: `${Math.round((mLeads / maxM) * 100)}%`, height: '100%', background: '#312E81', borderRadius: '99px' }} />
                           </div>
                         </div>
                       );
@@ -1758,8 +1813,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                             </td>
                             <td style={{ padding: '10px', display: 'flex', gap: '6px' }}>
                               <button type="button" onClick={() => setSelectedExecRankId(selectedExecRankId === String(ex._id) ? '' : String(ex._id))} style={{ padding: '4px 8px', borderRadius: '6px', border: 'none', background: '#4F46E5', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Rank &amp; Graph</button>
-                              <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '4px 8px', borderRadius: '6px', border: 'none', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
-                              <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                              <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '4px 8px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
+                              <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                               <button type="button" onClick={() => setEditingUser({ ...ex })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                             </td>
                           </tr>
@@ -1786,8 +1841,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           </div>
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             <button type="button" onClick={() => setSelectedExecRankId(selectedExecRankId === String(ex._id) ? '' : String(ex._id))} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#4F46E5', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Rank &amp; Graph</button>
-                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
-                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
+                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                             <button type="button" onClick={() => setEditingUser({ ...ex })} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                           </div>
                         </div>
@@ -1807,7 +1862,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                   {[
                     { label: 'SALES MANAGERS', val: mgrs.length, sub: `${mgrs.filter((m: any) => m.accountStatus === 'Approved').length} Active`, pill: 'Leadership', accent: '#1D4ED8', bg: '#EFF6FF', path: 'M2 18 L22 14 L42 12 L62 6 L82 3' },
-                    { label: 'TEAM EXECUTIVES', val: users.filter((u: any) => u.role === 'Sales Executive').length, sub: 'Managed Staff', pill: 'Teams', accent: '#0D9488', bg: '#F0FDFA', path: 'M2 19 L20 15 L40 12 L60 7 L82 2' },
+                    { label: 'TEAM EXECUTIVES', val: users.filter((u: any) => u.role === 'Sales Executive').length, sub: 'Managed Staff', pill: 'Teams', accent: '#4F46E5', bg: '#EEF2FF', path: 'M2 19 L20 15 L40 12 L60 7 L82 2' },
                     { label: 'TEAM PIPELINE', val: `₹${Number(kpis.pipelineValue || 0).toLocaleString('en-IN')}`, sub: `${deals.length} Deals`, pill: 'Pipeline', accent: '#059669', bg: '#ECFDF5', path: 'M2 16 L22 14 L42 12 L62 6 L82 3' },
                     { label: 'MAX DISCOUNT LIMIT', val: `${config.maxDiscountPercent ?? 15}%`, sub: 'Delegated Authority', pill: 'Policy', accent: '#D97706', bg: '#FFFBEB', path: 'M2 15 L22 13 L42 10 L62 8 L82 4' },
                   ].map((c) => (
@@ -1857,9 +1912,9 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: '#DCFCE7', color: '#166534' }}>{m.accountStatus || 'Approved'}</span>
                             </td>
                             <td style={{ padding: '10px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                              <button type="button" onClick={() => setAnalysisManager(m)} style={{ padding: '4px 8px', borderRadius: '6px', border: 'none', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Analysis & Graph</button>
+                              <button type="button" onClick={() => setAnalysisManager(m)} style={{ padding: '4px 8px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Analysis & Graph</button>
                               <button type="button" onClick={() => setTargetModal({ managerId: m._id, managerName: m.name, target: m.monthlySalesTarget || 2500000 })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Set Target</button>
-                              <button type="button" onClick={() => setViewingUser(m)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                              <button type="button" onClick={() => setViewingUser(m)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                               <button type="button" onClick={() => setEditingUser({ ...m })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                             </td>
                           </tr>
@@ -1886,8 +1941,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           </div>
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             <button type="button" onClick={() => setSelectedExecRankId(selectedExecRankId === String(ex._id) ? '' : String(ex._id))} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#4F46E5', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Rank &amp; Graph</button>
-                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
-                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
+                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                             <button type="button" onClick={() => setEditingUser({ ...ex })} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                           </div>
                         </div>
@@ -1910,7 +1965,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     { label: 'PENDING ACCOUNTS', val: pendingAccounts.length, sub: 'User Access', pill: 'Review', accent: '#D97706', bg: '#FFFBEB', path: 'M2 18 L22 14 L42 12 L62 6 L82 3' },
                     { label: 'PENDING QUOTATIONS', val: pendingQuotes.length, sub: `${quotations.length} Total Quotes`, pill: 'Pricing', accent: '#7C3AED', bg: '#F5F3FF', path: 'M2 19 L20 15 L40 12 L60 7 L82 2' },
                     { label: 'APPROVED USERS', val: users.filter((u: any) => u.accountStatus === 'Approved').length, sub: 'Active Staff', pill: 'Verified', accent: '#059669', bg: '#ECFDF5', path: 'M2 16 L22 14 L42 12 L62 6 L82 3' },
-                    { label: 'AUDIT LOGS', val: (config.auditLogs || []).length, sub: 'Governance', pill: 'Tracked', accent: '#0D9488', bg: '#F0FDFA', path: 'M2 15 L22 13 L42 10 L62 8 L82 4' },
+                    { label: 'AUDIT LOGS', val: (config.auditLogs || []).length, sub: 'Governance', pill: 'Tracked', accent: '#4F46E5', bg: '#EEF2FF', path: 'M2 15 L22 13 L42 10 L62 8 L82 4' },
                   ].map((c) => (
                     <div key={c.label} className="admin-card-hover" style={{ background: c.bg, padding: '14px 16px', borderRadius: '14px', border: `1px solid ${c.accent}33`, borderTop: `4px solid ${c.accent}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>{c.label}</div>
@@ -1933,8 +1988,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900 }}>Pending Account Approvals ({pendingAccounts.length})</h3>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search applicant..." style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
-                      <button type="button" onClick={() => setViewMode('table')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'table' ? '#0F766E' : '#F8FAFC', color: viewMode === 'table' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Table</button>
-                      <button type="button" onClick={() => setViewMode('cards')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'cards' ? '#0F766E' : '#F8FAFC', color: viewMode === 'cards' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Cards</button>
+                      <button type="button" onClick={() => setViewMode('table')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'table' ? '#312E81' : '#F8FAFC', color: viewMode === 'table' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Table</button>
+                      <button type="button" onClick={() => setViewMode('cards')} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: viewMode === 'cards' ? '#312E81' : '#F8FAFC', color: viewMode === 'cards' ? '#FFF' : '#0F172A', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Cards</button>
                     </div>
                   </div>
                   <table className="admin-desktop-only" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
@@ -1980,8 +2035,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           </div>
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             <button type="button" onClick={() => setSelectedExecRankId(selectedExecRankId === String(ex._id) ? '' : String(ex._id))} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#4F46E5', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Rank &amp; Graph</button>
-                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
-                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
+                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                             <button type="button" onClick={() => setEditingUser({ ...ex })} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                           </div>
                         </div>
@@ -2004,7 +2059,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                   {[
-                    { label: 'TOTAL LEADS', val: leads.length, sub: 'All Sources', pill: 'Incoming', accent: '#0D9488', bg: '#F0FDFA', path: 'M2 18 L22 14 L42 12 L62 6 L82 3' },
+                    { label: 'TOTAL LEADS', val: leads.length, sub: 'All Sources', pill: 'Incoming', accent: '#4F46E5', bg: '#EEF2FF', path: 'M2 18 L22 14 L42 12 L62 6 L82 3' },
                     { label: 'UNASSIGNED LEADS', val: leads.filter((l: any) => !l.assignedManagerId && !l.assignedTo).length, sub: 'Needs Manager', pill: 'Pending', accent: '#D97706', bg: '#FFFBEB', path: 'M2 19 L20 15 L40 12 L60 7 L82 2' },
                     { label: 'ASSIGNED TO MANAGERS', val: leads.filter((l: any) => l.assignedManagerId).length, sub: `${mgrs.length} Managers`, pill: 'Distributed', accent: '#2563EB', bg: '#EFF6FF', path: 'M2 16 L22 14 L42 12 L62 6 L82 3' },
                     { label: 'ASSIGNED TO EXECS', val: leads.filter((l: any) => l.assignedTo).length, sub: 'Active Sales', pill: 'In Progress', accent: '#059669', bg: '#ECFDF5', path: 'M2 15 L22 13 L42 10 L62 8 L82 4' },
@@ -2098,8 +2153,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           </div>
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             <button type="button" onClick={() => setSelectedExecRankId(selectedExecRankId === String(ex._id) ? '' : String(ex._id))} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#4F46E5', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Rank &amp; Graph</button>
-                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
-                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                            <button type="button" onClick={() => setInfoExec(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Info</button>
+                            <button type="button" onClick={() => setViewingUser(ex)} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                             <button type="button" onClick={() => setEditingUser({ ...ex })} style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                           </div>
                         </div>
@@ -2115,7 +2170,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                 {[
-                  { label: 'TOTAL USERS', val: filteredUsers.length, sub: `${users.length} Total`, pill: 'Directory', accent: '#0F766E', bg: '#F0FDFA' },
+                  { label: 'TOTAL USERS', val: filteredUsers.length, sub: `${users.length} Total`, pill: 'Directory', accent: '#312E81', bg: '#EEF2FF' },
                   { label: 'ACTIVE / APPROVED', val: filteredUsers.filter((u: any) => u.accountStatus === 'Approved').length, sub: 'Verified Access', pill: 'Active', accent: '#059669', bg: '#ECFDF5' },
                   { label: 'PENDING APPROVALS', val: filteredUsers.filter((u: any) => u.accountStatus === 'Pending').length, sub: 'Awaiting Review', pill: 'Pending', accent: '#D97706', bg: '#FFFBEB' },
                   { label: 'SUSPENDED / INACTIVE', val: filteredUsers.filter((u: any) => ['Suspended', 'Rejected'].includes(u.accountStatus)).length, sub: 'Restricted', pill: 'Blocked', accent: '#E11D48', bg: '#FFF1F2' },
@@ -2149,8 +2204,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     </select>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => setViewMode('table')} style={{ padding: '7px 12px', borderRadius: '8px', border: viewMode === 'table' ? 'none' : '1px solid #CBD5E1', background: viewMode === 'table' ? '#0F766E' : '#F8FAFC', color: viewMode === 'table' ? '#FFF' : '#334155', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Table</button>
-                    <button type="button" onClick={() => setViewMode('cards')} style={{ padding: '7px 12px', borderRadius: '8px', border: viewMode === 'cards' ? 'none' : '1px solid #CBD5E1', background: viewMode === 'cards' ? '#0F766E' : '#F8FAFC', color: viewMode === 'cards' ? '#FFF' : '#334155', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Cards</button>
+                    <button type="button" onClick={() => setViewMode('table')} style={{ padding: '7px 12px', borderRadius: '8px', border: viewMode === 'table' ? 'none' : '1px solid #CBD5E1', background: viewMode === 'table' ? '#312E81' : '#F8FAFC', color: viewMode === 'table' ? '#FFF' : '#334155', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Table</button>
+                    <button type="button" onClick={() => setViewMode('cards')} style={{ padding: '7px 12px', borderRadius: '8px', border: viewMode === 'cards' ? 'none' : '1px solid #CBD5E1', background: viewMode === 'cards' ? '#312E81' : '#F8FAFC', color: viewMode === 'cards' ? '#FFF' : '#334155', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Cards</button>
                     <button type="button" onClick={() => exportCsv(filteredUsers, 'users-directory.csv')} style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export CSV</button>
                   </div>
                 </div>
@@ -2179,7 +2234,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                             <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: u.accountStatus === 'Approved' ? '#DCFCE7' : u.accountStatus === 'Pending' ? '#FEF3C7' : '#FEE2E2', color: u.accountStatus === 'Approved' ? '#166534' : u.accountStatus === 'Pending' ? '#B45309' : '#B91C1C' }}>{u.accountStatus || 'Approved'}</span>
                           </td>
                           <td style={{ padding: '10px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                            <button type="button" onClick={() => setViewingUser(u)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                            <button type="button" onClick={() => setViewingUser(u)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                             <button type="button" onClick={() => handleUserStatus(u._id, 'Approved')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #BBF7D0', background: '#DCFCE7', color: '#166534', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Approve</button>
                             <button type="button" onClick={() => setEditingUser({ ...u })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                             <button type="button" onClick={() => handleUserStatus(u._id, 'Suspended')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Suspend</button>
@@ -2202,7 +2257,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         </div>
                         <div style={{ fontSize: '11.5px', color: '#334155', fontWeight: 700 }}>{u.role} • {u.department || 'Sales'}</div>
                         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                          <button type="button" onClick={() => setViewingUser(u)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #99F6E4', background: '#F0FDFA', color: '#0F766E', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                          <button type="button" onClick={() => setViewingUser(u)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
                           <button type="button" onClick={() => handleUserStatus(u._id, 'Approved')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #BBF7D0', background: '#DCFCE7', color: '#166534', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Approve</button>
                           <button type="button" onClick={() => setEditingUser({ ...u })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                           <button type="button" onClick={() => handleUserStatus(u._id, 'Suspended')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Suspend</button>
@@ -2218,13 +2273,13 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
 
           {activeGroup === 'users' && activeItem === 'role-management' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '14px' }}>
+              <div className="admin-card-hover" style={{ background: '#FFF', padding: '22px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'grid', gap: '18px', boxShadow: '0 8px 24px rgba(15,23,42,0.04)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>Roles &amp; Permissions Matrix</h3>
-                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>Manage authority for Sales Managers and Sales Executives</p>
+                    <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0F172A' }}>Role templates</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#64748B' }}>Set the default capabilities available to each sales role.</p>
                   </div>
-                  <button type="button" disabled={saving} onClick={() => handleConfigUpdate({ rolePermissions: rolePerms, updatedAt: new Date().toISOString() }, 'Role permissions saved to database.')} style={{ padding: '8px 14px', borderRadius: '9px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Permissions'}</button>
+                  <button type="button" disabled={saving} onClick={() => handleConfigUpdate({ rolePermissions: rolePerms, updatedAt: new Date().toISOString() }, 'Role permissions saved to database.')} style={{ padding: '10px 16px', borderRadius: '9px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1 }}>{saving ? 'Saving changes...' : 'Save role templates'}</button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
                   {[
@@ -2237,24 +2292,25 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     },
                     {
                       role: 'Sales Executive',
-                      accent: '#0F766E',
-                      bg: '#F0FDFA',
+                      accent: '#312E81',
+                      bg: '#EEF2FF',
                       count: users.filter((u: any) => u.role === 'Sales Executive').length,
                       perms: ['View Assigned Leads & Clients', 'Create Quotations (within limit)', 'Log Calls, Follow-ups & Tasks', 'Update Deal Stages'],
                     },
                   ].map((r) => (
-                    <div key={r.role} style={{ padding: '16px', borderRadius: '12px', border: `1px solid ${r.accent}33`, borderTop: `4px solid ${r.accent}`, background: r.bg, display: 'grid', gap: '10px' }}>
+                    <div key={r.role} style={{ padding: '18px', borderRadius: '13px', border: `1px solid ${r.accent}33`, borderTop: `3px solid ${r.accent}`, background: r.bg, display: 'grid', gap: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div style={{ fontSize: '14.5px', fontWeight: 900, color: r.accent }}>{r.role}</div>
-                        <span style={{ padding: '2px 9px', borderRadius: '99px', background: '#FFF', border: `1px solid ${r.accent}44`, color: r.accent, fontSize: '11px', fontWeight: 800 }}>{r.count} Members</span>
+                        <div style={{ fontSize: '14px', fontWeight: 900, color: r.accent }}>{r.role}</div>
+                        <span style={{ padding: '4px 10px', borderRadius: '99px', background: '#FFF', border: `1px solid ${r.accent}44`, color: r.accent, fontSize: '11px', fontWeight: 800 }}>{r.count} {r.count === 1 ? 'member' : 'members'}</span>
                       </div>
                       <div style={{ display: 'grid', gap: '8px' }}>
                         {r.perms.map((p) => (
-                          <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: 700, color: '#0F172A', cursor: 'pointer' }}>
+                          <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px', border: '1px solid rgba(148,163,184,0.22)', borderRadius: '9px', background: 'rgba(255,255,255,0.72)', fontSize: '12.5px', fontWeight: 650, color: '#1E293B', cursor: 'pointer' }}>
                             <input
                               type="checkbox"
                               checked={!!rolePerms[r.role]?.[p]}
                               onChange={(e) => setRolePerms((prev) => ({ ...prev, [r.role]: { ...(prev[r.role] || {}), [p]: e.target.checked } }))}
+                              style={{ width: '16px', height: '16px', accentColor: r.accent, flexShrink: 0 }}
                             />
                             {p}
                           </label>
@@ -2265,24 +2321,40 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 </div>
               </div>
 
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
-                <div style={{ marginBottom: '12px' }}>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>Team Member Role &amp; Authority</h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>View and update roles for Sales Managers and Sales Executives</p>
+              <div className="admin-card-hover" style={{ background: '#FFF', padding: '22px', borderRadius: '16px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 8px 24px rgba(15,23,42,0.04)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap', marginBottom: '16px' }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0F172A' }}>Team access</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#64748B' }}>Assign roles and review individual access for your team.</p>
+                  </div>
+                  <span style={{ padding: '6px 11px', borderRadius: '999px', background: '#F1F5F9', color: '#334155', fontSize: '11.5px', fontWeight: 800 }}>{roleTeamMembers.length} members shown</span>
                 </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+                  <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '420px' }}>
+                    <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }} />
+                    <input value={roleMemberSearch} onChange={(e) => setRoleMemberSearch(e.target.value)} placeholder="Search name, email, department..." aria-label="Search team members" style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px 9px 34px', borderRadius: '9px', border: '1px solid #CBD5E1', fontSize: '12.5px', outlineColor: '#312E81' }} />
+                  </div>
+                  <select value={roleMemberFilter} onChange={(e) => setRoleMemberFilter(e.target.value)} aria-label="Filter team members by role" style={{ minWidth: '175px', padding: '9px 12px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#FFF', fontSize: '12.5px', fontWeight: 700, color: '#334155' }}>
+                    <option value="all">All sales roles</option>
+                    <option value="Sales Manager">Sales Managers</option>
+                    <option value="Sales Executive">Sales Executives</option>
+                  </select>
+                </div>
+                <table style={{ width: '100%', minWidth: '860px', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                   <thead>
-                    <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
-                      <th style={{ padding: '10px' }}>Member</th>
-                      <th style={{ padding: '10px' }}>Department</th>
-                      <th style={{ padding: '10px' }}>Reporting Manager</th>
-                      <th style={{ padding: '10px' }}>Status</th>
-                      <th style={{ padding: '10px' }}>Assigned Role</th>
-                      <th style={{ padding: '10px' }}>Member Permissions</th>
+                    <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
+                      <th style={{ padding: '12px 14px' }}>Team member</th>
+                      <th style={{ padding: '12px 14px' }}>Department</th>
+                      <th style={{ padding: '12px 14px' }}>Reporting manager</th>
+                      <th style={{ padding: '12px 14px' }}>Account status</th>
+                      <th style={{ padding: '12px 14px' }}>Role</th>
+                      <th style={{ padding: '12px 14px' }}>Access</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {users.filter((u: any) => ['Sales Manager', 'Manager', 'Sales Executive'].includes(u.role)).map((u: any) => {
+                    {roleTeamMembers.length === 0 ? (
+                      <tr><td colSpan={6} style={{ padding: '34px 16px', textAlign: 'center', color: '#64748B' }}><div style={{ fontWeight: 800, color: '#334155' }}>No team members found</div><div style={{ marginTop: '4px', fontSize: '12px' }}>Try another search or role filter.</div></td></tr>
+                    ) : roleTeamMembers.map((u: any) => {
                       const isPermOpen = expandedMgrId === `perm-${u._id}`;
                       const uPerms = u.permissions || {};
                       return (
@@ -2337,14 +2409,17 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                     <label key={permKey} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFF', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
                                       <input
                                         type="checkbox"
-                                        checked={uPerms[permKey] !== false}
+                                        checked={Array.isArray(uPerms) && uPerms.includes(({ 'View Leads': 'view', 'Edit Deals': 'edit', 'Create Quotations': 'create', 'Approve Discounts': 'approve', 'Export Data': 'export' } as Record<string, string>)[permKey])}
                                         onChange={async (e) => {
-                                          const nextPerms = { ...uPerms, [permKey]: e.target.checked };
+                                          const actionByLabel: Record<string, string> = { 'View Leads': 'view', 'Edit Deals': 'edit', 'Create Quotations': 'create', 'Approve Discounts': 'approve', 'Export Data': 'export' };
+                                          const action = actionByLabel[permKey];
+                                          const currentPermissions: string[] = Array.isArray(uPerms) ? uPerms : [];
+                                          const nextPermissions = e.target.checked ? [...new Set([...currentPermissions, action])] : currentPermissions.filter((permission) => permission !== action);
                                           try {
                                             const r = await fetch(`${apiBaseUrl}/api/business-admin/users/${u._id}`, {
                                               method: 'PATCH',
                                               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                                              body: JSON.stringify({ permissions: nextPerms }),
+                                              body: JSON.stringify({ permissions: nextPermissions }),
                                             });
                                             const d = await r.json().catch(() => ({}));
                                             if (!r.ok || !d.success) throw new Error(d.message || 'Permission update failed');
@@ -2429,7 +2504,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <button type="button" onClick={() => setSelectedClientRecord(null)} style={{ padding: '8px 14px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', color: '#0F172A' }}>← Back to Total Clients</button>
                       {phoneDigits && (
                         <>
-                          <a href={`tel:${phoneDigits}`} style={{ padding: '8px 14px', borderRadius: '9px', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>📞 Direct Call</a>
+                          <a href={`tel:${phoneDigits}`} style={{ padding: '8px 14px', borderRadius: '9px', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>📞 Direct Call</a>
                           <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noreferrer" style={{ padding: '8px 14px', borderRadius: '9px', background: '#16A34A', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>💬 WhatsApp</a>
                         </>
                       )}
@@ -2481,7 +2556,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Requirements</span><strong>{raw.requirements || raw.notes || '—'}</strong></div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Deals / Projects</span><strong>{clientDeals.length} ({clientDeals.filter((d: any) => d.stage === 'Won').length} Won)</strong></div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Quotations</span><strong>{clientQuotes.length}</strong></div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Estimated Value</span><strong style={{ color: '#0F766E' }}>₹{Number(selectedClientRecord.value || 0).toLocaleString('en-IN')}</strong></div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Estimated Value</span><strong style={{ color: '#312E81' }}>₹{Number(selectedClientRecord.value || 0).toLocaleString('en-IN')}</strong></div>
                         </div>
                       </div>
                       <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '10px' }}>
@@ -2520,7 +2595,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   {[
                     { label: 'FINALIZED CLIENTS', val: finalizedList.length, sub: 'Active / Project Finalized', pill: 'Clients', accent: '#059669', bg: '#ECFDF5' },
                     { label: 'LEAD CLIENTS', val: leadClientsList.length, sub: 'Not Finalized Yet', pill: 'Pipeline', accent: '#2563EB', bg: '#EFF6FF' },
-                    { label: 'WON DEALS', val: deals.filter((d: any) => d.stage === 'Won').length, sub: 'Closed Projects', pill: 'Won', accent: '#0D9488', bg: '#F0FDFA' },
+                    { label: 'WON DEALS', val: deals.filter((d: any) => d.stage === 'Won').length, sub: 'Closed Projects', pill: 'Won', accent: '#4F46E5', bg: '#EEF2FF' },
                     { label: 'TOTAL RECORDS', val: finalizedList.length + leadClientsList.length, sub: 'Clients + Leads', pill: 'Directory', accent: '#7C3AED', bg: '#F5F3FF' },
                   ].map((c) => (
                     <div key={c.label} className="admin-card-hover" style={{ background: c.bg, padding: '14px 16px', borderRadius: '14px', border: `1px solid ${c.accent}33`, borderTop: `4px solid ${c.accent}`, display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -2541,7 +2616,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         { id: 'leads' as const, label: `Lead Clients (${leadClientsList.length})` },
                         { id: 'all' as const, label: `All (${finalizedList.length + leadClientsList.length})` },
                       ].map((t) => (
-                        <button key={t.id} type="button" onClick={() => setClientTab(t.id)} style={{ padding: '7px 14px', borderRadius: '8px', border: clientTab === t.id ? 'none' : '1px solid #CBD5E1', background: clientTab === t.id ? '#0F766E' : '#F8FAFC', color: clientTab === t.id ? '#FFF' : '#334155', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>{t.label}</button>
+                        <button key={t.id} type="button" onClick={() => setClientTab(t.id)} style={{ padding: '7px 14px', borderRadius: '8px', border: clientTab === t.id ? 'none' : '1px solid #CBD5E1', background: clientTab === t.id ? '#312E81' : '#F8FAFC', color: clientTab === t.id ? '#FFF' : '#334155', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>{t.label}</button>
                       ))}
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2616,7 +2691,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                   {[
                     { label: 'TOTAL DEALS', val: deals.length, sub: `${deals.filter((d: any) => !['Won', 'Lost'].includes(d.stage)).length} Active`, pill: 'Pipeline', accent: '#2563EB', bg: '#EFF6FF' },
-                    { label: 'PIPELINE VALUE', val: `₹${pipelineVal.toLocaleString('en-IN')}`, sub: 'Open & Won', pill: 'Forecast', accent: '#0D9488', bg: '#F0FDFA' },
+                    { label: 'PIPELINE VALUE', val: `₹${pipelineVal.toLocaleString('en-IN')}`, sub: 'Open & Won', pill: 'Forecast', accent: '#4F46E5', bg: '#EEF2FF' },
                     { label: 'WON DEALS', val: wonDeals.length, sub: `${deals.length ? Math.round((wonDeals.length / deals.length) * 100) : 0}% Win Rate`, pill: 'Closed', accent: '#059669', bg: '#ECFDF5' },
                     { label: 'WON REVENUE', val: `₹${wonRev.toLocaleString('en-IN')}`, sub: 'Realized Value', pill: 'Revenue', accent: '#7C3AED', bg: '#F5F3FF' },
                   ].map((c) => (
@@ -2640,7 +2715,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         <div key={st} style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #E2E8F0', background: '#F8FAFC' }}>
                           <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>{st}</div>
                           <div style={{ fontSize: '17px', fontWeight: 900, color: '#0F172A', marginTop: '2px' }}>{stDeals.length}</div>
-                          <div style={{ fontSize: '11px', fontWeight: 700, color: '#0F766E' }}>₹{stVal.toLocaleString('en-IN')}</div>
+                          <div style={{ fontSize: '11px', fontWeight: 700, color: '#312E81' }}>₹{stVal.toLocaleString('en-IN')}</div>
                         </div>
                       );
                     })}
@@ -2685,11 +2760,11 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                 <div style={{ fontSize: '11px', color: '#64748B' }}>{d.companyName || d.customerEmail || '—'}</div>
                               </td>
                               <td style={{ padding: '10px', fontWeight: 700, color: '#0F172A' }}>{execName}</td>
-                              <td style={{ padding: '10px', fontWeight: 700, color: '#0F766E' }}>{mgrName}</td>
+                              <td style={{ padding: '10px', fontWeight: 700, color: '#312E81' }}>{mgrName}</td>
                               <td style={{ padding: '10px' }}>
                                 <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: d.stage === 'Won' ? '#DCFCE7' : d.stage === 'Lost' ? '#FEE2E2' : '#EFF6FF', color: d.stage === 'Won' ? '#166534' : d.stage === 'Lost' ? '#B91C1C' : '#1E40AF' }}>{d.stage || 'Lead'}</span>
                               </td>
-                              <td style={{ padding: '10px', fontWeight: 800, color: '#0F766E' }}>₹{Number(d.value || d.amount || 0).toLocaleString('en-IN')}</td>
+                              <td style={{ padding: '10px', fontWeight: 800, color: '#312E81' }}>₹{Number(d.value || d.amount || 0).toLocaleString('en-IN')}</td>
                               <td style={{ padding: '10px', fontSize: '11.5px', color: '#475569' }}>{lastAct}</td>
                               <td style={{ padding: '10px', color: '#64748B' }}>{d.expectedCloseDate ? new Date(d.expectedCloseDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                             </tr>
@@ -2714,7 +2789,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     { label: 'TOTAL QUOTATIONS', val: quotations.length, sub: 'Company-wide', pill: 'Quotes', accent: '#4F46E5', bg: '#EEF2FF' },
                     { label: 'APPROVED / SENT', val: approvedQuotes.length, sub: 'Ready for Client', pill: 'Active', accent: '#059669', bg: '#ECFDF5' },
                     { label: 'PENDING APPROVAL', val: pendingQuotes.length, sub: 'Needs Review', pill: 'Queue', accent: '#D97706', bg: '#FFFBEB' },
-                    { label: 'TOTAL QUOTE VALUE', val: `₹${totalQuoteVal.toLocaleString('en-IN')}`, sub: `Max Discount: ${config.maxDiscountPercent ?? 15}%`, pill: 'Value', accent: '#0D9488', bg: '#F0FDFA' },
+                    { label: 'TOTAL QUOTE VALUE', val: `₹${totalQuoteVal.toLocaleString('en-IN')}`, sub: `Max Discount: ${config.maxDiscountPercent ?? 15}%`, pill: 'Value', accent: '#4F46E5', bg: '#EEF2FF' },
                   ].map((c) => (
                     <div key={c.label} className="admin-card-hover" style={{ background: c.bg, padding: '14px 16px', borderRadius: '14px', border: `1px solid ${c.accent}33`, borderTop: `4px solid ${c.accent}`, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>{c.label}</div>
@@ -2774,7 +2849,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <input placeholder="Notes / Terms" value={quoteForm.notes} onChange={(e) => setQuoteForm((p) => ({ ...p, notes: e.target.value }))} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px' }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button type="submit" disabled={saving} style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Quotation'}</button>
+                      <button type="submit" disabled={saving} style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Quotation'}</button>
                     </div>
                   </form>
                 )}
@@ -2786,7 +2861,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#64748B' }}>Saved quotations created by you and your sales team</p>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button type="button" onClick={() => setShowCreateQuote((v) => !v)} style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>+ Create Quotation</button>
+                      <button type="button" onClick={() => setShowCreateQuote((v) => !v)} style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>+ Create Quotation</button>
                       <button type="button" onClick={() => exportCsv(quotations, 'company-quotations.csv')} style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>Export CSV</button>
                     </div>
                   </div>
@@ -2813,7 +2888,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               <div style={{ fontSize: '11px', color: '#64748B' }}>{q.customerName || '—'}{q.customerEmail ? ` • ${q.customerEmail}` : ''}</div>
                             </td>
                             <td style={{ padding: '10px', fontWeight: 700, color: '#334155' }}>{q.createdBy?.name || q.salesExecutiveName || q.assignedTo?.name || 'Admin'}</td>
-                            <td style={{ padding: '10px', fontWeight: 800, color: '#0F766E' }}>₹{Number(q.totalAmount || q.amount || 0).toLocaleString('en-IN')}{q.discountPercent ? ` (-${q.discountPercent}%)` : ''}</td>
+                            <td style={{ padding: '10px', fontWeight: 800, color: '#312E81' }}>₹{Number(q.totalAmount || q.amount || 0).toLocaleString('en-IN')}{q.discountPercent ? ` (-${q.discountPercent}%)` : ''}</td>
                             <td style={{ padding: '10px' }}>
                               <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: ['Approved', 'Sent', 'Accepted'].includes(q.status) ? '#DCFCE7' : q.status === 'Rejected' ? '#FEE2E2' : '#FEF3C7', color: ['Approved', 'Sent', 'Accepted'].includes(q.status) ? '#166534' : q.status === 'Rejected' ? '#B91C1C' : '#B45309' }}>{q.status || 'Draft'}</span>
                             </td>
@@ -2832,7 +2907,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="admin-card-hover" style={{ background: '#FFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                  <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'linear-gradient(135deg, #0F766E, #0D9488)', color: '#FFF', display: 'grid', placeItems: 'center', fontSize: '20px', fontWeight: 900 }}>
+                  <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'linear-gradient(135deg, #312E81, #4F46E5)', color: '#FFF', display: 'grid', placeItems: 'center', fontSize: '20px', fontWeight: 900 }}>
                     {(myProfileForm.name || 'A').charAt(0).toUpperCase()}
                   </div>
                   <div>
@@ -2845,10 +2920,10 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     e.preventDefault();
                     try {
                       setSaving(true);
-                      const r = await fetch(`${apiBaseUrl}/api/business-admin/my-profile`, {
+                      const r = await fetch(`${apiBaseUrl}/business-admin/my-profile`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                        body: JSON.stringify({ ...myProfileForm, preferences: myPrefs }),
+                        body: JSON.stringify(myProfileForm),
                       });
                       const d = await r.json().catch(() => ({}));
                       if (!r.ok || !d.success) throw new Error(d.message || 'Could not update profile');
@@ -2868,7 +2943,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>EMAIL ADDRESS</label>
-                    <input disabled value={users.find((u: any) => ['Admin', 'Business Admin'].includes(u.role))?.email || 'Admin'} style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#64748B', fontSize: '13px', boxSizing: 'border-box' }} />
+                    <input disabled value={admin.email || 'Admin'} style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#64748B', fontSize: '13px', boxSizing: 'border-box' }} />
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>MOBILE NUMBER</label>
@@ -2879,12 +2954,11 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     <input value={myProfileForm.designation} onChange={(e) => setMyProfileForm((p) => ({ ...p, designation: e.target.value }))} style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }} />
                   </div>
                   <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
-                    <button type="submit" disabled={saving} style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Profile'}</button>
+                    <button type="submit" disabled={saving} style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Profile'}</button>
                   </div>
                 </form>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '12px' }}>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>Change Password</h3>
@@ -2895,7 +2969,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       e.preventDefault();
                       try {
                         setSaving(true);
-                        const r = await fetch(`${apiBaseUrl}/api/business-admin/change-password`, {
+                        const r = await fetch(`${apiBaseUrl}/business-admin/change-password`, {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                           body: JSON.stringify(pwdForm),
@@ -2926,56 +3000,16 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           onChange={(e) => setPwdForm((p) => ({ ...p, [f.key]: e.target.value }))}
                           style={{ width: '100%', padding: '9px 60px 9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                         />
-                        <button type="button" onClick={() => setShowPwdFields((p) => ({ ...p, [f.visKey]: !p[f.visKey] }))} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'transparent', color: '#0F766E', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>
+                        <button type="button" onClick={() => setShowPwdFields((p) => ({ ...p, [f.visKey]: !p[f.visKey] }))} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'transparent', color: '#312E81', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>
                           {showPwdFields[f.visKey] ? 'Hide' : 'Show'}
                         </button>
                       </div>
                     ))}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const r = await fetch(`${apiBaseUrl}/api/business-admin/forgot-password`, {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                            });
-                            const d = await r.json().catch(() => ({}));
-                            if (!r.ok || !d.success) throw new Error(d.message || 'Reset request failed');
-                            setBanner({ type: 'success', text: d.message });
-                          } catch (err: any) {
-                            setBanner({ type: 'error', text: err?.message || 'Could not send reset email' });
-                          }
-                        }}
-                        style={{ border: 'none', background: 'transparent', color: '#4F46E5', fontSize: '12px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                      >
-                        Forgot Password? Send Reset Email
-                      </button>
-                      <button type="submit" disabled={saving} style={{ padding: '9px 16px', borderRadius: '9px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>Update Password</button>
+                      <button type="submit" disabled={saving} style={{ padding: '9px 16px', borderRadius: '9px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>Update Password</button>
                     </div>
                   </form>
                 </div>
-
-                <div className="admin-card-hover" style={{ background: '#FFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '12px', alignContent: 'start' }}>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>Security &amp; Login Activity</h3>
-                    <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#64748B' }}>Monitor your active session and account security</p>
-                  </div>
-                  <div style={{ display: 'grid', gap: '8px', fontSize: '12.5px' }}>
-                    <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: '#64748B', fontWeight: 700 }}>Current Session</span>
-                      <strong style={{ color: '#059669' }}>Active Now</strong>
-                    </div>
-                    <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: '#64748B', fontWeight: 700 }}>Last Login</span>
-                      <strong style={{ color: '#0F172A' }}>Today</strong>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setBanner({ type: 'success', text: 'Signed out from all other devices.' })} style={{ padding: '9px 14px', borderRadius: '9px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#B91C1C', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
-                    Logout From Other Devices
-                  </button>
-                </div>
-              </div>
 
               <div className="admin-card-hover" style={{ background: '#FFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
@@ -2989,7 +3023,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     onClick={async () => {
                       try {
                         setSaving(true);
-                        const r = await fetch(`${apiBaseUrl}/api/business-admin/my-profile`, {
+                        const r = await fetch(`${apiBaseUrl}/business-admin/my-profile`, {
                           method: 'PUT',
                           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                           body: JSON.stringify({ preferences: myPrefs }),
@@ -2997,15 +3031,16 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         const d = await r.json().catch(() => ({}));
                         if (!r.ok || !d.success) throw new Error(d.message || 'Could not save preferences');
                         setBanner({ type: 'success', text: 'Preferences saved.' });
+                        await fetchDashboard();
                       } catch (err: any) {
                         setBanner({ type: 'error', text: err?.message || 'Failed to save preferences' });
                       } finally {
                         setSaving(false);
                       }
                     }}
-                    style={{ padding: '8px 16px', borderRadius: '9px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
+                    style={{ padding: '8px 16px', borderRadius: '9px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1 }}
                   >
-                    Save Preferences
+                    {saving ? 'Saving...' : 'Save Preferences'}
                   </button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', fontSize: '12.5px' }}>
@@ -3016,7 +3051,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     { key: 'securityAlerts', label: 'Security Alerts' },
                   ].map((item) => (
                     <label key={item.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontWeight: 700, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={(myPrefs as any)[item.key]} onChange={(e) => setMyPrefs((p) => ({ ...p, [item.key]: e.target.checked }))} />
+                      <input type="checkbox" style={{ accentColor: '#312E81' }} checked={(myPrefs as any)[item.key]} onChange={(e) => setMyPrefs((p) => ({ ...p, [item.key]: e.target.checked }))} />
                       {item.label}
                     </label>
                   ))}
@@ -3041,109 +3076,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 </div>
               </div>
 
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
-                <div style={{ marginBottom: '12px' }}>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>Team Member Role &amp; Authority</h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>View and update roles for Sales Managers and Sales Executives</p>
-                </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                  <thead>
-                    <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
-                      <th style={{ padding: '10px' }}>Member</th>
-                      <th style={{ padding: '10px' }}>Department</th>
-                      <th style={{ padding: '10px' }}>Reporting Manager</th>
-                      <th style={{ padding: '10px' }}>Status</th>
-                      <th style={{ padding: '10px' }}>Assigned Role</th>
-                      <th style={{ padding: '10px' }}>Member Permissions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.filter((u: any) => ['Sales Manager', 'Manager', 'Sales Executive'].includes(u.role)).map((u: any) => {
-                      const isPermOpen = expandedMgrId === `perm-${u._id}`;
-                      const uPerms = u.permissions || {};
-                      return (
-                        <React.Fragment key={u._id}>
-                          <tr style={{ borderBottom: isPermOpen ? 'none' : '1px solid #F1F5F9' }}>
-                            <td style={{ padding: '10px' }}>
-                              <div style={{ fontWeight: 800, color: '#0F172A' }}>{u.name}</div>
-                              <div style={{ fontSize: '11px', color: '#64748B' }}>{u.email}</div>
-                            </td>
-                            <td style={{ padding: '10px', color: '#334155', fontWeight: 600 }}>{u.department || 'Sales'}</td>
-                            <td style={{ padding: '10px', color: '#475569' }}>{u.reportingManagerName || '—'}</td>
-                            <td style={{ padding: '10px' }}>
-                              <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: u.accountStatus === 'Approved' ? '#DCFCE7' : '#FEF3C7', color: u.accountStatus === 'Approved' ? '#166534' : '#B45309' }}>{u.accountStatus || 'Approved'}</span>
-                            </td>
-                            <td style={{ padding: '10px' }}>
-                              <select
-                                value={u.role}
-                                onChange={async (e) => {
-                                  const nextRole = e.target.value;
-                                  try {
-                                    const r = await fetch(`${apiBaseUrl}/api/business-admin/users/${u._id}`, {
-                                      method: 'PATCH',
-                                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                                      body: JSON.stringify({ role: nextRole }),
-                                    });
-                                    const d = await r.json().catch(() => ({}));
-                                    if (!r.ok || !d.success) throw new Error(d.message || 'Role update failed');
-                                    setBanner({ type: 'success', text: `${u.name} updated to ${nextRole}.` });
-                                    await fetchDashboard();
-                                  } catch (err: any) {
-                                    setBanner({ type: 'error', text: err?.message || 'Could not update role' });
-                                  }
-                                }}
-                                style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12px', fontWeight: 700, background: '#F8FAFC', cursor: 'pointer' }}
-                              >
-                                <option value="Sales Manager">Sales Manager</option>
-                                <option value="Sales Executive">Sales Executive</option>
-                              </select>
-                            </td>
-                            <td style={{ padding: '10px' }}>
-                              <button type="button" onClick={() => setExpandedMgrId(isPermOpen ? null : `perm-${u._id}`)} style={{ padding: '5px 10px', borderRadius: '8px', border: '1px solid #C7D2FE', background: isPermOpen ? '#4F46E5' : '#EEF2FF', color: isPermOpen ? '#FFF' : '#4338CA', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}>
-                                {isPermOpen ? 'Hide' : 'Permissions'}
-                              </button>
-                            </td>
-                          </tr>
-                          {isPermOpen && (
-                            <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0' }}>
-                              <td colSpan={6} style={{ padding: '12px 16px' }}>
-                                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0F172A', marginBottom: '8px' }}>Individual Permissions for {u.name} ({u.role})</div>
-                                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                                  {['View Leads', 'Edit Deals', 'Create Quotations', 'Approve Discounts', 'Export Data'].map((permKey) => (
-                                    <label key={permKey} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFF', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-                                      <input
-                                        type="checkbox"
-                                        checked={uPerms[permKey] !== false}
-                                        onChange={async (e) => {
-                                          const nextPerms = { ...uPerms, [permKey]: e.target.checked };
-                                          try {
-                                            const r = await fetch(`${apiBaseUrl}/api/business-admin/users/${u._id}`, {
-                                              method: 'PATCH',
-                                              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                                              body: JSON.stringify({ permissions: nextPerms }),
-                                            });
-                                            const d = await r.json().catch(() => ({}));
-                                            if (!r.ok || !d.success) throw new Error(d.message || 'Permission update failed');
-                                            setBanner({ type: 'success', text: `Updated ${permKey} for ${u.name}.` });
-                                            await fetchDashboard();
-                                          } catch (err: any) {
-                                            setBanner({ type: 'error', text: err?.message || 'Could not update permission' });
-                                          }
-                                        }}
-                                      />
-                                      {permKey}
-                                    </label>
-                                  ))}
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              
             </div>
           )}
 
@@ -3151,7 +3084,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="admin-card-hover" style={{ background: '#FFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                  <div style={{ width: '54px', height: '54px', borderRadius: '50%', background: 'linear-gradient(135deg, #0F766E, #059669)', color: '#FFF', display: 'grid', placeItems: 'center', fontSize: '20px', fontWeight: 900 }}>
+                  <div style={{ width: '54px', height: '54px', borderRadius: '50%', background: 'linear-gradient(135deg, #312E81, #059669)', color: '#FFF', display: 'grid', placeItems: 'center', fontSize: '20px', fontWeight: 900 }}>
                     {(myProfileForm.name || 'A').charAt(0).toUpperCase()}
                   </div>
                   <div>
@@ -3165,7 +3098,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 {[
                   { title: 'AI Support Assistant', desc: 'Get instant answers about your team, leads, and CRM operations.', action: 'Open AI Support', onClick: () => { setActiveGroup('overview'); setActiveItem('ai-support'); }, accent: '#4F46E5', bg: '#EEF2FF' },
-                  { title: 'My Account & Security', desc: 'Update your profile, change password, and manage preferences.', action: 'Manage Security', onClick: () => { setActiveGroup('configuration'); setActiveItem('org-settings'); }, accent: '#0F766E', bg: '#F0FDFA' },
+                  { title: 'My Account & Security', desc: 'Update your profile, change password, and manage preferences.', action: 'Manage Security', onClick: () => { setActiveGroup('configuration'); setActiveItem('org-settings'); }, accent: '#312E81', bg: '#EEF2FF' },
                   { title: 'Platform Support', desc: 'Need help with your workspace? Reach out to our support team.', action: 'Contact Support', onClick: () => setBanner({ type: 'success', text: 'Support request noted. Our team will reach out to your registered email.' }), accent: '#0284C7', bg: '#F0F9FF' },
                 ].map((card) => (
                   <div key={card.title} className="admin-card-hover" style={{ background: card.bg, padding: '18px', borderRadius: '14px', border: `1px solid ${card.accent}33`, borderTop: `4px solid ${card.accent}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
@@ -3195,7 +3128,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     type="button"
                     disabled={saving}
                     onClick={() => handleConfigUpdate({ updatedAt: new Date().toISOString() }, `${activeItemObj?.label} settings saved.`)}
-                    style={{ padding: '8px 14px', borderRadius: '9px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
+                    style={{ padding: '8px 14px', borderRadius: '9px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
                   >
                     Save Policy
                   </button>
@@ -3256,7 +3189,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 )}
               </div>
               {/* Interactive Manager -> Executive -> Client/Lead/Deal/Quote Drill-Down */}
-              <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', borderTop: '4px solid #7C3AED' }}>
+              <div className="admin-card-hover admin-manager-drilldown" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', borderTop: '4px solid #7C3AED' }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>
                   Interactive Manager → Sales Executive → Client & Deal Drill-Down
                 </h3>
@@ -3281,7 +3214,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                 e.stopPropagation();
                                 setAnalysisManager(mgr);
                               }}
-                              style={{ padding: '4px 10px', borderRadius: '99px', background: '#0F766E', color: '#FFF', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                              style={{ padding: '4px 10px', borderRadius: '99px', background: '#312E81', color: '#FFF', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                             >
                               Analysis & Graph
                             </span>
@@ -3304,7 +3237,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                   <button
                                     type="button"
                                     onClick={() => setExpandedExecId(isExOpen ? null : ex._id)}
-                                    style={{ width: '100%', padding: '10px 12px', background: isExOpen ? '#F0FDFA' : '#F8FAFC', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', textAlign: 'left', flexWrap: 'wrap', gap: '8px' }}
+                                    style={{ width: '100%', padding: '10px 12px', background: isExOpen ? '#EEF2FF' : '#F8FAFC', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', textAlign: 'left', flexWrap: 'wrap', gap: '8px' }}
                                   >
                                     <div>
                                       <strong style={{ fontSize: '13px', color: '#0F172A' }}>{ex.name}</strong>
@@ -3320,7 +3253,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                                           e.stopPropagation();
                                           setInfoExec(ex);
                                         }}
-                                        style={{ padding: '2px 9px', borderRadius: '99px', background: '#0F766E', color: '#FFF', cursor: 'pointer' }}
+                                        style={{ padding: '2px 9px', borderRadius: '99px', background: '#312E81', color: '#FFF', cursor: 'pointer' }}
                                       >
                                         Info
                                       </span>
@@ -3361,7 +3294,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         return acc;
                       }, {})
                     ).map(([src, cnt]: [string, any], i) => {
-                      const colors = ['#0D9488', '#2563EB', '#D97706', '#7C3AED', '#E11D48', '#059669'];
+                      const colors = ['#4F46E5', '#2563EB', '#D97706', '#7C3AED', '#E11D48', '#059669'];
                       const pct = leads.length ? Math.round((cnt / leads.length) * 100) : 0;
                       return (
                         <div key={src} style={{ fontSize: '12.5px' }}>
@@ -3544,7 +3477,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               placeholder="Monthly Sales Target (₹)"
               style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }}
             />
-            <button type="submit" disabled={saving || !targetModal.managerId} style={{ padding: '11px', borderRadius: '10px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, cursor: 'pointer' }}>
+            <button type="submit" disabled={saving || !targetModal.managerId} style={{ padding: '11px', borderRadius: '10px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, cursor: 'pointer' }}>
               {saving ? 'Saving...' : 'Save Monthly Target'}
             </button>
           </form>
@@ -3560,17 +3493,17 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         return (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 70, padding: '16px' }}>
             <div className="admin-fade-in" style={{ background: '#FFF', borderRadius: '18px', overflow: 'hidden', width: '100%', maxWidth: '600px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 48px rgba(4,47,46,0.28)' }}>
-              <div style={{ background: 'linear-gradient(135deg, #042F2E 0%, #0F766E 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
+              <div style={{ background: 'linear-gradient(135deg, #131831 0%, #312E81 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{infoExec.name} — Performance & Leads Info</h3>
-                  <div style={{ fontSize: '11.5px', color: '#99F6E4' }}>{infoExec.email} • {infoExec.department || 'Sales'}</div>
+                  <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{infoExec.email} • {infoExec.department || 'Sales'}</div>
                 </div>
                 <button type="button" onClick={() => setInfoExec(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
               </div>
               <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '10px', alignSelf: 'flex-start' }}>
                   {(['Weekly', 'Monthly', 'Yearly', 'Overall'] as const).map((p) => (
-                    <button key={p} type="button" onClick={() => setInfoPeriod(p)} style={{ padding: '5px 12px', borderRadius: '8px', border: 'none', background: infoPeriod === p ? '#0F766E' : 'transparent', color: infoPeriod === p ? '#FFF' : '#475569', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>{p}</button>
+                    <button key={p} type="button" onClick={() => setInfoPeriod(p)} style={{ padding: '5px 12px', borderRadius: '8px', border: 'none', background: infoPeriod === p ? '#312E81' : 'transparent', color: infoPeriod === p ? '#FFF' : '#475569', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>{p}</button>
                   ))}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '12px' }}>
@@ -3584,12 +3517,12 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   <svg width="100%" height="110" viewBox="0 0 300 90" preserveAspectRatio="none">
                     <defs>
                       <linearGradient id="execAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0D9488" stopOpacity="0.4" />
-                        <stop offset="100%" stopColor="#0D9488" stopOpacity="0.02" />
+                        <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.4" />
+                        <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02" />
                       </linearGradient>
                     </defs>
                     <path d={`M0 80 L60 ${72 - Math.min(20, exLeads.length * 4)} L120 ${65 - Math.min(25, exDeals.length * 4)} L180 ${55 - Math.min(25, exDeals.length * 5)} L240 ${40 - Math.min(20, exQuotes.length * 4)} L300 ${exLeads.length + exDeals.length > 0 ? 15 : 75} L300 90 L0 90 Z`} fill="url(#execAreaGrad)" />
-                    <path d={`M0 80 L60 ${72 - Math.min(20, exLeads.length * 4)} L120 ${65 - Math.min(25, exDeals.length * 4)} L180 ${55 - Math.min(25, exDeals.length * 5)} L240 ${40 - Math.min(20, exQuotes.length * 4)} L300 ${exLeads.length + exDeals.length > 0 ? 15 : 75}`} fill="none" stroke="#0F766E" strokeWidth="3" strokeLinecap="round" />
+                    <path d={`M0 80 L60 ${72 - Math.min(20, exLeads.length * 4)} L120 ${65 - Math.min(25, exDeals.length * 4)} L180 ${55 - Math.min(25, exDeals.length * 5)} L240 ${40 - Math.min(20, exQuotes.length * 4)} L300 ${exLeads.length + exDeals.length > 0 ? 15 : 75}`} fill="none" stroke="#312E81" strokeWidth="3" strokeLinecap="round" />
                   </svg>
                 </div>
                 <div style={{ fontSize: '12.5px' }}>
@@ -3624,10 +3557,10 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
         return (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 70, padding: '16px' }}>
             <div className="admin-fade-in" style={{ background: '#FFF', borderRadius: '18px', overflow: 'hidden', width: '100%', maxWidth: '620px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 48px rgba(4,47,46,0.28)' }}>
-              <div style={{ background: 'linear-gradient(135deg, #042F2E 0%, #0F766E 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
+              <div style={{ background: 'linear-gradient(135deg, #131831 0%, #312E81 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{analysisManager.name} — Team Performance & Ranking</h3>
-                  <div style={{ fontSize: '11.5px', color: '#99F6E4' }}>{teamExecs.length} Sales Executives • Ranked by Revenue & Deals</div>
+                  <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{teamExecs.length} Sales Executives • Ranked by Revenue & Deals</div>
                 </div>
                 <button type="button" onClick={() => setAnalysisManager(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
               </div>
@@ -3638,8 +3571,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     <svg width="100%" height="95" viewBox="0 0 300 80" preserveAspectRatio="none">
                       <defs>
                         <linearGradient id="mgrAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#0D9488" stopOpacity="0.4" />
-                          <stop offset="100%" stopColor="#0D9488" stopOpacity="0.02" />
+                          <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.4" />
+                          <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02" />
                         </linearGradient>
                       </defs>
                       {(() => {
@@ -3653,7 +3586,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         return (
                           <>
                             <path d={areaD} fill="url(#mgrAreaGrad)" />
-                            <path d={lineD} fill="none" stroke="#0F766E" strokeWidth="3" strokeLinecap="round" />
+                            <path d={lineD} fill="none" stroke="#312E81" strokeWidth="3" strokeLinecap="round" />
                           </>
                         );
                       })()}
@@ -3670,12 +3603,12 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           <strong style={{ fontSize: '13.5px' }}>{ex.name}</strong>
                           <span style={{ fontSize: '11.5px', color: '#64748B' }}>{ex.email}</span>
                         </div>
-                        <div style={{ fontSize: '12px', fontWeight: 800, color: '#0F766E' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 800, color: '#312E81' }}>
                           ₹{ex.exRev.toLocaleString('en-IN')} • {ex.exDealsCount} Deals • {ex.exLeads} Leads
                         </div>
                       </div>
                       <div style={{ height: '10px', background: '#E2E8F0', borderRadius: '99px', overflow: 'hidden' }}>
-                        <div className="admin-bar-grow" style={{ width: `${pct}%`, height: '100%', background: idx === 0 ? 'linear-gradient(90deg, #F59E0B, #D97706)' : idx === 1 ? 'linear-gradient(90deg, #2563EB, #60A5FA)' : 'linear-gradient(90deg, #0F766E, #2DD4BF)', borderRadius: '99px' }} />
+                        <div className="admin-bar-grow" style={{ width: `${pct}%`, height: '100%', background: idx === 0 ? 'linear-gradient(90deg, #F59E0B, #D97706)' : idx === 1 ? 'linear-gradient(90deg, #2563EB, #60A5FA)' : 'linear-gradient(90deg, #312E81, #818CF8)', borderRadius: '99px' }} />
                       </div>
                     </div>
                   );
@@ -3702,7 +3635,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             style={{ background: '#FFF', borderRadius: '16px', padding: '22px', width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '12px', boxShadow: '0 20px 40px rgba(15,23,42,0.28)' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0F766E' }}>Approve & Assign to Sales Manager</h3>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#312E81' }}>Approve & Assign to Sales Manager</h3>
               <button type="button" onClick={() => setApproveModalUser(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>✕</button>
             </div>
             <div style={{ fontSize: '12.5px', color: '#475569' }}>
@@ -3757,10 +3690,10 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
       {viewingUser && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: '16px' }}>
           <div className="admin-fade-in" style={{ background: '#FFF', borderRadius: '18px', overflow: 'hidden', width: '100%', maxWidth: '480px', boxShadow: '0 24px 48px rgba(4,47,46,0.28)' }}>
-            <div style={{ background: 'linear-gradient(135deg, #042F2E 0%, #0F766E 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
+            <div style={{ background: 'linear-gradient(135deg, #131831 0%, #312E81 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{viewingUser.name}</h3>
-                <div style={{ fontSize: '11.5px', color: '#99F6E4' }}>{viewingUser.role} • {viewingUser.employeeId || 'CRM User'}</div>
+                <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{viewingUser.role} • {viewingUser.employeeId || 'CRM User'}</div>
               </div>
               <button type="button" onClick={() => setViewingUser(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
             </div>
@@ -3789,10 +3722,10 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
       {editingUser && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: '16px' }}>
           <form onSubmit={handleSaveEditUser} className="admin-fade-in" style={{ background: '#FFF', borderRadius: '18px', overflow: 'hidden', width: '100%', maxWidth: '470px', boxShadow: '0 24px 48px rgba(4,47,46,0.28)' }}>
-            <div style={{ background: 'linear-gradient(135deg, #042F2E 0%, #0F766E 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
+            <div style={{ background: 'linear-gradient(135deg, #131831 0%, #312E81 100%)', padding: '16px 20px', borderBottom: '2px solid #D4AF37', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFF' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>Edit User Profile</h3>
-                <div style={{ fontSize: '11.5px', color: '#99F6E4' }}>{editingUser.email}</div>
+                <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{editingUser.email}</div>
               </div>
               <button type="button" onClick={() => setEditingUser(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
             </div>
@@ -3815,7 +3748,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <option value="Suspended">Suspended</option>
                 <option value="Inactive">Inactive</option>
               </select>
-              <button type="submit" disabled={saving} style={{ marginTop: '6px', padding: '11px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(13, 148, 136, 0.28)' }}>
+              <button type="submit" disabled={saving} style={{ marginTop: '6px', padding: '11px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(79, 70, 229, 0.28)' }}>
                 {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
@@ -3835,7 +3768,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             <input required type="email" placeholder="Work Email *" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <input required type={showCreatePwd ? 'text' : 'password'} placeholder="Password *" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} style={{ width: '100%', padding: '9px 56px 9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
-              <button type="button" onClick={() => setShowCreatePwd((v) => !v)} style={{ position: 'absolute', right: '8px', background: '#F0FDFA', color: '#0F766E', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>{showCreatePwd ? 'Hide' : 'Show'}</button>
+              <button type="button" onClick={() => setShowCreatePwd((v) => !v)} style={{ position: 'absolute', right: '8px', background: '#EEF2FF', color: '#312E81', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>{showCreatePwd ? 'Hide' : 'Show'}</button>
             </div>
             <input placeholder="Mobile Number" value={newUser.mobile} onChange={(e) => setNewUser({ ...newUser, mobile: e.target.value })} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
             <select
@@ -3863,7 +3796,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   const adm = users.find((u: any) => String(u._id) === e.target.value);
                   setNewUser({ ...newUser, reportingAdminId: adm?._id || '' });
                 }}
-                style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #99F6E4', background: '#F0FDFA', fontWeight: 700, color: '#0F766E' }}
+                style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #C7D2FE', background: '#EEF2FF', fontWeight: 700, color: '#312E81' }}
               >
                 <option value="">Assign Reporting Admin (Current Admin)</option>
                 {users.filter((u: any) => ['Admin', 'Business Admin'].includes(u.role)).map((a: any) => (
@@ -3878,7 +3811,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   const mgr = users.find((u: any) => String(u._id) === e.target.value);
                   setNewUser({ ...newUser, reportingManagerId: mgr?._id || '', reportingManagerName: mgr?.name || '' });
                 }}
-                style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #99F6E4', background: '#F0FDFA', fontWeight: 700, color: '#0F766E' }}
+                style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #C7D2FE', background: '#EEF2FF', fontWeight: 700, color: '#312E81' }}
               >
                 <option value="">Select Reporting Manager (Optional)</option>
                 {users.filter((u: any) => u.role === 'Sales Manager').map((m: any) => (
@@ -3887,7 +3820,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               </select>
             )}
             <input placeholder="Department" value={newUser.department} onChange={(e) => setNewUser({ ...newUser, department: e.target.value })} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
-            <button type="submit" disabled={saving} style={{ marginTop: '6px', padding: '11px', borderRadius: '10px', border: 'none', background: '#0F766E', color: '#FFF', fontWeight: 800, cursor: 'pointer' }}>
+            <button type="submit" disabled={saving} style={{ marginTop: '6px', padding: '11px', borderRadius: '10px', border: 'none', background: '#312E81', color: '#FFF', fontWeight: 800, cursor: 'pointer' }}>
               {saving ? 'Creating...' : 'Create User'}
             </button>
           </form>
@@ -3898,7 +3831,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           <div onClick={(e) => e.stopPropagation()} style={{ background: '#FFF', borderRadius: '18px', width: '100%', maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(15,23,42,0.28)' }}>
             <div style={{ background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', padding: '18px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: '#CCFBF1', letterSpacing: '0.06em' }}>{selectedLead.leadId || 'INBOUND LEAD'}</div>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#E0E7FF', letterSpacing: '0.06em' }}>{selectedLead.leadId || 'INBOUND LEAD'}</div>
                 <h3 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900 }}>{selectedLead.customerName || 'Customer Enquiry'}</h3>
               </div>
               <button type="button" onClick={() => setSelectedLead(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFF', border: 'none', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
@@ -3924,8 +3857,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             </div>
             {selectedLead.businessRequirements && (
               <div style={{ padding: '0 22px 20px' }}>
-                <div style={{ padding: '12px 14px', background: '#F0FDFA', borderRadius: '10px', border: '1px solid #99F6E4' }}>
-                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#0F766E', textTransform: 'uppercase', marginBottom: '4px' }}>Business Requirements</div>
+                <div style={{ padding: '12px 14px', background: '#EEF2FF', borderRadius: '10px', border: '1px solid #C7D2FE' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#312E81', textTransform: 'uppercase', marginBottom: '4px' }}>Business Requirements</div>
                   <div style={{ fontSize: '13px', color: '#134E4A', lineHeight: 1.55 }}>{selectedLead.businessRequirements}</div>
                 </div>
               </div>

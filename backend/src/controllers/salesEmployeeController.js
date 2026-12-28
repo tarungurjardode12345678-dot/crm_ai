@@ -91,7 +91,7 @@ exports.getSalesDashboard = async (req, res) => {
       notifications,
       products
     ] = await Promise.all([
-      Tenant.findById(tenantId).select('name slug').lean(),
+      Tenant.findById(tenantId).select('name slug logo').lean(),
       Customer.find({ tenantId, $or: [{ assignedEmployee: empId }, { createdBy: empId }, { _id: { $in: leadCustomerIds } }] }).sort({ updatedAt: -1 }).limit(200).lean(),
       SalesDeal.find({ tenantId, owner: empId }).sort({ updatedAt: -1 }).limit(200).lean(),
       Quotation.find({ tenantId, createdBy: empId }).sort({ createdAt: -1 }).limit(150).lean(),
@@ -207,6 +207,7 @@ exports.getSalesDashboard = async (req, res) => {
           permissions: req.user.permissions || ['view', 'create', 'edit', 'export'],
           organizationName: tenant?.name || 'Company',
           organizationId: tenant?.slug || String(tenantId),
+          organizationLogo: tenant?.logo || '',
           tenantId: String(tenantId),
         },
         kpis,

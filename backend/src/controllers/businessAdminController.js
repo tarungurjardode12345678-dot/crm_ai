@@ -25,7 +25,7 @@ exports.getAdminDashboard = async (req, res) => {
   try {
     const tenantId = req.tenantId;
     const [tenant, users, customers, leads, deals, quotes, followUps, tasks, calls, tickets, conversations, initialNotifications, config] = await Promise.all([
-      Tenant.findById(tenantId).select('name slug').lean(),
+      Tenant.findById(tenantId).select('name slug logo').lean(),
       User.find({ tenantId }).select('-password').sort({ createdAt: -1 }).lean(),
       Customer.find({ tenantId }).populate('assignedEmployee', 'name employeeId role reportingManagerName department').sort({ createdAt: -1 }).lean(),
       SalesLead.find({ tenantId }).sort({ createdAt: -1 }).lean(),
@@ -57,11 +57,16 @@ exports.getAdminDashboard = async (req, res) => {
           name: tenant?.name || 'Company',
           companyId: tenant?.slug || String(tenantId),
           tenantId: String(tenantId),
+          logo: tenant?.logo || '',
         },
         admin: {
+          _id: req.user._id,
           name: req.user.name,
           email: req.user.email,
+          mobile: req.user.mobile || '',
           role: req.user.role,
+          designation: req.user.designation || req.user.role,
+          preferences: req.user.preferences || {},
           tenantId: String(tenantId),
         },
         kpis: {
@@ -158,7 +163,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -246,7 +251,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -332,7 +337,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -461,7 +466,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -486,7 +491,7 @@ exports.updateUserStatusByAdmin = async (req, res) => {
   try {
     const tenantId = req.tenantId;
     const { userId } = req.params;
-    const { isActive, accountStatus, name, email, mobile, role, department, designation, reportingManagerName, monthlySalesTarget } = req.body;
+    const { isActive, accountStatus, name, email, mobile, role, department, designation, reportingManagerName, monthlySalesTarget, permissions } = req.body;
     const update = {};
     if (typeof isActive === 'boolean') update.isActive = isActive;
     if (accountStatus) update.accountStatus = accountStatus;
@@ -498,6 +503,13 @@ exports.updateUserStatusByAdmin = async (req, res) => {
     if (designation !== undefined) update.designation = designation;
     if (reportingManagerName !== undefined) update.reportingManagerName = reportingManagerName;
     if (monthlySalesTarget !== undefined) update.monthlySalesTarget = Number(monthlySalesTarget);
+    if (permissions !== undefined) {
+      const allowedPermissions = ['view', 'create', 'edit', 'delete', 'export', 'import', 'assign', 'transfer', 'approve', 'verify', 'archive', 'restore'];
+      if (!Array.isArray(permissions) || permissions.some((permission) => !allowedPermissions.includes(permission))) {
+        return res.status(400).json({ success: false, message: 'Permissions must be a list of supported actions.' });
+      }
+      update.permissions = [...new Set(permissions)];
+    }
 
     const updated = await User.findOneAndUpdate({ _id: userId, tenantId }, { $set: update }, { new: true }).select('-password');
     if (!updated) return res.status(404).json({ success: false, message: 'User not found.' });
@@ -572,7 +584,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -664,7 +676,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -761,7 +773,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
@@ -897,7 +909,7 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
-    user.password = await bcrypt.hash(String(newPassword), 10);
+    user.password = String(newPassword);
     await user.save();
     return res.status(200).json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {

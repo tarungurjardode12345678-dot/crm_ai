@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
     }],
     // Owner-managed module grants. No default grants are implied when this is absent.
     modulePermissions: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
     // Enterprise Employee Fields (Sales, Support, Accounts)
     employeeId: { type: String, trim: true },
     designation: { type: String, default: 'Sales Executive', trim: true },

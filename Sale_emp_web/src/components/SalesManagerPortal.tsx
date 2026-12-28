@@ -9,14 +9,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  ClipboardList,
   Crown,
   FileCheck2,
-  FileText,
   LayoutDashboard,
   LogOut,
-  Megaphone,
-  MessageCircle,
+  Menu,
   PhoneCall,
   RefreshCw,
   Search,
@@ -26,8 +23,6 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import SupportHealthPanel from './SupportHealthPanel';
-import DocumentsRepositoryPanel from './DocumentsRepositoryPanel';
 
 interface SalesManagerPortalProps {
   apiBaseUrl: string;
@@ -44,9 +39,7 @@ type ManagerTab =
   | 'customers'
   | 'approvals'
   | 'activities'
-  | 'announcements'
-  | 'inbox'
-  | 'documents';
+  | 'followups';
 
 const fmtINR = (v: number) => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
 
@@ -58,6 +51,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   const onLogoutRef = useRef(onLogout);
   onLogoutRef.current = onLogout;
   const [tab, setTab] = useState<string>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mgrAiMsgs, setMgrAiMsgs] = useState<Array<{ id: string; role: 'user' | 'ai'; text: string; time: string }>>([
     { id: 'welcome', role: 'ai', text: 'Hello Manager! Main aapka Sales Manager AI Assistant hoon. Aap mujhse apni team, leads, quotation approvals, ya targets ke baare mein pooch sakte hain.', time: 'Now' }
   ]);
@@ -131,7 +125,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   const [assignEmpId, setAssignEmpId] = useState('');
   const [leadSearch, setLeadSearch] = useState('');
   const [leadFilter, setLeadFilter] = useState<'all' | 'unassigned' | 'high' | 'proposal' | 'negotiation'>('all');
-  const [leadViewMode, setLeadViewMode] = useState<'table' | 'cards'>('table');
+  const [leadViewMode] = useState<'table' | 'cards'>('table');
   const [infoLead, setInfoLead] = useState<any>(null);
   const [assignModalLead, setAssignModalLead] = useState<any>(null);
   const [acctSearch, setAcctSearch] = useState('');
@@ -150,13 +144,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   const [activitiesViewMode, _setActivitiesViewMode] = useState<'table' | 'cards'>('table');
   const [teamMemberSearch, setTeamMemberSearch] = useState('');
   const [teamViewMode, setTeamViewMode] = useState<'table' | 'cards'>('table');
-  const [teamFilter, setTeamFilter] = useState<'all' | 'Available' | 'Top Performers' | 'Pending FU'>('all');
+  const [teamFilter, setTeamFilter] = useState<'all' | 'Available' | 'Top Performers' | 'Pending Follow-ups'>('all');
   const [leadRoutingMode, setLeadRoutingMode] = useState<'manual' | 'auto'>('manual');
   const [createEmpOpen, setCreateEmpOpen] = useState(false);
   const [empForm, setEmpForm] = useState({ name: '', email: '', password: '', mobile: '', designation: 'Senior Sales Executive', department: 'Enterprise Sales & Revenue', monthlySalesTarget: '500000' });
   const [tabSwitching, setTabSwitching] = useState(false);
 
   const handleTabChange = (nextTab: ManagerTab) => {
+    setMobileNavOpen(false);
     if (nextTab === tab) return;
     setTabSwitching(true);
     setTab(nextTab);
@@ -165,9 +160,8 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   };
   const [targetModalEmp, setTargetModalEmp] = useState<any>(null);
   const [newTargetVal, setNewTargetVal] = useState('500000');
-  const [taskModal, setTaskModal] = useState({ employeeId: '', title: '', priority: 'High', dueDate: '' });
-  const [annForm, setAnnForm] = useState({ title: '', message: '', employeeId: '' });
   const [selectedEmp, setSelectedEmp] = useState<any>(null);
+  const [updatingEmployeeLeadId, setUpdatingEmployeeLeadId] = useState<string | null>(null);
   const [analyticsEmpId, setAnalyticsEmpId] = useState<string>('all');
   const [dateRange, setDateRange] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -227,6 +221,26 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
     return () => window.clearInterval(id);
   }, [loadManagerDashboard]);
 
+  useEffect(() => {
+    if (tabSwitching) return;
+    const root = document.querySelector('.sales-manager-root');
+    if (!root) return;
+
+    root.querySelectorAll<HTMLTableElement>('table.sales-table').forEach((table) => {
+      const headers = Array.from(table.querySelectorAll('thead tr:last-child th'))
+        .map((header) => header.textContent?.trim() || 'Details');
+      Array.from(table.tBodies).forEach((body) => {
+        Array.from(body.rows).forEach((row) => {
+          Array.from(row.cells).forEach((cell, index) => {
+            if (cell.tagName === 'TD' && !cell.hasAttribute('colspan')) {
+              cell.setAttribute('data-label', headers[index] || `Field ${index + 1}`);
+            }
+          });
+        });
+      });
+    });
+  });
+
   const notify = (msg: string) => {
     setBanner(msg);
     window.setTimeout(() => setBanner(null), 3200);
@@ -264,21 +278,22 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
     notify('Employee monthly target updated.');
   };
 
-  const handleAssignTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!taskModal.employeeId || !taskModal.title.trim()) return;
-    await mgrRequest('/sales-manager/tasks', 'POST', taskModal);
-    setTaskModal({ employeeId: '', title: '', priority: 'High', dueDate: '' });
-    await loadManagerDashboard();
-    notify('Task assigned to employee.');
-  };
-
-  const handleSendAnnouncement = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!annForm.title.trim() || !annForm.message.trim()) return;
-    await mgrRequest('/sales-manager/announcements', 'POST', annForm);
-    setAnnForm({ title: '', message: '', employeeId: '' });
-    notify('Team announcement broadcasted.');
+  const handleUpdateEmployeeLeadStage = async (lead: any, lifecycleStage: string) => {
+    let lostReason = '';
+    if (lifecycleStage === 'Lost') {
+      lostReason = window.prompt('Enter the reason for marking this lead as Lost:') || '';
+      if (!lostReason.trim()) return;
+    }
+    setUpdatingEmployeeLeadId(String(lead._id));
+    try {
+      await mgrRequest(`/sales-manager/leads/${lead._id}/status`, 'PATCH', { lifecycleStage, lostReason });
+      await loadManagerDashboard();
+      notify(`Lead status updated to ${lifecycleStage}.`);
+    } catch (err: any) {
+      notify(err.message || 'Could not update lead status.');
+    } finally {
+      setUpdatingEmployeeLeadId(null);
+    }
   };
 
   if (loading) {
@@ -441,7 +456,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
           { id: 'routing' as any, label: 'Lead Routing Rules', icon: Target },
           { id: 'pipeline', label: 'Team Pipeline & Deals', icon: Briefcase, badge: deals.length },
           { id: 'customers', label: 'Team Customers', icon: ShieldCheck, badge: customers.length },
-          { id: 'documents', label: 'Team Customer Documents', icon: FileText },
         ],
       },
       {
@@ -458,18 +472,18 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
       {
         heading: 'ACTIVITIES & COMMS',
         items: [
-          { id: 'inbox', label: 'Customer Conversations', icon: MessageCircle, badge: data?.tickets?.length || 0 },
           { id: 'calls' as any, label: 'Team Calls', icon: PhoneCall, badge: calls.length },
           { id: 'followups' as any, label: 'Team Follow-ups', icon: Target, badge: kpis.overdueFollowUps },
-          { id: 'announcements', label: 'Tasks & Broadcasts', icon: Megaphone },
         ],
       },
     ];
 
   return (
-    <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', backgroundColor: '#F4F7FB' }}>
+    <div className="sales-manager-root" style={{ height: '100vh', overflow: 'hidden', display: 'flex', backgroundColor: '#F4F7FB' }}>
+      {mobileNavOpen && <button type="button" aria-label="Close navigation" className="sales-manager-sidebar-scrim" onClick={() => setMobileNavOpen(false)} />}
       {/* Executive Manager Sidebar (Soft Royal Indigo-Mist & Gold) */}
       <aside
+        className={`sales-manager-sidebar${mobileNavOpen ? ' is-open' : ''}`}
         style={{
           width: '268px',
           background: 'linear-gradient(180deg, #EEF2FF 0%, #E0E7FF 55%, #F8FAFC 100%)',
@@ -488,8 +502,8 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '4px 6px 12px', borderBottom: '1px solid #C7D2FE' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, #1E3A8A 0%, #3B82F6 100%)', color: '#FDE68A', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(30, 58, 138, 0.25)' }}>
-              <Crown size={19} />
+            <div style={{ width: '42px', height: '42px', flexShrink: 0, borderRadius: '12px', background: '#FFFFFF', border: '1px solid #D7E2F1', color: '#D4AF37', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3px', boxShadow: '0 4px 12px rgba(30, 58, 138, 0.12)', overflow: 'hidden' }}>
+              {data?.tenant?.logo ? <img src={data.tenant.logo} alt={`${data.tenant.name || 'Company'} logo`} style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '9px' }} /> : <Crown size={19} />}
             </div>
             <div>
               <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#0F172A' }}>Sales Manager</div>
@@ -586,53 +600,23 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
       </aside>
 
       {/* Main Content */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div className="sales-manager-main" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         {/* Topbar */}
-        <header className="sales-topbar" style={{ background: 'linear-gradient(125deg, #0B132B 0%, #1C2541 55%, #1E3A8A 100%)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <header className="sales-topbar sales-manager-topbar sales-manager-topbar-clean" style={{ background: 'linear-gradient(125deg, #0B132B 0%, #1C2541 55%, #1E3A8A 100%)' }}>
+          <button type="button" className="sales-manager-menu-button" aria-label="Open navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Menu size={19} /></button>
+          <div className="sales-manager-identity" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div>
               <div style={{ fontSize: '16px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {data?.tenant?.logo && <img src={data.tenant.logo} alt="Company Logo" style={{ width: 32, height: 32, objectFit: 'cover', borderRadius: 8 }} />}
                 {manager.name}
-                <span style={{ fontSize: '10.5px', backgroundColor: 'rgba(253,230,138,0.18)', color: '#FDE68A', padding: '2px 8px', borderRadius: '999px' }}>
-                  {manager.role} • {manager.employeeId}
-                </span>
-                <span title={`Company: ${data?.tenant?.name || 'Company'} | Company ID: ${data?.tenant?.companyId || manager.tenantId || 'N/A'}`} style={{ backgroundColor: 'rgba(13, 148, 136, 0.28)', color: '#99F6E4', border: '1px solid rgba(153, 246, 228, 0.35)', fontSize: '11px', fontWeight: 800, padding: '3px 9px', borderRadius: '999px' }}>
-                  {data?.tenant?.name || 'Company'} | ID {data?.tenant?.companyId || manager.tenantId || 'N/A'}
-                </span>
               </div>
               <div style={{ fontSize: '11px', opacity: 0.85 }}>{manager.designation} • {manager.department}</div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 800, backgroundColor: 'rgba(16,185,129,0.2)', color: '#A7F3D0', padding: '4px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <ShieldCheck size={13} /> RBAC Protected
-            </span>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  const res = await mgrRequest('/sales-manager/demo-data', 'DELETE');
-                  await loadManagerDashboard();
-                  notify(`Removed ${res.deletedCount || 0} dummy demo leads.`);
-                } catch (err: any) {
-                  setBanner(err?.message || 'Failed to clear demo data');
-                }
-              }}
-              style={{ backgroundColor: 'rgba(245, 158, 11, 0.2)', color: '#FDE68A', border: '1px solid rgba(253, 230, 138, 0.35)', borderRadius: '9px', padding: '6px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-            >
-              Clear Demo Data
-            </button>
-            <button type="button" onClick={() => void loadManagerDashboard()} style={{ background: 'rgba(255,255,255,0.14)', border: 'none', color: '#FFFFFF', borderRadius: '9px', padding: '7px 11px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <RefreshCw size={13} /> Sync
-            </button>
-            <button type="button" onClick={onLogout} style={{ background: 'rgba(225,29,72,0.85)', border: 'none', color: '#FFFFFF', borderRadius: '9px', padding: '7px 11px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <LogOut size={13} /> Exit
-            </button>
-          </div>
           <div className="sales-gold-trim" />
         </header>
 
-        <main style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto' }}>
+        <main className="sales-manager-content" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto' }}>
           {banner && (
             <div className="sales-card-anim" style={{ backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '10px 16px', borderRadius: '12px', fontSize: '12.5px', fontWeight: 800 }}>
               {banner}
@@ -654,7 +638,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
             <>
               {/* Executive Welcome Banner */}
               <div
-                className="sales-card-anim"
+                className="sales-card-anim sales-manager-welcome"
                 style={{
                   background: 'linear-gradient(135deg, #0B132B 0%, #1C2541 55%, #1E3A8A 100%)',
                   borderRadius: '18px',
@@ -670,106 +654,25 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
               >
                 <div>
                   <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                    SALES MANAGER COMMAND CENTER • {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
+                    SALES MANAGER COMMAND CENTER · {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
                   </div>
                   <h2 style={{ margin: '4px 0 2px', fontSize: '21px', fontWeight: 900 }}>
                     Welcome back, {manager.name}
                   </h2>
                   <div style={{ fontSize: '12px', opacity: 0.85 }}>
-                    {kpis.totalTeamMembers} Team Members • {kpis.unassignedLeads} Unassigned Leads • {kpis.pendingApprovals} Pending Approvals
+                    {kpis.totalTeamMembers} Team Members · {kpis.unassignedLeads} Unassigned Leads · {kpis.pendingApprovals} Pending Approvals
                   </div>
-                </div>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '6px 12px' }}>
-                    <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: `conic-gradient(#D4AF37 ${Math.min(100, kpis.targetAchievementPct || 0)}%, rgba(255,255,255,0.18) 0%)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9.5px', fontWeight: 900, color: '#FDE68A' }}>
-                        {kpis.targetAchievementPct || 0}%
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#FDE68A', textTransform: 'uppercase' }}>Team Target</div>
-                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#FFFFFF' }}>{fmtINR(kpis.monthlyRevenue)}</div>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setTab('leads')} style={{ backgroundColor: '#D4AF37', color: '#0F172A', border: 'none', borderRadius: '10px', padding: '8px 13px', fontSize: '12px', fontWeight: 900, cursor: 'pointer' }}>
-                    Assign Leads ({kpis.unassignedLeads})
-                  </button>
-                  <button type="button" onClick={() => setTab('approvals')} style={{ backgroundColor: 'rgba(255,255,255,0.14)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.25)', borderRadius: '10px', padding: '8px 13px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}>
-                    Approvals ({kpis.pendingApprovals})
-                  </button>
-                  <select
-                    value={dateRange}
-                    onChange={(e) => setDateRange(e.target.value as any)}
-                    style={{ backgroundColor: 'rgba(255,255,255,0.14)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.25)', borderRadius: '10px', padding: '8px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-                  >
-                    <option value="all" style={{ color: '#0F172A' }}>All Time</option>
-                    <option value="today" style={{ color: '#0F172A' }}>Today</option>
-                    <option value="7d" style={{ color: '#0F172A' }}>Last 7 Days</option>
-                    <option value="30d" style={{ color: '#0F172A' }}>Last 30 Days</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* LIVE TEAM PULSE & QUICK ACTIONS */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
-                <div className="sales-card" style={{ padding: '10px 14px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 900, color: '#0F172A', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ color: '#D97706' }}>⚡</span> LIVE TEAM PULSE
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <span onClick={() => setTab('leads')} style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#FFE4E6', color: '#BE123C' }}>
-                      {kpis.unassignedLeads} Unassigned Leads
-                    </span>
-                    <span onClick={() => setTab('activities')} style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#FEF3C7', color: '#B45309' }}>
-                      {kpis.overdueFollowUps} Overdue Follow-ups
-                    </span>
-                    <span onClick={() => setTab('approvals')} style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#EDE9FE', color: '#6D28D9' }}>
-                      {kpis.pendingApprovals} Pending Approvals
-                    </span>
-                    <span onClick={() => setTab('pipeline')} style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#ECFDF5', color: '#047857' }}>
-                      {kpis.totalDeals} Active Deals
-                    </span>
-                  </div>
-                </div>
-
-                <div className="sales-card" style={{ padding: '9px 14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#64748B', marginRight: '4px' }}>QUICK ACTIONS:</span>
-                  {[
-                    { label: '+ Assign Leads', tabId: 'leads', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' },
-                    { label: '✓ Review Approvals', tabId: 'approvals', bg: '#FEF3C7', color: '#B45309', border: '#FDE68A' },
-                    { label: '🎯 Set Targets', tabId: 'team', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' },
-                    { label: '📢 Broadcast Team', tabId: 'comms', bg: '#FAF5FF', color: '#6D28D9', border: '#DDD6FE' },
-                    { label: '📊 View Analytics', tabId: 'analytics', bg: '#F1F5F9', color: '#0F172A', border: '#CBD5E1' },
-                  ].map((qa) => (
-                    <button
-                      key={qa.label}
-                      type="button"
-                      onClick={() => setTab(qa.tabId as any)}
-                      style={{
-                        padding: '5px 11px',
-                        borderRadius: '8px',
-                        fontSize: '11.5px',
-                        fontWeight: 800,
-                        background: qa.bg,
-                        color: qa.color,
-                        border: `1px solid ${qa.border}`,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {qa.label}
-                    </button>
-                  ))}
                 </div>
               </div>
 
               {/* 8 Clickable Executive KPI Cards */}
               <div className="sales-hero-4 sales-stagger">
                 {[
-                  { label: 'TEAM PIPELINE VALUE', val: fmtINR(kpis.totalPipelineValue), sub: `${kpis.totalDeals} total deals • ${kpis.wonDeals} won`, pill: 'Live Deals', accent: '#1E3A8A', bg: '#EFF6FF', border: '#CFE2FF', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'pipeline' as const },
+                  { label: 'TEAM PIPELINE VALUE', val: fmtINR(kpis.totalPipelineValue), sub: `${kpis.totalDeals} total deals · ${kpis.wonDeals} won`, pill: 'Live Deals', accent: '#1E3A8A', bg: '#EFF6FF', border: '#CFE2FF', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'pipeline' as const },
                   { label: 'MONTHLY REVENUE', val: fmtINR(kpis.monthlyRevenue), sub: `${kpis.targetAchievementPct}% of ${fmtINR(kpis.monthlyTeamTarget)}`, pill: `${kpis.targetAchievementPct}% Target`, accent: '#059669', bg: '#ECFDF5', border: '#BBF7D0', path: 'M2 19 L20 15 L40 12 L60 7 L82 2', to: 'pipeline' as const },
-                  { label: 'TEAM MEMBERS', val: kpis.totalTeamMembers, sub: `${kpis.activeEmployees} Available now`, pill: 'Active Team', accent: '#7C3AED', bg: '#FAF5FF', border: '#E9D5FF', path: 'M2 16 L22 14 L42 12 L62 6 L82 3', to: 'team' as const },
+                  { label: 'TEAM MEMBERS', val: kpis.totalTeamMembers, sub: `${kpis.activeEmployees} Available now`, pill: 'Active Team', accent: '#2563EB', bg: '#EFF6FF', border: '#CFE2FF', path: 'M2 16 L22 14 L42 12 L62 6 L82 3', to: 'team' as const },
                   { label: 'PENDING APPROVALS', val: kpis.pendingApprovals, sub: `${kpis.unassignedLeads} unassigned leads`, pill: 'Approvals', accent: '#B58A45', bg: '#FDF8EE', border: '#F2DFB6', path: 'M2 15 L22 13 L42 10 L62 8 L82 4', to: 'approvals' as const },
-                  { label: 'ASSIGNED LEADS', val: kpis.totalAssignedLeads, sub: `${kpis.qualifiedLeads} qualified / negotiation`, pill: 'Live Leads', accent: '#0284C7', bg: '#F0F9FF', border: '#BAE6FD', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'leads' as const },
+                  { label: 'ASSIGNED LEADS', val: kpis.totalAssignedLeads, sub: `${kpis.qualifiedLeads} qualified / negotiation`, pill: 'Live Leads', accent: '#1E3A8A', bg: '#EFF6FF', border: '#CFE2FF', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'leads' as const },
                   { label: 'UNASSIGNED LEADS', val: kpis.unassignedLeads, sub: `${kpis.newLeadsToday} new today`, pill: 'Routing', accent: '#E11D48', bg: '#FFF1F2', border: '#FECDD3', path: 'M2 12 L22 14 L42 10 L62 15 L82 7', to: 'leads' as const },
                   { label: 'OVERDUE FOLLOW-UPS', val: kpis.overdueFollowUps, sub: `${kpis.followUpsDueToday} due today`, pill: 'Follow-ups', accent: '#EA580C', bg: '#FFF7ED', border: '#FED7AA', path: 'M2 14 L22 16 L42 11 L62 13 L82 6', to: 'activities' as const },
                   { label: 'TEAM CUSTOMERS', val: customers.length, sub: 'Active & converted accounts', pill: 'Accounts', accent: '#0D9488', bg: '#F0FDFA', border: '#99F6E4', path: 'M2 19 L20 15 L40 12 L60 7 L82 2', to: 'customers' as const },
@@ -874,12 +777,12 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                 </div>
               </div>
 
-              <div className="sales-card sales-card-anim" style={{ padding: '20px', borderTop: '4px solid #1E3A8A' }}>
+              <div className="sales-card sales-card-anim sales-manager-leaderboard" style={{ padding: '20px', borderTop: '4px solid #1E3A8A' }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: '16px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <BarChart3 size={17} color="#1E3A8A" /> Employee-Wise Revenue & Target Leaderboard
                 </h3>
                 <div className="sales-table-wrap">
-                  <table className="sales-table">
+                  <table className="sales-table sales-manager-leaderboard-table">
                     <thead>
                       <tr>
                         <th>Executive</th>
@@ -893,26 +796,26 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                     <tbody>
                       {teamMembers.map((m: any) => (
                         <tr key={m._id} onClick={() => setSelectedEmp(m)} style={{ cursor: 'pointer' }}>
-                          <td>
+                          <td data-label="Executive">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                               <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, #1E3A8A 0%, #3B82F6 100%)', color: '#FDE68A', fontWeight: 900, fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                 {String(m.name || 'EX').slice(0, 2).toUpperCase()}
                               </div>
                               <div>
                                 <div style={{ fontWeight: 900, color: '#0E1828' }}>{m.name}</div>
-                                <div style={{ fontSize: '11px', color: '#64748B' }}>{m.employeeId} • {m.designation}</div>
+                                <div style={{ fontSize: '11px', color: '#64748B' }}>{m.employeeId} â€¢ {m.designation}</div>
                               </div>
                             </div>
                           </td>
-                          <td>
+                          <td data-label="Status">
                             <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', backgroundColor: m.availabilityStatus === 'Available' ? '#ECFDF5' : '#FEF3C7', color: m.availabilityStatus === 'Available' ? '#047857' : '#9A6715' }}>
                               {m.availabilityStatus}
                             </span>
                           </td>
-                          <td>{m.stats.assignedLeads}</td>
-                          <td>{m.stats.wonDeals} / {m.stats.totalDeals}</td>
-                          <td style={{ fontWeight: 900, color: '#059669' }}>{fmtINR(m.stats.revenue)}</td>
-                          <td>
+                          <td data-label="Leads">{m.stats.assignedLeads}</td>
+                          <td data-label="Won deals">{m.stats.wonDeals} / {m.stats.totalDeals}</td>
+                          <td data-label="Revenue" style={{ fontWeight: 900, color: '#059669' }}>{fmtINR(m.stats.revenue)}</td>
+                          <td data-label="Target achievement">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <div style={{ flex: 1, height: '7px', backgroundColor: '#F1E8EE', borderRadius: '999px', overflow: 'hidden' }}>
                                 <div style={{ width: `${Math.max(4, m.stats.achievementPct)}%`, height: '100%', background: 'linear-gradient(90deg, #3E103E, #059669)' }} />
@@ -931,18 +834,16 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
 
           {/* TAB 1B: TEAM ANALYTICS & INDIVIDUAL GROWTH */}
           {tab === 'ai-support' && (
-            <div style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #DBEAFE', overflow: 'hidden', boxShadow: '0 10px 30px rgba(30,58,138,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
-              <div style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', padding: '16px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #D4AF37' }}>
+            <div className="sales-manager-ai-panel" style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #DBEAFE', overflow: 'hidden', boxShadow: '0 10px 30px rgba(30,58,138,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
+              <div className="sales-manager-ai-header" style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', padding: '16px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #D4AF37' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Sparkles size={20} color="#FDE68A" />
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 900 }}>Manager AI Support Assistant</div>
-                    <div style={{ fontSize: 11.5, color: '#FDE68A' }}>Real-time Gemini AI · Team, Leads &amp; Approvals Support</div>
+                    <div style={{ fontSize: 16, fontWeight: 900 }}>Manager AI Support</div>
                   </div>
                 </div>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 99, background: 'rgba(253,230,138,0.16)', color: '#FDE68A', border: '1px solid rgba(253,230,138,0.35)' }}>● Live AI</span>
               </div>
-              <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="sales-manager-ai-messages" style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {mgrAiMsgs.map((m) => (
                   <div key={m.id} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
                     <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)' : '#FFFFFF', color: m.role === 'user' ? '#FFF' : '#0F172A', border: m.role === 'user' ? 'none' : '1px solid #DBEAFE', boxShadow: '0 4px 12px rgba(30,58,138,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
@@ -951,20 +852,15 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                     </div>
                   </div>
                 ))}
-                {mgrAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1E3A8A' }}>✨ AI Assistant is typing...</div>}
+                {mgrAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1E3A8A' }}>âœ¨ AI Assistant is typing...</div>}
               </div>
-              <div style={{ padding: '8px 14px', background: '#EFF6FF', borderTop: '1px solid #DBEAFE', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {['Mere team mein kitne executives hain?', 'Lead distribution kaise karein?', 'Pending quotation approvals?', 'Manager dashboard overview'].map((chip) => (
-                  <button key={chip} type="button" onClick={() => setMgrAiInput(chip)} style={{ padding: '5px 11px', borderRadius: 99, border: '1px solid #BFDBFE', background: '#FFF', color: '#1E3A8A', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>✨ {chip}</button>
-                ))}
-              </div>
-              <form onSubmit={sendMgrAi} style={{ padding: 14, borderTop: '1px solid #DBEAFE', background: '#FFF', display: 'flex', gap: 10 }}>
-                <input value={mgrAiInput} onChange={(e) => setMgrAiInput(e.target.value)} placeholder="Ask AI anything about your team, leads, approvals..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
-                <button type="button" onClick={toggleMgrVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: mgrVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)', color: mgrVoiceActive ? '#FFF' : '#1E1B4B', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <form className="sales-manager-ai-composer" onSubmit={sendMgrAi} style={{ padding: 14, borderTop: '1px solid #DBEAFE', background: '#FFF', display: 'flex', gap: 10 }}>
+                <input className="sales-manager-ai-input" value={mgrAiInput} onChange={(e) => setMgrAiInput(e.target.value)} placeholder="Ask AI anything about your team, leads, approvals..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
+                <button className="sales-manager-ai-voice" type="button" onClick={toggleMgrVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: mgrVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)', color: mgrVoiceActive ? '#FFF' : '#1E1B4B', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   {mgrVoiceActive ? <MicOff size={15} /> : <Mic size={15} />}
                   {mgrVoiceActive ? 'Listening...' : 'Voice Call'}
                 </button>
-                <button type="submit" disabled={mgrAiBusy || !mgrAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <button className="sales-manager-ai-send" type="submit" disabled={mgrAiBusy || !mgrAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Send size={15} /> Send
                 </button>
               </form>
@@ -974,14 +870,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
             const chosenEmp = analyticsEmpId === 'all' ? null : teamMembers.find((m: any) => m._id === analyticsEmpId) || null;
 
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div className="sales-card sales-card-anim" style={{ padding: '16px 20px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', borderTop: '4px solid #1E3A8A' }}>
+              <div className="sales-manager-analytics" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="sales-card sales-card-anim sales-manager-analytics-header" style={{ padding: '16px 20px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', borderTop: '4px solid #1E3A8A' }}>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0F172A' }}>
-                      {chosenEmp ? `${chosenEmp.name} — Individual Performance & Growth` : 'All Team Members — Revenue & Growth Analytics'}
+                      {chosenEmp ? `${chosenEmp.name} — Performance` : 'Team Analytics'}
                     </h3>
                     <div style={{ fontSize: '12px', color: '#64748B' }}>
-                      {chosenEmp ? `${chosenEmp.employeeId} • Revenue: ${fmtINR(chosenEmp.stats.revenue)} • Target: ${chosenEmp.stats.achievementPct}%` : `Team Revenue: ${fmtINR(kpis.monthlyRevenue)} • Target Achievement: ${kpis.targetAchievementPct}%`}
+                      {chosenEmp ? `${chosenEmp.employeeId} · Revenue: ${fmtINR(chosenEmp.stats.revenue)} · Target: ${chosenEmp.stats.achievementPct}%` : `Team Revenue: ${fmtINR(kpis.monthlyRevenue)} · Target Achievement: ${kpis.targetAchievementPct}%`}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1091,17 +987,17 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                       </div>
 
                       {/* 2 Distinct Charts: Deal Stage Funnel & Lead Priority Pie */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px', flexShrink: 0 }}>
+                      <div className="sales-manager-analytics-charts" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px', flexShrink: 0 }}>
                         <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '20px', borderTop: '4px solid #7C3AED' }}>
                           <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900 }}>Deal Stage Conversion Funnel</h4>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px', backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0', minHeight: '185px', justifyContent: 'center' }}>
                             {stageEntries.length === 0 ? (
-                              <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700 }}>No deals in pipeline yet</div>
+                              <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700 }}>No deals yet. Deal stages will appear when your team adds deals.</div>
                             ) : stageEntries.map(([stage, info], idx) => (
                               <div key={stage} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 800 }}>
                                   <span style={{ color: '#0F172A' }}>{stage}</span>
-                                  <span style={{ color: '#475569' }}>{info.count} deals • {fmtINR(info.val)}</span>
+                                  <span style={{ color: '#475569' }}>{info.count} deals · {fmtINR(info.val)}</span>
                                 </div>
                                 <div style={{ width: '100%', height: '10px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
                                   <div style={{ width: `${Math.max(8, Math.round((info.count / maxStageCount) * 100))}%`, height: '100%', background: stageColors[idx % stageColors.length], borderRadius: '999px' }} />
@@ -1112,7 +1008,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         </div>
 
                         <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '20px', borderTop: '4px solid #E11D48' }}>
-                          <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900 }}>Lead Priority & Urgency Breakdown (Pie Chart)</h4>
+                          <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900 }}>Lead Priority</h4>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap', padding: '14px', backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0', minHeight: '185px' }}>
                             <div style={{ position: 'relative', width: '132px', height: '132px', borderRadius: '50%', background: prioConic, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 16px rgba(15,23,42,0.12)' }}>
                               <div style={{ width: '74px', height: '74px', borderRadius: '50%', background: '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
@@ -1122,7 +1018,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             </div>
                             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '140px' }}>
                               {prioSlices.length === 0 ? (
-                                <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700 }}>No lead priority data</div>
+                                <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700 }}>No leads yet. Priority breakdown will appear here.</div>
                               ) : prioSlices.map((s) => (
                                 <div key={s.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px', fontWeight: 800 }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1137,7 +1033,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         </div>
                       </div>
 
-                      {/* Platform-Wise Leads Area Graph */}
+                      {/* Leads by Source */}
                       {(() => {
                         const platformCounts: Record<string, number> = {};
                         scopedLeads.forEach((l: any) => {
@@ -1173,14 +1069,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         return (
                           <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '20px', borderTop: '4px solid #0D9488', flexShrink: 0 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-                              <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 900 }}>Platform-Wise Leads Area Graph ({scopedLeads.length} Total Leads)</h4>
+                              <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 900 }}>Leads by Source ({scopedLeads.length} Total Leads)</h4>
                               <span style={{ fontSize: '11px', fontWeight: 800, color: '#0F766E', background: '#CCFBF1', padding: '3px 10px', borderRadius: '999px' }}>
-                                Area Trend • Leads per Platform
+                                Lead source breakdown
                               </span>
                             </div>
                             {pts.length === 0 ? (
                               <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B', fontWeight: 700, backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
-                                No platform lead data available
+                                No lead source data yet.
                               </div>
                             ) : (
                               <div style={{ backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '12px' }}>
@@ -1226,11 +1122,11 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         );
                       })()}
 
-                      {/* Executive Conversion & Efficiency Matrix */}
+                      {/* Team Performance */}
                       <div className="sales-card sales-card-anim" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                           <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A' }}>
-                            Executive Conversion & Efficiency Matrix ({chosenEmp ? 1 : teamMembers.length})
+                            Team Performance ({chosenEmp ? 1 : teamMembers.length})
                           </h4>
                           {chosenEmp && (
                             <button type="button" onClick={() => setAnalyticsEmpId('all')} className="sales-btn-primary" style={{ padding: '6px 12px', fontSize: '11px' }}>
@@ -1258,7 +1154,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                   <tr key={m._id} onClick={() => setAnalyticsEmpId(m._id)} style={{ cursor: 'pointer' }}>
                                     <td>
                                       <div style={{ fontWeight: 900, color: '#0F172A' }}>{m.name}</div>
-                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{m.employeeId} • {m.stats.assignedLeads} leads</div>
+                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{m.employeeId} · {m.stats.assignedLeads} leads</div>
                                     </td>
                                     <td>
                                       <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#EFF6FF', color: '#1D4ED8' }}>
@@ -1301,7 +1197,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
               .filter((m: any) => {
                 if (teamFilter === 'Available' && m.availabilityStatus !== 'Available') return false;
                 if (teamFilter === 'Top Performers' && (m.stats?.achievementPct || 0) <= 0 && (m.stats?.callsCount || 0) === 0) return false;
-                if (teamFilter === 'Pending FU' && (m.stats?.pendingFollowUps || 0) === 0) return false;
+                if (teamFilter === 'Pending Follow-ups' && (m.stats?.pendingFollowUps || 0) === 0) return false;
                 const q = teamMemberSearch.trim().toLowerCase();
                 if (!q) return true;
                 return (
@@ -1341,7 +1237,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                       <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>Team & Monthly Targets ({filteredTeam.length})</h3>
-                      <div style={{ fontSize: '12px', color: '#64748B' }}>Ranked by performance (#1, #2, #3...) • Click Analyze to view individual performance graph</div>
+                      <div style={{ fontSize: '12px', color: '#64748B' }}>Ranked by performance. Select Analyze to view an employee's performance.</div>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                       <button
@@ -1367,7 +1263,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                       style={{ flex: '1 1 240px', maxWidth: '320px', background: '#FFFFFF' }}
                     />
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {['all', 'Available', 'Top Performers', 'Pending FU'].map((f) => (
+                      {['all', 'Available', 'Top Performers', 'Pending Follow-ups'].map((f) => (
                         <button key={f} type="button" onClick={() => setTeamFilter(f as any)} style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, border: teamFilter === f ? '1px solid #1E3A8A' : '1px solid #CBD5E1', background: teamFilter === f ? '#1E3A8A' : '#FFFFFF', color: teamFilter === f ? '#FFFFFF' : '#334155', cursor: 'pointer' }}>
                           {f === 'all' ? `All (${teamMembers.length})` : f}
                         </button>
@@ -1379,7 +1275,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                 {teamViewMode === 'table' ? (
                   <div className="sales-card sales-card-anim" style={{ padding: '14px' }}>
                     <div className="sales-table-wrap">
-                      <table className="sales-table">
+                      <table className="sales-table sales-manager-team-table">
                         <thead>
                           <tr>
                             <th>Rank</th>
@@ -1408,7 +1304,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     </div>
                                     <div>
                                       <div style={{ fontWeight: 900, color: '#0F172A' }}>{m.name}</div>
-                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{m.employeeId} • {m.email}</div>
+                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{m.employeeId} · {m.email}</div>
                                     </div>
                                   </div>
                                 </td>
@@ -1418,8 +1314,8 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                   </span>
                                 </td>
                                 <td style={{ fontSize: '12px', fontWeight: 700 }}>
-                                  <div>{m.stats.assignedLeads} Leads • {m.stats.callsCount} Calls</div>
-                                  <div style={{ fontSize: '11px', color: '#D97706' }}>{m.stats.pendingFollowUps} Pending FU</div>
+                                  <div>{m.stats.assignedLeads} Leads · {m.stats.callsCount} Calls</div>
+                                  <div style={{ fontSize: '11px', color: '#D97706' }}>{m.stats.pendingFollowUps} Pending follow-ups</div>
                                 </td>
                                 <td>
                                   <div style={{ fontSize: '12px', fontWeight: 900, color: '#7C3AED' }}>{fmtINR(m.stats.target)}</div>
@@ -1433,10 +1329,10 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 <td>
                                   <div style={{ display: 'flex', gap: '6px' }}>
                                     <button type="button" onClick={() => setSelectedEmp(m)} style={{ padding: '5px 10px', borderRadius: '7px', fontSize: '11px', fontWeight: 800, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', cursor: 'pointer' }}>
-                                      📊 Analyze
+                                       Analyze
                                     </button>
                                     <button type="button" onClick={() => { setTargetModalEmp(m); setNewTargetVal(String(m.stats.target)); }} style={{ padding: '5px 10px', borderRadius: '7px', fontSize: '11px', fontWeight: 800, background: '#1E3A8A', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                      🎯 Target
+                                       Set target
                                     </button>
                                   </div>
                                 </td>
@@ -1448,7 +1344,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                     </div>
                   </div>
                 ) : (
-                <div className="sales-customer-grid sales-stagger">
+                <div className="sales-customer-grid sales-stagger sales-manager-team-cards">
                   {filteredTeam.map((m: any, idx: number) => {
                     const initials = (m.name || 'E').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
                     const achPct = Math.min(100, m.stats?.achievementPct || 0);
@@ -1464,13 +1360,13 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                           </div>
                           <div style={{ minWidth: 0 }}>
                             <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</h4>
-                            <div style={{ fontSize: '11.5px', color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.email} • {m.mobile}</div>
+                            <div style={{ fontSize: '11.5px', color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.email} · {m.mobile}</div>
                           </div>
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', backgroundColor: '#F8FAFC', padding: '10px', borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
                           <div>Leads: <strong style={{ color: '#1E3A8A' }}>{m.stats.assignedLeads}</strong></div>
                           <div>Calls: <strong style={{ color: '#059669' }}>{m.stats.callsCount}</strong></div>
-                          <div>Pending FU: <strong style={{ color: '#D97706' }}>{m.stats.pendingFollowUps}</strong></div>
+                          <div>Pending follow-ups: <strong style={{ color: '#D97706' }}>{m.stats.pendingFollowUps}</strong></div>
                           <div>Target: <strong style={{ color: '#7C3AED' }}>{fmtINR(m.stats.target)}</strong></div>
                         </div>
                         <div>
@@ -1488,7 +1384,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             onClick={() => setSelectedEmp(m)}
                             style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', cursor: 'pointer' }}
                           >
-                            📊 Analyze
+                             Analyze
                           </button>
                           <button
                             type="button"
@@ -1499,7 +1395,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             className="sales-btn-primary"
                             style={{ flex: 1, background: 'linear-gradient(135deg, #1E3A8A, #0D9488)', border: 'none' }}
                           >
-                            <Target size={13} /> Target
+                            <Target size={13} /> Set target
                           </button>
                         </div>
                       </div>
@@ -1510,10 +1406,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
 
                 {/* Individual Executive Performance & Graph Modal */}
                 {selectedEmp && (() => {
+                  const employeeId = String(selectedEmp._id);
+                  const employeeLeads = leads.filter((lead: any) => String(lead.assignedTo?._id || lead.assignedTo || '') === employeeId);
+                  const employeeCustomers = customers.filter((customer: any) => String(customer.assignedEmployee?._id || customer.assignedEmployee || '') === employeeId);
+                  const leadStatuses = ['New', 'Under Review', 'Assigned', 'Contacted', 'Requirement Gathering', 'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost', 'On Hold'];
                   const empBars = [
                     { label: 'Leads', val: selectedEmp.stats?.assignedLeads || 0, color: 'linear-gradient(180deg, #1E3A8A, #2563EB)' },
                     { label: 'Calls', val: selectedEmp.stats?.callsCount || 0, color: 'linear-gradient(180deg, #059669, #10B981)' },
-                    { label: 'Pending FU', val: selectedEmp.stats?.pendingFollowUps || 0, color: 'linear-gradient(180deg, #D97706, #F59E0B)' },
+                    { label: 'Pending follow-ups', val: selectedEmp.stats?.pendingFollowUps || 0, color: 'linear-gradient(180deg, #D97706, #F59E0B)' },
                     { label: 'Tasks', val: selectedEmp.stats?.pendingTasks || 0, color: 'linear-gradient(180deg, #E11D48, #F43F5E)' },
                     { label: 'Deals', val: selectedEmp.stats?.totalDeals || 0, color: 'linear-gradient(180deg, #7C3AED, #8B5CF6)' },
                     { label: 'Won', val: selectedEmp.stats?.wonDeals || 0, color: 'linear-gradient(180deg, #0D9488, #14B8A6)' },
@@ -1521,16 +1421,16 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   const maxEmpBar = Math.max(1, ...empBars.map((b) => b.val));
                   return (
                     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
-                      <div className="sales-card sales-card-anim" style={{ width: '100%', maxWidth: '620px', borderRadius: '18px', background: '#FFFFFF', overflow: 'hidden', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)' }}>
+                      <div className="sales-card sales-card-anim sales-manager-employee-detail-modal" style={{ width: '100%', maxWidth: '760px', maxHeight: '92vh', borderRadius: '18px', background: '#FFFFFF', overflow: 'hidden', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)' }}>
                         <div style={{ background: 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 65%, #0D9488 100%)', padding: '16px 20px', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div>
-                            <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#FDE68A' }}>{selectedEmp.employeeId} • EXECUTIVE 360° PERFORMANCE</div>
+                            <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#FDE68A' }}>{selectedEmp.employeeId} · EXECUTIVE 360° PERFORMANCE</div>
                             <h3 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900 }}>{selectedEmp.name}</h3>
-                            <div style={{ fontSize: '11.5px', opacity: 0.85 }}>{selectedEmp.email} • {selectedEmp.mobile}</div>
+                            <div style={{ fontSize: '11.5px', opacity: 0.85 }}>{selectedEmp.email} · {selectedEmp.mobile}</div>
                           </div>
-                          <button type="button" onClick={() => setSelectedEmp(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>✕</button>
+                          <button type="button" onClick={() => setSelectedEmp(null)} aria-label="Close performance details" style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>×</button>
                         </div>
-                        <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                        <div className="sales-manager-employee-detail-body" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px', maxHeight: 'calc(92vh - 76px)', overflowY: 'auto' }}>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
                             <div style={{ padding: '10px', borderRadius: '10px', background: '#EFF6FF', textAlign: 'center' }}>
                               <div style={{ fontSize: '10px', fontWeight: 800, color: '#1E40AF' }}>REVENUE</div>
@@ -1549,6 +1449,55 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                               <div style={{ fontSize: '15px', fontWeight: 900, color: '#D97706' }}>{selectedEmp.stats?.wonDeals || 0}</div>
                             </div>
                           </div>
+                          <section style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '12px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                              <h4 style={{ margin: 0, color: '#0F172A', fontSize: '14px', fontWeight: 900 }}>Assigned customers</h4>
+                              <span style={{ padding: '4px 10px', borderRadius: '999px', background: '#E0F2FE', color: '#075985', fontSize: '12px', fontWeight: 900 }}>{employeeCustomers.length} customers</span>
+                            </div>
+                            {employeeCustomers.length ? (
+                              <div className="sales-manager-employee-customer-list">
+                                {employeeCustomers.map((customer: any) => (
+                                  <div key={customer._id} className="sales-manager-employee-customer-row">
+                                    <div style={{ minWidth: 0 }}>
+                                      <div style={{ fontWeight: 800, color: '#0F172A' }}>{customer.name || customer.companyName || 'Customer'}</div>
+                                      <div style={{ color: '#64748B', fontSize: '11px', overflowWrap: 'anywhere' }}>{customer.customerId || customer.email || customer.companyName || 'Customer account'}</div>
+                                    </div>
+                                    {customer.companyName && customer.name && <span style={{ color: '#64748B', fontSize: '11px' }}>{customer.companyName}</span>}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : <div style={{ color: '#64748B', fontSize: '12px' }}>No customers are assigned to this employee yet.</div>}
+                          </section>
+                          <section style={{ border: '1px solid #E2E8F0', borderRadius: '12px', overflow: 'hidden' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                              <h4 style={{ margin: 0, color: '#0F172A', fontSize: '14px', fontWeight: 900 }}>Assigned leads and status</h4>
+                              <span style={{ color: '#64748B', fontSize: '12px', fontWeight: 800 }}>{employeeLeads.length} leads</span>
+                            </div>
+                            {employeeLeads.length ? (
+                              <div className="sales-manager-employee-lead-list">
+                                {employeeLeads.map((lead: any) => (
+                                  <div key={lead._id} className="sales-manager-employee-lead-row">
+                                    <div className="sales-manager-employee-lead-info">
+                                      <div style={{ fontWeight: 900, color: '#0F172A' }}>{lead.customerName || 'Unnamed lead'}</div>
+                                      <div style={{ color: '#64748B', fontSize: '11px', overflowWrap: 'anywhere' }}>{lead.leadId || 'Lead'}{lead.companyName ? ` · ${lead.companyName}` : ''}</div>
+                                    </div>
+                                    <label className="sales-manager-employee-lead-status">
+                                      <span>Status</span>
+                                      <select
+                                        className="sales-input"
+                                        aria-label={`Update status for ${lead.customerName || lead.leadId || 'lead'}`}
+                                        value={lead.lifecycleStage || 'New'}
+                                        disabled={updatingEmployeeLeadId === String(lead._id)}
+                                        onChange={(event) => void handleUpdateEmployeeLeadStage(lead, event.target.value)}
+                                      >
+                                        {leadStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                                      </select>
+                                    </label>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : <div style={{ padding: '14px 12px', color: '#64748B', fontSize: '12px' }}>No leads are assigned to this employee yet.</div>}
+                          </section>
                           {(() => {
                             const svgW = 540;
                             const svgH = 165;
@@ -1628,9 +1577,9 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
             const allFilteredSelected = filteredLeads.length > 0 && filteredLeads.every((l: any) => selectedLeadIds.includes(l._id));
 
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="sales-manager-lead-distribution" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {/* 4 Colorful KPI Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
+                <div className="sales-manager-lead-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
                   <div className="sales-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #EFF6FF, #FFFFFF)', borderLeft: '4px solid #2563EB' }}>
                     <div style={{ fontSize: '10px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase' }}>Total Team Leads</div>
                     <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{leads.length}</div>
@@ -1654,47 +1603,13 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                 </div>
 
                 {/* Main Lead Distribution Card */}
-                <div className="sales-card sales-card-anim" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div className="sales-card sales-card-anim sales-manager-lead-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
                     <div>
                       <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>Team Lead Distribution ({filteredLeads.length})</h3>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>Select leads below and assign them to any sales executive in one click</div>
+                      <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>Select leads, choose an executive, and assign them.</div>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                      <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '3px', borderRadius: '10px', border: '1px solid #CBD5E1' }}>
-                        <button
-                          type="button"
-                          onClick={() => setLeadViewMode('table')}
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: '7px',
-                            fontSize: '12px',
-                            fontWeight: 800,
-                            border: 'none',
-                            cursor: 'pointer',
-                            background: leadViewMode === 'table' ? '#1E3A8A' : 'transparent',
-                            color: leadViewMode === 'table' ? '#FFFFFF' : '#475569',
-                          }}
-                        >
-                          Table
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setLeadViewMode('cards')}
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: '7px',
-                            fontSize: '12px',
-                            fontWeight: 800,
-                            border: 'none',
-                            cursor: 'pointer',
-                            background: leadViewMode === 'cards' ? '#1E3A8A' : 'transparent',
-                            color: leadViewMode === 'cards' ? '#FFFFFF' : '#475569',
-                          }}
-                        >
-                          Cards
-                        </button>
-                      </div>
+                    {leads.length > 0 && <div className="sales-manager-lead-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <select value={assignEmpId} onChange={(e) => setAssignEmpId(e.target.value)} className="sales-input" style={{ width: 'auto', fontWeight: 700 }}>
                         <option value="">-- Select Sales Executive (Lowest Leads First) --</option>
                         {[...teamMembers]
@@ -1706,26 +1621,12 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                       <button type="button" onClick={handleAssignLeads} disabled={!assignEmpId || selectedLeadIds.length === 0} className="sales-btn-primary">
                         Assign Selected ({selectedLeadIds.length})
                       </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const res = await mgrRequest('/sales-manager/leads/auto-assign', 'POST', {});
-                            await loadManagerDashboard();
-                            notify(`Auto-distributed ${res.assignedCount || 0} unassigned leads equally!`);
-                          } catch (err: any) {
-                            setBanner(err?.message || 'Failed to auto-distribute leads');
-                          }
-                        }}
-                        style={{ padding: '8px 13px', borderRadius: '9px', fontSize: '12px', fontWeight: 800, background: 'linear-gradient(135deg, #0D9488, #059669)', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}
-                      >
-                        ⚡ Auto-Distribute Equally
-                      </button>
                     </div>
+                    }
                   </div>
 
                   {/* Search & Filter Pills */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                  {leads.length > 0 && <div className="sales-manager-lead-filters" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
                     <input
                       type="text"
                       value={leadSearch}
@@ -1761,12 +1662,12 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </div>}
 
                   {leadViewMode === 'table' ? (
                     <div className="sales-table-wrap">
-                      <table className="sales-table">
-                        <thead>
+                      <table className={`sales-table sales-manager-lead-table${filteredLeads.length === 0 ? ' is-empty' : ''}`}>
+                        {filteredLeads.length > 0 && <thead>
                           <tr>
                             <th style={{ width: '44px' }}>
                               <input
@@ -1788,11 +1689,19 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             <th>Stage</th>
                             <th>Assigned To</th>
                             <th>Value</th>
-                            <th>Direct Actions</th>
+                            <th>Actions</th>
                           </tr>
-                        </thead>
+                        </thead>}
                         <tbody>
-                          {filteredLeads.map((l: any) => {
+                          {filteredLeads.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} style={{ padding: '36px 16px', textAlign: 'center' }}>
+                                <div style={{ color: '#0F172A', fontWeight: 900, fontSize: '14px' }}>{leads.length === 0 ? 'No leads are available for your team yet.' : 'No leads match these filters.'}</div>
+                                <div style={{ color: '#64748B', fontSize: '12px', marginTop: '5px' }}>{leads.length === 0 ? 'Leads assigned to your manager workspace will appear here.' : 'Clear the search or choose another status filter.'}</div>
+                                {leads.length > 0 && (leadSearch || leadFilter !== 'all') && <button type="button" onClick={() => { setLeadSearch(''); setLeadFilter('all'); }} style={{ marginTop: '12px', padding: '7px 12px', borderRadius: '8px', border: '1px solid #BFDBFE', background: '#EFF6FF', color: '#1D4ED8', fontWeight: 800, cursor: 'pointer' }}>Clear filters</button>}
+                              </td>
+                            </tr>
+                          ) : filteredLeads.map((l: any) => {
                             const prio = l.priority || 'Medium';
                             const prioStyle = prio === 'Urgent'
                               ? { bg: '#FFE4E6', color: '#BE123C' }
@@ -1827,7 +1736,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     </div>
                                     <div>
                                       <div style={{ fontWeight: 900, color: '#0F172A' }}>{l.customerName}</div>
-                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{l.leadId} • {l.phone}</div>
+                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{l.leadId} · {l.phone}</div>
                                     </div>
                                   </div>
                                 </td>
@@ -1859,27 +1768,21 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 </td>
                                 <td style={{ fontWeight: 900, color: '#059669' }}>{fmtINR(l.estimatedBudget || l.estimatedValue || 0)}</td>
                                 <td>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: '4px', width: 'max-content' }}>
+                                  <div className="sales-manager-lead-row-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: '5px', width: 'max-content' }}>
                                     <a href={`tel:${l.phone || ''}`} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#10B981', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                      📞 Call
+                                      Call
                                     </a>
                                     <a href={`https://wa.me/${(l.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#0D9488', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                      💬 Chat
+                                      WhatsApp
                                     </a>
                                     <a href={`mailto:${l.email || ''}`} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#2563EB', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                      ✉️ Email
+                                      Email
                                     </a>
-                                    <button type="button" onClick={() => { setBanner(`Follow-up reminder noted for ${l.customerName}`); setTab('activities'); }} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#F59E0B', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                      ⏰ Remind
-                                    </button>
-                                    <button type="button" onClick={() => setTab('approvals')} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#7C3AED', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                      📄 Quote
-                                    </button>
                                     <button type="button" onClick={() => setInfoLead(l)} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#3E103E', color: '#FDE68A', border: 'none', cursor: 'pointer' }}>
-                                      ℹ️ Info
+                                      Details
                                     </button>
                                     <button type="button" onClick={() => setAssignModalLead(l)} style={{ gridColumn: '1 / -1', padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 900, background: '#1E3A8A', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                      👤 Assign Lead
+                                      Assign lead
                                     </button>
                                   </div>
                                 </td>
@@ -1891,7 +1794,13 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                     </div>
                   ) : (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
-                      {filteredLeads.map((l: any) => {
+                      {filteredLeads.length === 0 ? (
+                        <div className="sales-manager-lead-empty-state">
+                          <div style={{ color: '#0F172A', fontWeight: 900, fontSize: '14px' }}>{leads.length === 0 ? 'No leads are available for your team yet.' : 'No leads match these filters.'}</div>
+                          <div style={{ color: '#64748B', fontSize: '12px', marginTop: '5px' }}>{leads.length === 0 ? 'Leads assigned to your manager workspace will appear here.' : 'Clear the search or choose another status filter.'}</div>
+                          {leads.length > 0 && (leadSearch || leadFilter !== 'all') && <button type="button" onClick={() => { setLeadSearch(''); setLeadFilter('all'); }}>Clear filters</button>}
+                        </div>
+                      ) : filteredLeads.map((l: any) => {
                         const prio = l.priority || 'Medium';
                         const prioStyle = prio === 'Urgent'
                           ? { bg: '#FFE4E6', color: '#BE123C' }
@@ -1928,7 +1837,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 </div>
                                 <div>
                                   <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{l.customerName}</div>
-                                  <div style={{ fontSize: '11px', color: '#64748B' }}>{l.leadId} • {l.phone}</div>
+                                  <div style={{ fontSize: '11px', color: '#64748B' }}>{l.leadId} · {l.phone}</div>
                                 </div>
                               </div>
                               <input
@@ -1966,27 +1875,21 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 {fmtINR(l.estimatedBudget || l.estimatedValue || 0)}
                               </span>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px', paddingTop: '4px' }}>
+                            <div className="sales-manager-lead-row-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px', paddingTop: '4px' }}>
                               <a href={`tel:${l.phone || ''}`} style={{ padding: '5px 6px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#10B981', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                📞 Call
+                                Call
                               </a>
                               <a href={`https://wa.me/${(l.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '5px 6px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#0D9488', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                💬 Chat
+                                WhatsApp
                               </a>
                               <a href={`mailto:${l.email || ''}`} style={{ padding: '5px 6px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#2563EB', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                ✉️ Email
+                                Email
                               </a>
-                              <button type="button" onClick={() => { setBanner(`Follow-up reminder noted for ${l.customerName}`); setTab('activities'); }} style={{ padding: '5px 6px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#F59E0B', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                ⏰ Remind
-                              </button>
-                              <button type="button" onClick={() => setTab('approvals')} style={{ padding: '5px 6px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#7C3AED', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                📄 Quote
-                              </button>
                               <button type="button" onClick={() => setInfoLead(l)} style={{ padding: '5px 6px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#3E103E', color: '#FDE68A', border: 'none', cursor: 'pointer' }}>
-                                ℹ️ Info
+                                Details
                               </button>
                               <button type="button" onClick={() => setAssignModalLead(l)} style={{ gridColumn: '1 / -1', padding: '6px', borderRadius: '6px', fontSize: '11px', fontWeight: 900, background: '#1E3A8A', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
-                                👤 Assign Lead
+                                Assign lead
                               </button>
                             </div>
                           </div>
@@ -2046,11 +1949,11 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             {assignModalLead.customerName}
                           </h3>
                           <div style={{ fontSize: '12px', color: '#93C5FD', fontWeight: 700 }}>
-                            {assignModalLead.leadId} • {assignModalLead.priority || 'Medium'} priority
+                            {assignModalLead.leadId} · {assignModalLead.priority || 'Medium'} priority
                           </div>
                         </div>
                         <button type="button" onClick={() => setAssignModalLead(null)} style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.25)', borderRadius: '10px', padding: '8px 12px', fontWeight: 800, fontSize: '13px', cursor: 'pointer', backdropFilter: 'blur(4px)' }}>
-                          ✕ Close
+                          Close
                         </button>
                       </div>
                       <div style={{ padding: '20px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -2059,7 +1962,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         </div>
                         {teamMembers.length === 0 ? (
                           <div style={{ padding: '30px', textAlign: 'center', color: '#64748B' }}>
-                            <div style={{ fontSize: '28px', marginBottom: '10px' }}>👥</div>
                             <div style={{ fontWeight: 800, color: '#0F172A' }}>No team members available</div>
                             <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>Add sales executives to assign leads.</div>
                           </div>
@@ -2091,11 +1993,11 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                     <div className="sales-card" style={{ width: '100%', maxWidth: '480px', padding: '20px', borderRadius: '16px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '10px' }}>
                         <div>
-                          <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B' }}>{infoLead.leadId} • LEAD 360° INFO</div>
+                          <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B' }}>{infoLead.leadId} · LEAD 360° DETAILS</div>
                           <h3 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900, color: '#0F172A' }}>{infoLead.customerName}</h3>
                         </div>
                         <button type="button" onClick={() => setInfoLead(null)} style={{ background: '#F1F5F9', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>
-                          ✕
+                          Close
                         </button>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '12.5px', background: '#F8FAFC', padding: '12px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
@@ -2109,9 +2011,9 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         {infoLead.companyName && <div style={{ gridColumn: '1 / -1' }}><span style={{ color: '#64748B' }}>Company:</span> <strong>{infoLead.companyName}</strong></div>}
                       </div>
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        <a href={`tel:${infoLead.phone || ''}`} style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#10B981', color: '#FFFFFF', textDecoration: 'none' }}>📞 Call</a>
-                        <a href={`https://wa.me/${(infoLead.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#0D9488', color: '#FFFFFF', textDecoration: 'none' }}>💬 WhatsApp</a>
-                        <a href={`mailto:${infoLead.email || ''}`} style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#2563EB', color: '#FFFFFF', textDecoration: 'none' }}>✉️ Email</a>
+                        <a href={`tel:${infoLead.phone || ''}`} style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#10B981', color: '#FFFFFF', textDecoration: 'none' }}>Call</a>
+                        <a href={`https://wa.me/${(infoLead.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#0D9488', color: '#FFFFFF', textDecoration: 'none' }}>WhatsApp</a>
+                        <a href={`mailto:${infoLead.email || ''}`} style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#2563EB', color: '#FFFFFF', textDecoration: 'none' }}>Email</a>
                         <button type="button" onClick={() => setInfoLead(null)} className="sales-btn-primary" style={{ padding: '7px 14px', fontSize: '12px' }}>Close</button>
                       </div>
                     </div>
@@ -2153,18 +2055,18 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                 <div className="sales-grid-2">
                   <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '22px', background: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%)', borderTop: '5px solid #2563EB', border: leadRoutingMode === 'manual' ? '2px solid #2563EB' : '1px solid #BFDBFE', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#1E3A8A' }}>👤 Manual Lead Assignment</h3>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#1E3A8A' }}>ðŸ‘¤ Manual Lead Assignment</h3>
                       <span style={{ padding: '4px 11px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: leadRoutingMode === 'manual' ? '#2563EB' : '#E2E8F0', color: leadRoutingMode === 'manual' ? '#FFFFFF' : '#475569' }}>
-                        {leadRoutingMode === 'manual' ? '✓ Active (Default)' : 'Inactive'}
+                        {leadRoutingMode === 'manual' ? 'âœ“ Active (Default)' : 'Inactive'}
                       </span>
                     </div>
                     <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', lineHeight: 1.5 }}>
                       New customer leads stay in the Unassigned queue so the Sales Manager can review and assign them manually to any executive.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', color: '#1E40AF', fontWeight: 700, background: 'rgba(255,255,255,0.75)', padding: '10px 12px', borderRadius: '10px', border: '1px solid #DBEAFE' }}>
-                      <div>✓ Manager reviews every incoming lead</div>
-                      <div>✓ Lowest-leads-first executive picker</div>
-                      <div>✓ Instant executive notification</div>
+                      <div>âœ“ Manager reviews every incoming lead</div>
+                      <div>âœ“ Lowest-leads-first executive picker</div>
+                      <div>âœ“ Instant executive notification</div>
                     </div>
                     <button
                       type="button"
@@ -2177,18 +2079,18 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
 
                   <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '22px', background: 'linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 100%)', borderTop: '5px solid #059669', border: leadRoutingMode === 'auto' ? '2px solid #059669' : '1px solid #A7F3D0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#065F46' }}>⚡ Automatic Equal Round-Robin</h3>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#065F46' }}>âš¡ Automatic Equal Round-Robin</h3>
                       <span style={{ padding: '4px 11px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: leadRoutingMode === 'auto' ? '#059669' : '#E2E8F0', color: leadRoutingMode === 'auto' ? '#FFFFFF' : '#475569' }}>
-                        {leadRoutingMode === 'auto' ? '✓ Active' : 'Inactive'}
+                        {leadRoutingMode === 'auto' ? 'âœ“ Active' : 'Inactive'}
                       </span>
                     </div>
                     <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', lineHeight: 1.5 }}>
                       Automatically distributes all unassigned leads equally across active Sales Executives (lowest current leads first).
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', color: '#047857', fontWeight: 700, background: 'rgba(255,255,255,0.75)', padding: '10px 12px', borderRadius: '10px', border: '1px solid #D1FAE5' }}>
-                      <div>✓ Zero manual assignment effort</div>
-                      <div>✓ Fair round-robin workload balance</div>
-                      <div>✓ Instant equal distribution across team</div>
+                      <div>âœ“ Zero manual assignment effort</div>
+                      <div>âœ“ Fair round-robin workload balance</div>
+                      <div>âœ“ Instant equal distribution across team</div>
                     </div>
                     <button
                       type="button"
@@ -2204,7 +2106,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                       }}
                       style={{ marginTop: 'auto', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', fontWeight: 900, background: 'linear-gradient(135deg, #059669, #0D9488)', color: '#FFFFFF', border: 'none', cursor: 'pointer', boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)' }}
                     >
-                      ⚡ Activate & Distribute Equally Now
+                      âš¡ Activate & Distribute Equally Now
                     </button>
                   </div>
                 </div>
@@ -2309,7 +2211,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     </div>
                                     <div>
                                       <div style={{ fontWeight: 900, color: '#0F172A' }}>{d.dealName}</div>
-                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} • {d.customerName}</div>
+                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} â€¢ {d.customerName}</div>
                                     </div>
                                   </div>
                                 </td>
@@ -2351,7 +2253,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                               </div>
                               <div>
                                 <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{d.dealName}</div>
-                                <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} • {d.customerName}</div>
+                                <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} â€¢ {d.customerName}</div>
                               </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2516,7 +2418,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                               </div>
                               <div>
                                 <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{c.name}</div>
-                                <div style={{ fontSize: '11px', color: '#64748B' }}>{c.customerId} • {c.companyName || 'Organization'}</div>
+                                <div style={{ fontSize: '11px', color: '#64748B' }}>{c.customerId} â€¢ {c.companyName || 'Organization'}</div>
                               </div>
                             </div>
                             <div style={{ fontSize: '12px', color: '#334155', background: '#F8FAFC', padding: '8px 10px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
@@ -2740,7 +2642,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                         opacity: st === 'Approved' ? 0.7 : 1,
                                       }}
                                     >
-                                      ✓ Accept
+                                      âœ“ Accept
                                     </button>
                                     <button
                                       type="button"
@@ -2758,7 +2660,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                         opacity: st === 'Rejected' ? 0.7 : 1,
                                       }}
                                     >
-                                      ✕ Reject
+                                      âœ• Reject
                                     </button>
                                   </div>
                                 </td>
@@ -2797,7 +2699,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             </div>
                             <div style={{ fontSize: '12px', color: '#334155', background: '#F8FAFC', padding: '8px 10px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                               <div style={{ fontWeight: 700 }}>{reqItem.email}</div>
-                              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{reqItem.mobile} • {reqItem.designation || 'Sales Executive'}</div>
+                              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{reqItem.mobile} â€¢ {reqItem.designation || 'Sales Executive'}</div>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
                               <button
@@ -2806,7 +2708,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 onClick={() => void handleAccountDecision(reqItem._id, 'Approved')}
                                 style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: st === 'Approved' ? '#D1FAE5' : '#059669', color: st === 'Approved' ? '#047857' : '#FFFFFF', border: 'none', cursor: st === 'Approved' ? 'not-allowed' : 'pointer', opacity: st === 'Approved' ? 0.7 : 1 }}
                               >
-                                ✓ Accept
+                                âœ“ Accept
                               </button>
                               <button
                                 type="button"
@@ -2814,7 +2716,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 onClick={() => void handleAccountDecision(reqItem._id, 'Rejected')}
                                 style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: st === 'Rejected' ? '#FFE4E6' : '#E11D48', color: st === 'Rejected' ? '#BE123C' : '#FFFFFF', border: 'none', cursor: st === 'Rejected' ? 'not-allowed' : 'pointer', opacity: st === 'Rejected' ? 0.7 : 1 }}
                               >
-                                ✕ Reject
+                                âœ• Reject
                               </button>
                             </div>
                           </div>
@@ -2918,7 +2820,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             return (
                               <tr key={q._id}>
                                 <td>
-                                  <div style={{ fontWeight: 900, color: '#0F172A' }}>{q.quotationNumber} — {q.title}</div>
+                                  <div style={{ fontWeight: 900, color: '#0F172A' }}>{q.quotationNumber} â€” {q.title}</div>
                                   <div style={{ fontSize: '11px', color: '#64748B' }}>{q.customerName || 'Client Account'}</div>
                                 </td>
                                 <td>
@@ -2956,8 +2858,8 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                     <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '14px' }}>
                       {filteredQuotes.map((q: any, idx: number) => (
                         <div key={q._id} className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '15px', borderRadius: '14px', border: '1px solid #E2E8F0', borderTop: '4px solid #D97706', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '9px', animationDelay: `${idx * 40}ms` }}>
-                          <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{q.quotationNumber} — {q.title}</div>
-                          <div style={{ fontSize: '11px', color: '#64748B' }}>{q.customerName || 'Client Account'} • By {q.createdBy?.name || 'Executive'}</div>
+                          <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{q.quotationNumber} â€” {q.title}</div>
+                          <div style={{ fontSize: '11px', color: '#64748B' }}>{q.customerName || 'Client Account'} â€¢ By {q.createdBy?.name || 'Executive'}</div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
                             <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#FEF3C7', color: '#B45309' }}>{q.status}</span>
                             <span style={{ fontWeight: 900, color: '#059669', fontSize: '14px' }}>{fmtINR(q.totalAmount)}</span>
@@ -3067,11 +2969,11 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 {c.recordingUrl ? (
                                   <audio controls src={c.recordingUrl} style={{ height: '28px', width: '180px' }} />
                                 ) : (
-                                  <span>{c.notes || '—'}</span>
+                                  <span>{c.notes || 'â€”'}</span>
                                 )}
                               </td>
                               <td style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 700 }}>
-                                {c.createdAt ? new Date(c.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                                {c.createdAt ? new Date(c.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'â€”'}
                               </td>
                             </tr>
                           );
@@ -3159,9 +3061,9 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                   {f.employee?.name || 'Executive'}
                                 </span>
                               </td>
-                              <td style={{ fontWeight: 700, color: '#334155' }}>{f.followUpDate ? new Date(f.followUpDate).toLocaleDateString('en-IN') : '—'}</td>
-                              <td style={{ fontWeight: 700, color: '#334155' }}>{f.followUpTime || '—'}</td>
-                              <td style={{ fontSize: '12px', color: '#475569', maxWidth: '240px' }}>{f.notes || '—'}</td>
+                              <td style={{ fontWeight: 700, color: '#334155' }}>{f.followUpDate ? new Date(f.followUpDate).toLocaleDateString('en-IN') : 'â€”'}</td>
+                              <td style={{ fontWeight: 700, color: '#334155' }}>{f.followUpTime || 'â€”'}</td>
+                              <td style={{ fontSize: '12px', color: '#475569', maxWidth: '240px' }}>{f.notes || 'â€”'}</td>
                               <td>
                                 <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: stStyle.bg, color: stStyle.color }}>
                                   {isDone ? 'Completed' : isOver ? 'Overdue' : f.status || 'Pending'}
@@ -3398,7 +3300,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             </div>
                             <div>
                               <div style={{ fontSize: '15px', fontWeight: 900, color: '#0E1828' }}>{c.customerName || 'Unknown Customer'}</div>
-                              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>{c.employee?.name || 'Executive'} • {c.outcome || 'Completed'}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>{c.employee?.name || 'Executive'} â€¢ {c.outcome || 'Completed'}</div>
                             </div>
                             <div style={{ height: '1px', background: '#F4ECF0' }} />
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 800 }}>
@@ -3483,12 +3385,12 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 {isCompleted ? 'Completed' : isOverdue ? 'Overdue' : isDueToday ? 'Due Today' : 'Pending'}
                               </span>
                               <span style={{ fontSize: '13px', fontWeight: 900, color: statusColor }}>
-                                {isCompleted ? '✓ Done' : isOverdue ? '⚠ Overdue' : isDueToday ? 'Today' : 'Pending'}
+                                {isCompleted ? 'âœ“ Done' : isOverdue ? 'âš  Overdue' : isDueToday ? 'Today' : 'Pending'}
                               </span>
                             </div>
                             <div>
                               <div style={{ fontSize: '15px', fontWeight: 900, color: '#0E1828' }}>{f.customerName || 'Unknown Customer'}</div>
-                              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>{f.employee?.name || 'Executive'} • {new Date(f.followUpDate).toLocaleDateString('en-IN')} • {f.followUpTime || ''}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>{f.employee?.name || 'Executive'} â€¢ {new Date(f.followUpDate).toLocaleDateString('en-IN')} â€¢ {f.followUpTime || ''}</div>
                             </div>
                             <div style={{ height: '1px', background: '#F4ECF0' }} />
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 800 }}>
@@ -3519,67 +3421,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
           )}
 
           {/* TAB 7: TASKS & ANNOUNCEMENTS */}
-          {tab === 'inbox' && <SupportHealthPanel defaultView="chats" tickets={data?.tickets || []} customers={customers} staff={[manager, ...teamMembers]} onReply={async (ticketId, message, isInternalNote = false) => { await mgrRequest(`/crm/tickets/${ticketId}/reply`, 'POST', { message, isInternalNote }); await loadManagerDashboard(); }} />}
-          {tab === 'documents' && <DocumentsRepositoryPanel apiBaseUrl={apiBaseUrl} token={token} title="Team customer documents" />}
 
-          {tab === 'announcements' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
-                <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #EFF6FF, #FFFFFF)', borderLeft: '4px solid #2563EB' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase' }}>Team Members</div>
-                  <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{teamMembers.length}</div>
-                  <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Eligible for tasks</div>
-                </div>
-                <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFFBEB, #FFFFFF)', borderLeft: '4px solid #D97706' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 900, color: '#B45309', textTransform: 'uppercase' }}>Pending Team Tasks</div>
-                  <div style={{ fontSize: '24px', fontWeight: 900, color: '#B45309', marginTop: '4px' }}>{teamMembers.reduce((s: number, m: any) => s + Number(m.stats?.pendingTasks || 0), 0)}</div>
-                  <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Across all executives</div>
-                </div>
-                <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #ECFDF5, #FFFFFF)', borderLeft: '4px solid #059669' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 900, color: '#047857', textTransform: 'uppercase' }}>Available Now</div>
-                  <div style={{ fontSize: '24px', fontWeight: 900, color: '#059669', marginTop: '4px' }}>{teamMembers.filter((m: any) => m.availabilityStatus === 'Available').length}</div>
-                  <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Online for broadcasts</div>
-                </div>
-                <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FAF5FF, #FFFFFF)', borderLeft: '4px solid #7C3AED' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 900, color: '#6D28D9', textTransform: 'uppercase' }}>Broadcast Mode</div>
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#6D28D9', marginTop: '6px' }}>Instant</div>
-                  <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Direct executive alert</div>
-                </div>
-              </div>
-              <div className="sales-grid-2">
-              <form onSubmit={handleAssignTask} className="sales-card sales-card-anim" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '4px solid #2563EB' }}>
-                <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '7px' }}>
-                  <ClipboardList size={16} color="#2563EB" /> Assign Team Task
-                </h3>
-                <select required value={taskModal.employeeId} onChange={(e) => setTaskModal((p) => ({ ...p, employeeId: e.target.value }))} className="sales-input">
-                  <option value="">-- Select Team Member --</option>
-                  {teamMembers.map((m: any) => <option key={m._id} value={m._id}>{m.name}</option>)}
-                </select>
-                <input required placeholder="Task Title *" value={taskModal.title} onChange={(e) => setTaskModal((p) => ({ ...p, title: e.target.value }))} className="sales-input" />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <select value={taskModal.priority} onChange={(e) => setTaskModal((p) => ({ ...p, priority: e.target.value }))} className="sales-input">
-                    {['Low', 'Medium', 'High', 'Urgent'].map((p) => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                  <input type="date" value={taskModal.dueDate} onChange={(e) => setTaskModal((p) => ({ ...p, dueDate: e.target.value }))} className="sales-input" />
-                </div>
-                <button type="submit" className="sales-btn-primary">Assign Task</button>
-              </form>
-
-              <form onSubmit={handleSendAnnouncement} className="sales-card sales-card-anim" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '4px solid #803160' }}>
-                <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '7px' }}>
-                  <Megaphone size={16} color="#803160" /> Broadcast Team Announcement
-                </h3>
-                <select value={annForm.employeeId} onChange={(e) => setAnnForm((p) => ({ ...p, employeeId: e.target.value }))} className="sales-input">
-                  <option value="">All Sales Team Members</option>
-                  {teamMembers.map((m: any) => <option key={m._id} value={m._id}>{m.name}</option>)}
-                </select>
-                <input required placeholder="Announcement Title *" value={annForm.title} onChange={(e) => setAnnForm((p) => ({ ...p, title: e.target.value }))} className="sales-input" />
-                <textarea required rows={3} placeholder="Message to team..." value={annForm.message} onChange={(e) => setAnnForm((p) => ({ ...p, message: e.target.value }))} className="sales-input" />
-                <button type="submit" className="sales-btn-primary">Send Announcement</button>
-              </form>
-              </div>
-            </div>
-          )}
             </>
           )}
         </main>
@@ -3612,7 +3454,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                 <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#FDE68A' }}>MANAGER PROVISIONING</div>
                 <h3 style={{ margin: '2px 0 0', fontSize: '17px', fontWeight: 900 }}>Create Sales Employee Account</h3>
               </div>
-              <button type="button" onClick={() => setCreateEmpOpen(false)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>✕</button>
+              <button type="button" onClick={() => setCreateEmpOpen(false)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>âœ•</button>
             </div>
             <div style={{ padding: '18px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <input required placeholder="Full Name *" value={empForm.name} onChange={(e) => setEmpForm((p) => ({ ...p, name: e.target.value }))} className="sales-input" style={{ gridColumn: '1 / -1' }} />
@@ -3624,7 +3466,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
               <input placeholder="Department" value={empForm.department} onChange={(e) => setEmpForm((p) => ({ ...p, department: e.target.value }))} className="sales-input" />
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
                 <button type="button" onClick={() => setCreateEmpOpen(false)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontWeight: 800, cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #059669, #0D9488)', color: '#FFFFFF', fontWeight: 900, cursor: 'pointer' }}>✓ Create Account</button>
+                <button type="submit" style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #059669, #0D9488)', color: '#FFFFFF', fontWeight: 900, cursor: 'pointer' }}>âœ“ Create Account</button>
               </div>
             </div>
           </form>
@@ -3638,9 +3480,9 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
             <div style={{ background: 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 65%, #0D9488 100%)', padding: '16px 20px', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#FDE68A' }}>MONTHLY SALES QUOTA</div>
-                <h3 style={{ margin: '2px 0 0', fontSize: '17px', fontWeight: 900 }}>Set Target — {targetModalEmp.name}</h3>
+                <h3 style={{ margin: '2px 0 0', fontSize: '17px', fontWeight: 900 }}>Set Target â€” {targetModalEmp.name}</h3>
               </div>
-              <button type="button" onClick={() => setTargetModalEmp(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>✕</button>
+              <button type="button" onClick={() => setTargetModalEmp(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>âœ•</button>
             </div>
             <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
@@ -3649,10 +3491,10 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 {[
-                  { label: '₹2.5L', val: '250000' },
-                  { label: '₹5L', val: '500000' },
-                  { label: '₹10L', val: '1000000' },
-                  { label: '₹25L', val: '2500000' },
+                  { label: 'â‚¹2.5L', val: '250000' },
+                  { label: 'â‚¹5L', val: '500000' },
+                  { label: 'â‚¹10L', val: '1000000' },
+                  { label: 'â‚¹25L', val: '2500000' },
                 ].map((p) => (
                   <button
                     key={p.val}
@@ -3666,7 +3508,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
                 <button type="button" onClick={() => setTargetModalEmp(null)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontWeight: 800, cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #059669, #0D9488)', color: '#FFFFFF', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)' }}>✓ Save Target</button>
+                <button type="submit" style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #059669, #0D9488)', color: '#FFFFFF', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)' }}>âœ“ Save Target</button>
               </div>
             </div>
           </form>
