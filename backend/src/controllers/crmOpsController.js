@@ -1658,9 +1658,8 @@ exports.aiSupportChat = async (req, res) => {
     if (!apiKey) {
       return res.status(503).json({ success: false, message: 'AI Support is not configured on the server.' });
     }
-    const { message, ticketTitle, ticketId, enquiriesCount, context, history } = req.body || {};
-    const cleanMsg = String(message || '').trim();
-    if (!cleanMsg) {
+    const { message, ticketTitle, ticketId, enquiriesCount } = req.body;
+    if (!message || !String(message).trim()) {
       return res.status(400).json({ success: false, message: 'Message is required.' });
     }
     if (cleanMsg.length > 4000) {
@@ -1681,10 +1680,10 @@ exports.aiSupportChat = async (req, res) => {
           Quotation.countDocuments({ tenantId: req.user.tenantId }),
         ]);
         dbContext = 'Live DB Context -> Users: ' + uCount + ', Leads: ' + lCount + ', Deals: ' + dCount + ', Quotations: ' + qCount;
-      } catch {}
+      } catch { }
     }
-    if (context) {
-      dbContext += '\nPlatform context supplied by the dashboard: ' + String(context).slice(0, 6000);
+    if (req.body?.context) {
+      dbContext += '\nPlatform context supplied by the dashboard: ' + String(req.body.context).slice(0, 6000);
     }
 
     const historyText = Array.isArray(history) && history.length
@@ -1697,8 +1696,8 @@ exports.aiSupportChat = async (req, res) => {
       + 'User Question: ' + cleanMsg;
 
     const models = [...new Set([
-      process.env.GEMINI_MODEL || 'gemini-4-neon',
-      process.env.GEMINI_FALLBACK_MODEL || 'gemini-helium',
+      process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash',
     ])];
     const configuredTimeout = Number.parseInt(process.env.GEMINI_REQUEST_TIMEOUT_MS || '', 10);
     const requestTimeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
@@ -1708,61 +1707,104 @@ exports.aiSupportChat = async (req, res) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
       try {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey), {
+        return await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 2048 },
-          }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
           signal: controller.signal,
         });
-        const json = await r.json().catch(() => ({}));
-        return { ok: r.ok, status: r.status, json, timedOut: false };
-      } catch (err) {
-        return { ok: false, status: err && err.name === 'AbortError' ? 504 : 503, json: {}, timedOut: !!(err && err.name === 'AbortError') };
+      } catch {
+        return { ok: false, status: 503, json: async () => ({}) };
       } finally {
         clearTimeout(timer);
       }
     };
-
-    let result;
-    let model = models[0];
-    for (const candidate of models) {
-      model = candidate;
-      result = await callGemini(candidate);
-      if (result.ok || result.status === 401 || result.status === 403) break;
+    let response = { ok: false, status: 503, json: async () => ({}) };
+    for (const m of models) {
+      response = await callGemini(m);
+      if (response.ok) break;
     }
-    if (!result.ok) {
-      const providerError = result.json && result.json.error;
-      const providerMessage = providerError && typeof providerError.message === 'string'
-        ? providerError.message.replace(apiKey, '[redacted]').slice(0, 500)
-        : '';
-      console.error('[aiSupportChat Provider Error]', JSON.stringify({ model, status: result.status, message: providerMessage || 'No provider error message' }));
-      const message = result.timedOut
-        ? 'The AI service took too long to respond. Please try again.'
-        : result.status === 401 || result.status === 403
-          ? 'The AI provider rejected the configured API key. Check that the key is active and has Gemini API access.'
-          : result.status === 404
-            ? `The configured Gemini model (${model}) is unavailable. Set GEMINI_MODEL to a model enabled for your API key.`
-            : result.status === 429
-              ? 'The AI service is busy or its quota has been reached. Please try again shortly.'
-              : 'The AI provider is temporarily unavailable. Please try again shortly.';
-      return res.status(502).json({
-        success: false,
-        message,
-      });
-    }
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 429 || response.status === 503 || response.status >= 500) {
+        const q = String(message).toLowerCase();
+        const isSuperAdmin = String(ticketTitle || '').toLowerCase().includes('super admin');
+        const isOwner = !isSuperAdmin && String(ticketTitle || '').toLowerCase().includes('owner');
+        const isAdmin = !isSuperAdmin && !isOwner && String(ticketTitle || '').toLowerCase().includes('admin');
+        const isManager = !isSuperAdmin && !isOwner && !isAdmin && String(ticketTitle || '').toLowerCase().includes('manager');
+        const isSales = !isSuperAdmin && !isOwner && !isAdmin && !isManager && String(ticketTitle || '').toLowerCase().includes('sales');
+        let fallback = isSuperAdmin
+          ? `Hello Super Admin! Main aapka **Platform AI Assistant** hoon. Aap mujhse **Organizations (${enquiriesCount ?? 0}), Global Users, Business Owners, Plans & Billing, ya Support & Approvals** ke baare mein pooch sakte hain.`
+          : isOwner
+            ? `Hello Owner! Main aapka **Business Owner AI Assistant** hoon. Aap mujhse company ke **Won Revenue, Active Pipeline, Workforce (${enquiriesCount ?? 0} staff), Admins, Managers, ya Governance** ke baare mein pooch sakte hain.`
+            : isAdmin
+              ? `Hello Admin! Main aapka **Business Admin AI Assistant** hoon. Aap mujhse company ke **Sales Managers, Sales Executives, Leads (${enquiriesCount ?? 0}), Approvals, ya Departments** ke baare mein pooch sakte hain.`
+              : isManager
+                ? `Hello! Main aapka **Sales Manager AI Assistant** hoon. Aap mujhse apni **Team Size (${enquiriesCount ?? 0} executives), Lead Distribution, Quotation Approvals, ya Pipeline** ke baare mein pooch sakte hain.`
+                : isSales
+                  ? `Hello! Main aapka **Sales AI Assistant** hoon. Aap mujhse **Leads, Pipeline/Deals, Follow-ups, Quotations, ya Sales Pitch** ke baare mein pooch sakte hain.`
+                  : 'Hello! Main aapka **CRM Support Assistant** hoon. Kripya apna sawal batayein.';
 
-    const parts = (result.json && result.json.candidates && result.json.candidates[0] && result.json.candidates[0].content && result.json.candidates[0].content.parts) || [];
-    const reply = parts.map((p) => (p && p.text) || '').join('').trim();
-    if (!reply) {
-      return res.status(502).json({ success: false, message: 'AI returned an empty response. Please try again.' });
+        if (isSuperAdmin) {
+          if (q.includes('org') || q.includes('company') || q.includes('user') || q.includes('owner')) {
+            fallback = `Platform par abhi **${enquiriesCount ?? 0} organizations** active hain. **Organizations**, **Global users**, aur **Business owners** tabs mein aap sabhi tenants aur accounts manage kar sakte hain.`;
+          } else if (q.includes('approv') || q.includes('ticket') || q.includes('support')) {
+            fallback = `**Operations → Support center** aur **Approval center** mein aap platform-wide support tickets aur pending account approvals manage kar sakte hain.`;
+          } else if (q.includes('revenue') || q.includes('plan') || q.includes('billing')) {
+            fallback = `**Revenue & plans** section mein aap **Plans & subscriptions** aur **Billing & payments** ke saare platform-wide records dekh sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**CRM Control (Super Admin)** mein aapke paas **Dashboard, Organizations, Global users, Business owners, Plans & Billing, Support & Approval center, aur Security & Audit logs** ka poora control hai.`;
+          }
+        } else if (isOwner) {
+          if (q.includes('revenue') || q.includes('pipeline') || q.includes('won') || q.includes('deal') || q.includes('finance')) {
+            fallback = `**Company Overview** aur **Reports & Analytics** mein aap live **Won Revenue, Active Pipeline, Collected Payments, aur Deals by Stage** track kar sakte hain.`;
+          } else if (q.includes('user') || q.includes('staff') || q.includes('workforce') || q.includes('team') || q.includes('manager') || q.includes('admin')) {
+            fallback = `Abhi aapki company mein total **${enquiriesCount ?? 0} staff members** hain. **People & Org / Ownership & Admins** mein jaakar aap **Business Admins, Sales Managers, aur Sales Executives** ko manage kar sakte hain.`;
+          } else if (q.includes('approv') || q.includes('alert') || q.includes('pending')) {
+            fallback = `**Business Alerts** aur **Account Approval** section mein aap pending staff approvals aur system alerts dekh aur approve kar sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**Business Owner Portal** mein aapke paas **Company Overview, Business Alerts, Reports & Analytics, Ownership & Admins, Sales & Customers, Finance & Targets, aur Governance** ka poora control hai.`;
+          }
+        } else if (isAdmin) {
+          if (q.includes('user') || q.includes('account') || q.includes('directory') || q.includes('staff') || q.includes('dekhna')) {
+            fallback = `All users ka account dekhne ke liye left sidebar mein **People & Org → User Directory** par jayein. Wahan aap sabhi **Sales Managers, Sales Executives, aur Customers** ke accounts dekh, edit, ya manage kar sakte hain.`;
+          } else if (q.includes('lead') || q.includes('kitn') || q.includes('kiti')) {
+            fallback = `Company mein abhi total **${enquiriesCount ?? 0} leads** registered hain. **CRM Operations** mein aap saari leads aur unka status track kar sakte hain.`;
+          } else if (q.includes('manager') || q.includes('team') || q.includes('department')) {
+            fallback = `**People & Org → Departments & Teams** aur **User Directory** mein aap sabhi **Sales Managers** aur unki teams ka status dekh aur assign kar sakte hain.`;
+          } else if (q.includes('approv') || q.includes('request') || q.includes('pending')) {
+            fallback = `Pending account approvals dekhne ke liye **People & Org → Account Requests** par jayein. Wahan se aap naye accounts ko approve ya reject kar sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**Business Admin Portal** mein aapke paas **Dashboard Overview, Action Center, Reports & Analytics, User Directory, Account Requests, Departments & Teams, aur CRM Operations** ka poora control hai.`;
+          }
+        } else if (isManager) {
+          if (q.includes('team') || q.includes('executive') || q.includes('kitn') || q.includes('kiti')) {
+            fallback = `Aapki isolated team mein abhi **${enquiriesCount ?? 0} Sales Executives** active hain. **Team & Targets** mein aap har executive ki performance aur target track kar sakte hain.`;
+          } else if (q.includes('lead') || q.includes('distribut')) {
+            fallback = `**Lead Distribution** mein aap company ki inbound leads ko apni team ke Sales Executives ko assign kar sakte hain.`;
+          } else if (q.includes('quote') || q.includes('approv')) {
+            fallback = `**Quotation Approvals** mein aap apni team ke Sales Executives ke banaye hue quotations ko approve ya reject kar sakte hain.`;
+          } else if (q.includes('dashboard') || q.includes('overview') || q.includes('information')) {
+            fallback = `**Sales Manager Executive Command** mein aapke paas **Manager Dashboard, Team Analytics, Lead Distribution, Team Pipeline & Deals, Quotation Approvals, aur Team & Targets** ka poora control hai.`;
+          }
+        } else if (isSales) {
+          if (q.includes('kon') || q.includes('who') || q.includes('kaun') || q.includes('role')) {
+            fallback = `Aap **Sales Executive** hain aur **Sales Desk Pro** workspace mein logged-in hain. Aapke paas abhi **${enquiriesCount ?? 0}** assigned leads hain.`;
+          } else if (q.includes('application') || q.includes('information') || q.includes('about') || q.includes('dashboard') || q.includes('module')) {
+            fallback = `**Sales Desk Pro** aapka complete Sales CRM workspace hai:\n• **My Dashboard & Performance**: Live targets, revenue, aur conversion tracking.\n• **My Leads & Pipeline**: Customer leads, stage updates, aur deals.\n• **Follow-ups, Tasks & Meetings**: Daily reminders aur call history.\n• **My Quotations**: GST proposals banakar WhatsApp/Email se bhejne ke liye.`;
+          } else if (q.includes('lead') || q.includes('kitn') || q.includes('kiti') || q.includes('deal') || q.includes('pipeline')) {
+            fallback = `Aapke paas abhi total **${enquiriesCount ?? 0}** assigned leads hain. **My Leads** mein jaakar aap 1-click **Call, WhatsApp, Email, Follow-up, ya Quote** bhej sakte hain.`;
+          } else if (q.includes('quote') || q.includes('proposal') || q.includes('pitch')) {
+            fallback = `**My Quotations** ya Lead ke **Quote** button se aap GST-compliant proposal bana kar Manager Approval ke liye bhej sakte hain ya seedha WhatsApp/Email par dispatch kar sakte hain.`;
+          }
+        }
+        return res.json({ success: true, reply: fallback });
+      }
+      return res.status(502).json({ success: false, message: data?.error?.message || 'AI service error.' });
     }
-
-    return res.status(200).json({ success: true, reply });
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Thank you for reaching out. Our support team will assist you shortly.';
+    return res.json({ success: true, reply });
   } catch (err) {
-    console.error('[aiSupportChat Error]', err.message);
-    return res.status(500).json({ success: false, message: 'Unable to process AI request.' });
+    return res.status(500).json({ success: false, message: err.message || 'AI chat failed.' });
   }
 };

@@ -366,28 +366,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h2 style={{ margin: 0, fontSize: 'clamp(18px, 2.5vw, 23px)', fontWeight: 900, letterSpacing: '-0.3px' }}>
               Welcome back, {employee.name}
             </h2>
-            <span
-              style={{
-                backgroundColor: 'rgba(226, 190, 118, 0.2)',
-                border: '1px solid rgba(253, 230, 138, 0.55)',
-                color: '#FDE68A',
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '3px 10px',
-                borderRadius: '999px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <span className="sales-pulse-dot" style={{ backgroundColor: '#34D399', width: '6px', height: '6px' }} />
-              {employee.employeeId} • {employee.availabilityStatus}
-            </span>
           </div>
-
-          <p style={{ margin: '7px 0 0', fontSize: '12.5px', color: 'rgba(255,255,255,0.85)' }}>
-            {employee.designation} • {employee.department} • <strong>{todayLabel}</strong>
-          </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '9px', marginTop: '14px' }}>
             {leads.length === 0 && (
@@ -510,41 +489,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Forecast: {compactINR(targetProgress.expectedRevenue)}
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Live Priority Spotlight Strip */}
-      <div
-        className="sales-card-anim"
-        style={{
-          background: 'linear-gradient(90deg, #FDF7FA 0%, #FFFDF7 50%, #F4FBF8 100%)',
-          border: '1px solid #ECE0E8',
-          borderRadius: '14px',
-          padding: '10px 14px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 900, color: '#3E103E' }}>
-          <Zap size={15} color="#D97706" />
-          <span>LIVE WORKSPACE PULSE</span>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11.5px', fontWeight: 800 }}>
-          <button type="button" onClick={() => onNavigate('leads', 'High Priority')} style={{ border: '1px solid #FECDD3', background: '#FFF1F2', color: '#BE123C', padding: '4px 10px', borderRadius: '999px', cursor: 'pointer' }}>
-            {highPriorityLeads.length} Hot / Urgent Leads
-          </button>
-          <button type="button" onClick={() => onNavigate('followups', 'Overdue')} style={{ border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', padding: '4px 10px', borderRadius: '999px', cursor: 'pointer' }}>
-            {kpis.overdueFollowUps} Overdue Follow-ups
-          </button>
-          <button type="button" onClick={() => onNavigate('meetings', 'Upcoming')} style={{ border: '1px solid #DDD6FE', background: '#F5F3FF', color: '#6D28D9', padding: '4px 10px', borderRadius: '999px', cursor: 'pointer' }}>
-            {kpis.upcomingMeetings} Upcoming Demos
-          </button>
-          <button type="button" onClick={() => onNavigate('deals', 'All')} style={{ border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#047857', padding: '4px 10px', borderRadius: '999px', cursor: 'pointer' }}>
-            {kpis.totalDeals} Active Deals
-          </button>
         </div>
       </div>
 

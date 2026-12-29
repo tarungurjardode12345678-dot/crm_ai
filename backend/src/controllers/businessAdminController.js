@@ -54,7 +54,7 @@ exports.getAdminDashboard = async (req, res) => {
     const leadCustomerIds = [...new Set(leads.map((lead) => idOf(lead.customer)).filter(Boolean))];
     const [deals, customers, quotes, followUps, tasks, calls, tickets, conversations, initialNotifications] = await Promise.all([
       SalesDeal.find({ tenantId, owner: { $in: userIds } })
-        .populate('owner', 'name employeeId role reportingManagerId reportingAdminId')
+        .populate({ path: 'owner', select: 'name employeeId role reportingManagerId reportingAdminId', populate: { path: 'reportingManagerId', select: 'name employeeId' } })
         .populate({ path: 'customer', select: 'name companyName customerId email mobile assignedEmployee', populate: { path: 'assignedEmployee', select: 'name employeeId reportingManagerId reportingAdminId' } })
         .sort({ updatedAt: -1 }).lean(),
       Customer.find({ tenantId, $or: [
@@ -63,7 +63,9 @@ exports.getAdminDashboard = async (req, res) => {
       ] })
         .populate('assignedEmployee', 'name employeeId role reportingManagerId reportingAdminId')
         .sort({ createdAt: -1 }).lean(),
-      SalesQuotation.find({ tenantId, $or: [{ createdBy: { $in: userIds } }, ...(leadIds.length ? [{ salesLead: { $in: leadIds } }] : [])] }).sort({ createdAt: -1 }).lean(),
+      SalesQuotation.find({ tenantId, $or: [{ createdBy: { $in: userIds } }, ...(leadIds.length ? [{ salesLead: { $in: leadIds } }] : [])] })
+        .populate({ path: 'createdBy', select: 'name employeeId role reportingManagerId', populate: { path: 'reportingManagerId', select: 'name employeeId' } })
+        .sort({ createdAt: -1 }).lean(),
       SalesFollowUp.find({ tenantId, employee: { $in: userIds } }).populate('employee', 'name employeeId role reportingManagerId reportingAdminId').populate('lead', 'leadId customerName companyName lifecycleStage').sort({ followUpDate: -1 }).lean(),
       Task.find({ tenantId, $or: [{ assignedTo: { $in: userIds } }, { createdBy: { $in: userIds } }, ...(leadCustomerIds.length ? [{ customer: { $in: leadCustomerIds } }] : [])] }).populate('assignedTo', 'name employeeId role reportingManagerId reportingAdminId').populate('createdBy', 'name employeeId').populate('customer', 'name companyName').sort({ dueDate: -1 }).lean(),
       SalesCallLog.find({ tenantId, employee: { $in: userIds } }).populate('employee', 'name employeeId').sort({ calledAt: -1 }).lean(),

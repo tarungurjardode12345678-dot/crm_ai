@@ -374,30 +374,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           boxSizing: 'border-box',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 900, color: '#0E1828', letterSpacing: '-0.02em' }}>
-              My Assigned Customers ({filtered.length})
-            </h2>
-            <span
-              className="sales-live-chip"
-              style={{
-                backgroundColor: '#ECFDF5',
-                color: '#047857',
-                border: '1px solid #A7F3D0',
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '3px 10px',
-                borderRadius: '999px',
-              }}
-            >
-              Live Database Sync
-            </span>
-          </div>
-          <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#64748B', fontWeight: 500 }}>
-            Account 360° portfolio, live pipeline & won revenue analytics, GSTIN compliance, and 1-click outreach
-          </p>
-        </div>
+        <div />
 
         {/* Clean Table / Cards View Switcher */}
         <div
@@ -1037,8 +1014,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
       {/* Enhanced Live-Synced Customer 360° Modal */}
       {activeCustomer && activeEnriched && (
-        <div className="sales-modal-backdrop">
-          <div className="sales-modal-card" style={{ maxWidth: '780px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '92vh' }}>
+        <div className="sales-modal-backdrop" style={{ zIndex: 2000, padding: '20px 16px' }} onClick={() => setActiveCustomerId(null)}>
+          <div className="sales-modal-card" style={{ maxWidth: '780px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '88vh' }} onClick={(e) => e.stopPropagation()}>
             <div
               style={{
                 background: 'linear-gradient(135deg, #2B072B 0%, #5B194D 55%, #803160 100%)',
@@ -1048,6 +1025,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: '12px',
+                flexShrink: 0,
               }}
             >
               <div>

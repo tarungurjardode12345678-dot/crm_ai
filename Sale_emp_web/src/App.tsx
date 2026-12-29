@@ -639,6 +639,7 @@ export function App() {
                   onQuickLogCall={(l) => openQuickAction('call', l)}
                   onQuickFollowUp={(l) => openQuickAction('followup', l)}
                   onQuickQuote={(l) => openQuickAction('quote', l)}
+                  onCreateMeeting={(p) => withRefresh(() => apiRequest('/sales/meetings', 'POST', p))}
                   onSendDirectMessage={async (lead, platform, text) => {
                     await withRefresh(() =>
                       apiRequest('/sales/conversations', 'POST', {

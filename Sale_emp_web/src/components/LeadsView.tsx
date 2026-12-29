@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BellRing,
   Briefcase,
+  Calendar,
   Clock,
   ExternalLink,
   FileText,
@@ -34,6 +35,7 @@ interface LeadsViewProps {
   onQuickLogCall: (lead: any) => void;
   onQuickFollowUp: (lead: any) => void;
   onQuickQuote: (lead: any) => void;
+  onCreateMeeting?: (payload: any) => Promise<void>;
   onSendDirectMessage?: (lead: any, platform: string, text: string) => Promise<void>;
   onAiAssist: (leadId: string) => Promise<{ summary: string; draft: string; nextBestAction: string } | null>;
 }
@@ -126,6 +128,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   onQuickLogCall,
   onQuickFollowUp,
   onQuickQuote,
+  onCreateMeeting,
   onSendDirectMessage,
   onAiAssist,
 }) => {
@@ -147,6 +150,15 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     sending: boolean;
     sentSuccess: string | null;
   } | null>(null);
+  const [meetingModal, setMeetingModal] = useState<{
+    lead: any;
+    title: string;
+    scheduledAt: string;
+    mode: string;
+    location: string;
+    notes: string;
+  } | null>(null);
+  const [savingMeeting, setSavingMeeting] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newLead, setNewLead] = useState({
@@ -391,6 +403,42 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         title: `Send Quotation to ${lead.customerName}`,
         onClick: () => onQuickQuote(lead),
       },
+      {
+        key: 'meeting',
+        label: 'Meeting',
+        icon: Calendar,
+        bg: 'linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%)',
+        shadow: '0 3px 9px rgba(2, 132, 199, 0.28)',
+        color: '#FFFFFF',
+        title: `Arrange Meeting with ${lead.customerName}`,
+        onClick: () => {
+          const dt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+          dt.setMinutes(0, 0, 0);
+          const localIso = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+          setMeetingModal({
+            lead,
+            title: `Product Demo — ${lead.customerName}`,
+            scheduledAt: localIso,
+            mode: 'Video Call',
+            location: '',
+            notes: '',
+          });
+        },
+      },
+      ...(!lead.convertedDealId
+        ? [
+            {
+              key: 'customer',
+              label: 'Make Customer',
+              icon: Briefcase,
+              bg: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+              shadow: '0 3px 9px rgba(5, 150, 105, 0.28)',
+              color: '#FFFFFF',
+              title: `Convert ${lead.customerName} to Company Customer`,
+              onClick: () => onConvertDeal(lead._id, { dealValue: lead.estimatedBudget || 25000 }),
+            },
+          ]
+        : []),
       ...(include360
         ? [
             {
@@ -1167,6 +1215,166 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               </div>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Arrange Meeting Modal */}
+      {meetingModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1250,
+            padding: '16px',
+          }}
+          onClick={() => setMeetingModal(null)}
+        >
+          <div
+            className="sales-card"
+            style={{ width: '100%', maxWidth: '500px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>
+                  Arrange Meeting
+                </h3>
+                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                  Client: <strong>{meetingModal.lead.customerName}</strong> ({meetingModal.lead.phone || 'No phone'})
+                </div>
+              </div>
+              <button type="button" onClick={() => setMeetingModal(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div>
+              <label className="sales-field-label">Meeting Title *</label>
+              <input
+                type="text"
+                value={meetingModal.title}
+                onChange={(e) => setMeetingModal({ ...meetingModal, title: e.target.value })}
+                className="sales-input"
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div>
+                <label className="sales-field-label">Date & Time *</label>
+                <input
+                  type="datetime-local"
+                  value={meetingModal.scheduledAt}
+                  onChange={(e) => setMeetingModal({ ...meetingModal, scheduledAt: e.target.value })}
+                  className="sales-input"
+                />
+              </div>
+              <div>
+                <label className="sales-field-label">Meeting Mode</label>
+                <select
+                  value={meetingModal.mode}
+                  onChange={(e) => setMeetingModal({ ...meetingModal, mode: e.target.value })}
+                  className="sales-input"
+                >
+                  <option value="Video Call">Video Call</option>
+                  <option value="In-Person">In-Person</option>
+                  <option value="Phone Call">Phone Call</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="sales-field-label">Location / Meeting Link</label>
+              <input
+                type="text"
+                placeholder="e.g. Google Meet link or Office address"
+                value={meetingModal.location}
+                onChange={(e) => setMeetingModal({ ...meetingModal, location: e.target.value })}
+                className="sales-input"
+              />
+            </div>
+
+            <div>
+              <label className="sales-field-label">Agenda / Notes</label>
+              <textarea
+                rows={2}
+                placeholder="Discussion points..."
+                value={meetingModal.notes}
+                onChange={(e) => setMeetingModal({ ...meetingModal, notes: e.target.value })}
+                className="sales-input"
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+              <button type="button" onClick={() => setMeetingModal(null)} className="sales-btn-soft">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingMeeting || !meetingModal.title.trim() || !meetingModal.scheduledAt}
+                onClick={async () => {
+                  if (!onCreateMeeting) return;
+                  setSavingMeeting(true);
+                  try {
+                    await onCreateMeeting({
+                      title: meetingModal.title.trim(),
+                      scheduledAt: new Date(meetingModal.scheduledAt).toISOString(),
+                      mode: meetingModal.mode,
+                      location: meetingModal.location.trim(),
+                      notes: meetingModal.notes.trim(),
+                      leadId: meetingModal.lead._id,
+                      customerName: meetingModal.lead.customerName,
+                    });
+                    setMeetingModal(null);
+                  } finally {
+                    setSavingMeeting(false);
+                  }
+                }}
+                className="sales-btn-soft"
+              >
+                {savingMeeting ? 'Saving...' : 'Save Meeting'}
+              </button>
+              <button
+                type="button"
+                disabled={savingMeeting || !meetingModal.title.trim() || !meetingModal.scheduledAt}
+                onClick={async () => {
+                  if (!onCreateMeeting) return;
+                  setSavingMeeting(true);
+                  try {
+                    await onCreateMeeting({
+                      title: meetingModal.title.trim(),
+                      scheduledAt: new Date(meetingModal.scheduledAt).toISOString(),
+                      mode: meetingModal.mode,
+                      location: meetingModal.location.trim(),
+                      notes: meetingModal.notes.trim(),
+                      leadId: meetingModal.lead._id,
+                      customerName: meetingModal.lead.customerName,
+                    });
+                    const digits = String(meetingModal.lead.phone || '').replace(/\D/g, '');
+                    if (digits) {
+                      const waNum = digits.length === 10 ? `91${digits}` : digits;
+                      const when = new Date(meetingModal.scheduledAt).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      });
+                      const msg = `Hello ${meetingModal.lead.customerName},\n\nYour meeting has been scheduled:\n*${meetingModal.title}*\nDate & Time: ${when}\nMode: ${meetingModal.mode}${meetingModal.location ? `\nLink/Location: ${meetingModal.location}` : ''}${meetingModal.notes ? `\nNotes: ${meetingModal.notes}` : ''}\n\nLooking forward to speaking with you!`;
+                      window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                    }
+                    setMeetingModal(null);
+                  } finally {
+                    setSavingMeeting(false);
+                  }
+                }}
+                className="sales-btn-primary"
+                style={{ background: 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)', border: 'none' }}
+              >
+                <MessageSquare size={14} /> {savingMeeting ? 'Saving...' : 'Save & Send on WhatsApp'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

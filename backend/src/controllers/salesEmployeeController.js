@@ -1395,10 +1395,11 @@ exports.notificationsAction = async (req, res) => {
 exports.updateEmployeeProfile = async (req, res) => {
   try {
     // STRICT RBAC: Employee CANNOT self-modify role, permissions, tenantId, or sales target!
-    const { name, mobile, availabilityStatus } = req.body;
+    const { name, mobile, availabilityStatus, avatar } = req.body;
     const allowedUpdate = {};
     if (name) allowedUpdate.name = name;
     if (mobile) allowedUpdate.mobile = mobile;
+    if (typeof avatar === 'string') allowedUpdate.avatar = avatar;
     if (availabilityStatus && ['Available', 'Busy', 'On Leave', 'Offline'].includes(availabilityStatus)) {
       allowedUpdate.availabilityStatus = availabilityStatus;
     }

@@ -182,8 +182,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ notificati
 
 /* ---------------- 13. My Profile, Availability & Role Governance ---------------- */
 interface ProfileViewProps {
-  employee: SalesEmployeeProfile;
-  onUpdateProfile: (payload: { name?: string; mobile?: string; availabilityStatus?: AvailabilityStatus }) => Promise<void>;
+  employee: SalesEmployeeProfile & { avatar?: string };
+  onUpdateProfile: (payload: { name?: string; mobile?: string; availabilityStatus?: AvailabilityStatus; avatar?: string }) => Promise<void>;
   onChangePassword: (payload: { currentPassword: string; newPassword: string }) => Promise<void>;
 }
 
@@ -199,13 +199,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ employee, onUpdateProf
   const [name, setName] = useState(employee.name || '');
   const [mobile, setMobile] = useState(employee.mobile || '');
   const [availability, setAvailability] = useState<AvailabilityStatus>(employee.availabilityStatus || 'Available');
+  const [avatar, setAvatar] = useState<string>(employee.avatar || '');
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [msg, setMsg] = useState('');
 
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setAvatar(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onUpdateProfile({ name, mobile, availabilityStatus: availability });
+    await onUpdateProfile({ name, mobile, availabilityStatus: availability, avatar });
     setMsg('Profile & working availability updated successfully.');
   };
 
@@ -242,8 +253,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ employee, onUpdateProf
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '54px', height: '54px', borderRadius: '15px', background: 'rgba(253, 230, 138, 0.18)', border: '1px solid rgba(253, 230, 138, 0.35)', color: '#FDE68A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '20px' }}>
-            {(employee.name || 'SE').slice(0, 2).toUpperCase()}
+          <div style={{ width: '54px', height: '54px', borderRadius: '15px', background: 'rgba(253, 230, 138, 0.18)', border: '1px solid rgba(253, 230, 138, 0.35)', color: '#FDE68A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '20px', overflow: 'hidden' }}>
+            {avatar ? (
+              <img src={avatar} alt={employee.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              (employee.name || 'SE').slice(0, 2).toUpperCase()
+            )}
           </div>
           <div>
             <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A', letterSpacing: '0.05em' }}>
@@ -261,9 +276,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ employee, onUpdateProf
       <div className="sales-grid-2">
         <form onSubmit={handleSaveProfile} className="sales-card sales-card-anim" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px', borderTop: '4px solid #803160' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid #F1E8EE', paddingBottom: '12px' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#3E103E', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '18px' }}>
-              {(employee.name || 'SE').slice(0, 2).toUpperCase()}
-            </div>
+            <label style={{ cursor: 'pointer', position: 'relative', display: 'inline-block' }} title="Click to upload profile photo">
+              <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#3E103E', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '18px', overflow: 'hidden' }}>
+                {avatar ? (
+                  <img src={avatar} alt={employee.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  (employee.name || 'SE').slice(0, 2).toUpperCase()
+                )}
+              </div>
+              <input type="file" accept="image/*" onChange={handleAvatarChange} style={{ display: 'none' }} />
+            </label>
             <div>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{employee.name}</h3>
               <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>

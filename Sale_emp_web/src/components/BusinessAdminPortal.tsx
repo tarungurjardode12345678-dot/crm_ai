@@ -2461,7 +2461,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 status: 'Finalized Client',
                 type: 'Actual Client',
                 value: Number(c.totalValue || 0),
-                owner: c.assignedTo?.name || 'Admin',
+                owner: c.assignedEmployee?.name || c.assignedTo?.name || 'Admin',
                 date: c.createdAt,
                 raw: c,
               })),
@@ -2527,13 +2527,14 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       <div style={{ display: 'grid', gap: '8px', fontSize: '12.5px' }}>
                         <div style={{ fontSize: '12px', fontWeight: 900, color: '#0F172A' }}>Assigned Team</div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Manager</span><strong>{raw.assignedManagerName || raw.reportingManagerName || '—'}</strong></div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Sales Employee</span><strong>{selectedClientRecord.owner}</strong></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Sales Employee</span><strong>{raw.assignedEmployee?.name || selectedClientRecord.owner}</strong></div>
                       </div>
                       <div>
                         <div style={{ fontSize: '12px', fontWeight: 900, color: '#0F172A', marginBottom: '8px' }}>Progress</div>
                         <div style={{ display: 'grid', gap: '6px' }}>
                           {stages.map((st) => {
-                            const active = String(selectedClientRecord.status).toLowerCase() === st.toLowerCase();
+                            const effectiveStage = selectedClientRecord.status === 'Finalized Client' ? (clientDeals[0]?.stage || 'Won') : selectedClientRecord.status;
+                            const active = String(effectiveStage).toLowerCase() === st.toLowerCase();
                             return (
                               <div key={st} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: active ? 900 : 600, color: active ? '#4F46E5' : '#64748B' }}>
                                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: active ? '#4F46E5' : '#CBD5E1' }} />
@@ -2560,7 +2561,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Requirements</span><strong>{raw.requirements || raw.notes || '—'}</strong></div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Deals / Projects</span><strong>{clientDeals.length} ({clientDeals.filter((d: any) => d.stage === 'Won').length} Won)</strong></div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Quotations</span><strong>{clientQuotes.length}</strong></div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Estimated Value</span><strong style={{ color: '#312E81' }}>₹{Number(selectedClientRecord.value || 0).toLocaleString('en-IN')}</strong></div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Estimated Value</span><strong style={{ color: '#312E81' }}>₹{Number(selectedClientRecord.value || clientDeals.reduce((s: number, d: any) => s + Number(d.value || 0), 0) || clientQuotes.reduce((s: number, q: any) => s + Number(q.totalAmount || 0), 0) || 0).toLocaleString('en-IN')}</strong></div>
                         </div>
                       </div>
                       <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '10px' }}>
@@ -2647,7 +2648,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         </thead>
                         <tbody>
                           {filteredClients.map((c: any) => (
-                            <tr key={c._id} onClick={() => setSelectedClientRecord(c)} style={{ borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>
+                            <tr key={c._id} onClick={() => { setSelectedClientRecord(c); void fetchDashboard(); }} style={{ borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>
                               <td style={{ padding: '10px' }}>
                                 <div style={{ fontWeight: 800, color: '#0F172A' }}>{c.name}</div>
                                 <div style={{ fontSize: '11px', color: '#64748B' }}>{c.email}{c.phone !== '—' ? ` • ${c.phone}` : ''}</div>

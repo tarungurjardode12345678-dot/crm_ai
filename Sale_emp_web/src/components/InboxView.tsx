@@ -157,13 +157,6 @@ export const InboxView: React.FC<InboxViewProps> = ({ leads = [] }) => {
         {aiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#6D1B4D' }}>✨ AI Assistant is typing...</div>}
       </div>
 
-      <div style={{ padding: '8px 14px', background: '#FAF5F8', borderTop: '1px solid #F3E8F0', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {['Mere paas kitni leads hain?', 'Main kaun hoon?', 'Dashboard overview', 'Quote kaise bhejein?'].map((chip) => (
-          <button key={chip} type="button" onClick={() => setAiInput(chip)} style={{ padding: '5px 11px', borderRadius: 99, border: '1px solid #E9D5E3', background: '#FFF', color: '#6D1B4D', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
-            ✨ {chip}
-          </button>
-        ))}
-      </div>
       <form onSubmit={sendAiChat} style={{ padding: 14, borderTop: '1px solid #F3E8F0', background: '#FFF', display: 'flex', gap: 10 }}>
         <input
           value={aiInput}
