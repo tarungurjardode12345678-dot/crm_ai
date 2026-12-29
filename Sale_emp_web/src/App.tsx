@@ -37,9 +37,8 @@ import { QuotationsView } from './components/QuotationsView';
 import { ActivitiesView } from './components/ActivitiesView';
 import { PerformanceView } from './components/PerformanceView';
 import { RemindersView } from './components/RemindersView';
-import { HelpAndCatalogView, NotificationsView, ProfileView } from './components/AccountViews';
+import { NotificationsView, ProfileView } from './components/AccountViews';
 import { SalesManagerPortal } from './components/SalesManagerPortal';
-import DocumentsRepositoryPanel from './components/DocumentsRepositoryPanel';
 
 const addDaysToIso = (days: number) => {
   const safe = Math.max(0, Math.min(365, Math.floor(Number(days) || 0)));
@@ -72,7 +71,6 @@ const SECTION_TITLES: Record<SalesNavSection, string> = {
   dashboard: 'Executive Sales Overview',
   leads: 'My Assigned Leads',
   customers: 'My Customers (CRM)',
-  documents: 'Customer Documents',
   inbox: 'Omnichannel Inbox',
   deals: 'Sales Pipeline & Deals',
   quotations: 'Quotations & Proposals',
@@ -84,7 +82,6 @@ const SECTION_TITLES: Record<SalesNavSection, string> = {
   performance: 'My Performance Analytics',
   notifications: 'Alerts & Notifications',
   profile: 'My Profile & Availability',
-  help: 'Help, Playbook & Catalogue',
 };
 
 export function App() {
@@ -673,9 +670,6 @@ export function App() {
                 />
               )}
 
-              {activeSection === 'documents' && token && (
-                <DocumentsRepositoryPanel apiBaseUrl={API_BASE_URL} token={token} title="My customer documents" />
-              )}
 
               {activeSection === 'inbox' && (
                 <InboxView
@@ -780,12 +774,6 @@ export function App() {
                 />
               )}
 
-              {activeSection === 'help' && (
-                <HelpAndCatalogView
-                  products={dashboard.products}
-                  reportingManagerName={dashboard.employee.reportingManagerName}
-                />
-              )}
             </>
           )}
         </main>

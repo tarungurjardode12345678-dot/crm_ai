@@ -118,7 +118,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
     rec.start();
   };
   const [data, setData] = useState<any>(null);
-  const [accountRequests, setAccountRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<string | null>(null);
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
@@ -128,9 +127,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   const [leadViewMode] = useState<'table' | 'cards'>('table');
   const [infoLead, setInfoLead] = useState<any>(null);
   const [assignModalLead, setAssignModalLead] = useState<any>(null);
-  const [acctSearch, setAcctSearch] = useState('');
-  const [acctFilter, setAcctFilter] = useState<'all' | 'Pending' | 'Approved' | 'Rejected'>('all');
-  const [acctViewMode, setAcctViewMode] = useState<'table' | 'cards'>('table');
   const [dealSearch, setDealSearch] = useState('');
   const [dealFilter, setDealFilter] = useState<'all' | 'Negotiation' | 'Proposal' | 'Qualification' | 'Closed Won'>('all');
   const [dealViewMode, setDealViewMode] = useState<'table' | 'cards'>('table');
@@ -145,7 +141,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   const [teamMemberSearch, setTeamMemberSearch] = useState('');
   const [teamViewMode, setTeamViewMode] = useState<'table' | 'cards'>('table');
   const [teamFilter, setTeamFilter] = useState<'all' | 'Available' | 'Top Performers' | 'Pending Follow-ups'>('all');
-  const [leadRoutingMode, setLeadRoutingMode] = useState<'manual' | 'auto'>('manual');
   const [createEmpOpen, setCreateEmpOpen] = useState(false);
   const [empForm, setEmpForm] = useState({ name: '', email: '', password: '', mobile: '', designation: 'Senior Sales Executive', department: 'Enterprise Sales & Revenue', monthlySalesTarget: '500000' });
   const [tabSwitching, setTabSwitching] = useState(false);
@@ -192,28 +187,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
 
   const loadManagerDashboard = useCallback(async () => {
     try {
-      const [res, reqRes] = await Promise.all([
-        mgrRequest('/sales-manager/dashboard'),
-        mgrRequest('/sales-manager/account-requests').catch(() => ({ data: [] })),
-      ]);
+      const res = await mgrRequest('/sales-manager/dashboard');
       setData(res.data);
-      setAccountRequests(Array.isArray(reqRes?.data) ? reqRes.data : []);
     } catch (err: any) {
       setBanner(err.message || 'Unable to load Sales Manager workspace');
     } finally {
       setLoading(false);
     }
   }, [mgrRequest]);
-
-  const handleAccountDecision = async (employeeId: string, status: 'Approved' | 'Rejected') => {
-    try {
-      await mgrRequest(`/sales-manager/account-requests/${employeeId}`, 'PATCH', { status });
-      setBanner(`Employee account ${status.toLowerCase()} successfully.`);
-      await loadManagerDashboard();
-    } catch (err: any) {
-      setBanner(err.message || 'Failed to update account status');
-    }
-  };
 
   useEffect(() => {
     void loadManagerDashboard();
@@ -453,7 +434,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
         heading: 'SALES WORKSPACE',
         items: [
           { id: 'leads', label: 'Lead Distribution', icon: UserCheck, badge: kpis.unassignedLeads },
-          { id: 'routing' as any, label: 'Lead Routing Rules', icon: Target },
           { id: 'pipeline', label: 'Team Pipeline & Deals', icon: Briefcase, badge: deals.length },
           { id: 'customers', label: 'Team Customers', icon: ShieldCheck, badge: customers.length },
         ],
@@ -461,9 +441,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
       {
         heading: 'OPERATIONS & APPROVALS',
         items: [
-          { id: 'approvals', label: 'Quotation Approvals', icon: FileCheck2, badge: pendingQuotes.length },
-          { id: 'account-approvals' as any, label: 'Account Approval', icon: ShieldCheck, badge: accountRequests.filter((r: any) => r.accountStatus === 'Pending').length },
-        ],
+          { id: 'approvals', label: 'Quotation Approvals', icon: FileCheck2, badge: pendingQuotes.length },        ],
       },
       {
         heading: 'TEAM MANAGEMENT',
@@ -636,35 +614,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
             <>
           {tab === 'overview' && (
             <>
-              {/* Executive Welcome Banner */}
-              <div
-                className="sales-card-anim sales-manager-welcome"
-                style={{
-                  background: 'linear-gradient(135deg, #0B132B 0%, #1C2541 55%, #1E3A8A 100%)',
-                  borderRadius: '18px',
-                  padding: '18px 22px',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '14px',
-                  boxShadow: '0 10px 26px rgba(11, 19, 43, 0.2)',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                    SALES MANAGER COMMAND CENTER · {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
-                  </div>
-                  <h2 style={{ margin: '4px 0 2px', fontSize: '21px', fontWeight: 900 }}>
-                    Welcome back, {manager.name}
-                  </h2>
-                  <div style={{ fontSize: '12px', opacity: 0.85 }}>
-                    {kpis.totalTeamMembers} Team Members · {kpis.unassignedLeads} Unassigned Leads · {kpis.pendingApprovals} Pending Approvals
-                  </div>
-                </div>
-              </div>
-
               {/* 8 Clickable Executive KPI Cards */}
               <div className="sales-hero-4 sales-stagger">
                 {[
@@ -1580,24 +1529,24 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
               <div className="sales-manager-lead-distribution" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {/* 4 Colorful KPI Cards */}
                 <div className="sales-manager-lead-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
-                  <div className="sales-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #EFF6FF, #FFFFFF)', borderLeft: '4px solid #2563EB' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase' }}>Total Team Leads</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{leads.length}</div>
+                  <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>Total Team Leads</div>
+                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{leads.length}</div>
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{filteredLeads.length} shown</div>
                   </div>
-                  <div className="sales-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFF1F2, #FFFFFF)', borderLeft: '4px solid #E11D48' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#BE123C', textTransform: 'uppercase' }}>Unassigned Leads</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#BE123C', marginTop: '4px' }}>{unassignedCount}</div>
+                  <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>Unassigned Leads</div>
+                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{unassignedCount}</div>
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{unassignedCount > 0 ? 'Needs immediate assignment' : 'All leads assigned'}</div>
                   </div>
-                  <div className="sales-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFFBEB, #FFFFFF)', borderLeft: '4px solid #D97706' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#B45309', textTransform: 'uppercase' }}>High / Urgent Priority</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#B45309', marginTop: '4px' }}>{highUrgentCount}</div>
+                  <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>High / Urgent Priority</div>
+                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{highUrgentCount}</div>
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Hot deals requiring focus</div>
                   </div>
-                  <div className="sales-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #ECFDF5, #FFFFFF)', borderLeft: '4px solid #059669' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#047857', textTransform: 'uppercase' }}>Total Lead Value</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#059669', marginTop: '4px' }}>{fmtINR(totalLeadVal)}</div>
+                  <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>Total Lead Value</div>
+                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{fmtINR(totalLeadVal)}</div>
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Estimated pipeline potential</div>
                   </div>
                 </div>
@@ -1652,8 +1601,8 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             borderRadius: '999px',
                             fontSize: '11px',
                             fontWeight: 800,
-                            border: leadFilter === f.id ? '1px solid #2563EB' : '1px solid #CBD5E1',
-                            background: leadFilter === f.id ? '#2563EB' : '#FFFFFF',
+                            border: leadFilter === f.id ? '1px solid #263B73' : '1px solid #CBD5E1',
+                            background: leadFilter === f.id ? '#263B73' : '#FFFFFF',
                             color: leadFilter === f.id ? '#FFFFFF' : '#334155',
                             cursor: 'pointer',
                           }}
@@ -2023,112 +1972,25 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
             );
           })()}
 
-          {/* TAB 3B: LEAD ROUTING RULES */}
-          {tab === ('routing' as any) && (() => {
-            const unassignedCnt = leads.filter((l: any) => !l.assignedTo).length;
-            const avgLeads = teamMembers.length > 0 ? (leads.length / teamMembers.length).toFixed(1) : '0';
-            return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #EFF6FF, #FFFFFF)', borderLeft: '4px solid #2563EB' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase' }}>Active Routing Mode</div>
-                    <div style={{ fontSize: '20px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{leadRoutingMode === 'manual' ? 'Manual (Default)' : 'Auto Round-Robin'}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Manager controlled</div>
-                  </div>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFF1F2, #FFFFFF)', borderLeft: '4px solid #E11D48' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#BE123C', textTransform: 'uppercase' }}>Unassigned Leads</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#BE123C', marginTop: '4px' }}>{unassignedCnt}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Waiting in queue</div>
-                  </div>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #ECFDF5, #FFFFFF)', borderLeft: '4px solid #059669' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#047857', textTransform: 'uppercase' }}>Active Executives</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#059669', marginTop: '4px' }}>{teamMembers.length}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Eligible for routing</div>
-                  </div>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FAF5FF, #FFFFFF)', borderLeft: '4px solid #7C3AED' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#6D28D9', textTransform: 'uppercase' }}>Avg Leads / Exec</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#6D28D9', marginTop: '4px' }}>{avgLeads}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Workload balance</div>
-                  </div>
-                </div>
-
-                <div className="sales-grid-2">
-                  <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '22px', background: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%)', borderTop: '5px solid #2563EB', border: leadRoutingMode === 'manual' ? '2px solid #2563EB' : '1px solid #BFDBFE', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#1E3A8A' }}>ðŸ‘¤ Manual Lead Assignment</h3>
-                      <span style={{ padding: '4px 11px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: leadRoutingMode === 'manual' ? '#2563EB' : '#E2E8F0', color: leadRoutingMode === 'manual' ? '#FFFFFF' : '#475569' }}>
-                        {leadRoutingMode === 'manual' ? 'âœ“ Active (Default)' : 'Inactive'}
-                      </span>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', lineHeight: 1.5 }}>
-                      New customer leads stay in the Unassigned queue so the Sales Manager can review and assign them manually to any executive.
-                    </p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', color: '#1E40AF', fontWeight: 700, background: 'rgba(255,255,255,0.75)', padding: '10px 12px', borderRadius: '10px', border: '1px solid #DBEAFE' }}>
-                      <div>âœ“ Manager reviews every incoming lead</div>
-                      <div>âœ“ Lowest-leads-first executive picker</div>
-                      <div>âœ“ Instant executive notification</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => { setLeadRoutingMode('manual'); notify('Switched to Manual Lead Assignment mode.'); }}
-                      style={{ marginTop: 'auto', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', fontWeight: 900, background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#FFFFFF', border: 'none', cursor: 'pointer', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)' }}
-                    >
-                      Use Manual Assignment
-                    </button>
-                  </div>
-
-                  <div className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '22px', background: 'linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 100%)', borderTop: '5px solid #059669', border: leadRoutingMode === 'auto' ? '2px solid #059669' : '1px solid #A7F3D0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#065F46' }}>âš¡ Automatic Equal Round-Robin</h3>
-                      <span style={{ padding: '4px 11px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: leadRoutingMode === 'auto' ? '#059669' : '#E2E8F0', color: leadRoutingMode === 'auto' ? '#FFFFFF' : '#475569' }}>
-                        {leadRoutingMode === 'auto' ? 'âœ“ Active' : 'Inactive'}
-                      </span>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', lineHeight: 1.5 }}>
-                      Automatically distributes all unassigned leads equally across active Sales Executives (lowest current leads first).
-                    </p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', color: '#047857', fontWeight: 700, background: 'rgba(255,255,255,0.75)', padding: '10px 12px', borderRadius: '10px', border: '1px solid #D1FAE5' }}>
-                      <div>âœ“ Zero manual assignment effort</div>
-                      <div>âœ“ Fair round-robin workload balance</div>
-                      <div>âœ“ Instant equal distribution across team</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          setLeadRoutingMode('auto');
-                          const res = await mgrRequest('/sales-manager/leads/auto-assign', 'POST', {});
-                          await loadManagerDashboard();
-                          notify(`Auto-distributed ${res.assignedCount || 0} unassigned leads equally!`);
-                        } catch (err: any) {
-                          setBanner(err?.message || 'Failed to auto-distribute leads');
-                        }
-                      }}
-                      style={{ marginTop: 'auto', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', fontWeight: 900, background: 'linear-gradient(135deg, #059669, #0D9488)', color: '#FFFFFF', border: 'none', cursor: 'pointer', boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)' }}
-                    >
-                      âš¡ Activate & Distribute Equally Now
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
           {/* TAB 4: PIPELINE & DEALS */}
           {tab === 'pipeline' && (() => {
-            const totalDealVal = deals.reduce((s: number, d: any) => s + Number(d.dealValue || 0), 0);
-            const weightedForecast = deals.reduce((s: number, d: any) => s + (Number(d.dealValue || 0) * Number(d.probability || 0)) / 100, 0);
-            const avgProb = deals.length > 0 ? Math.round(deals.reduce((s: number, d: any) => s + Number(d.probability || 0), 0) / deals.length) : 0;
+            const openDeals = deals.filter((d: any) => !['Won', 'Lost'].includes(d.stage));
+            const wonDeals = deals.filter((d: any) => d.stage === 'Won');
+            const totalDealVal = openDeals.reduce((s: number, d: any) => s + Number(d.dealValue || 0), 0);
+            const weightedForecast = openDeals.reduce((s: number, d: any) => s + (Number(d.dealValue || 0) * Number(d.probability || 0)) / 100, 0);
+            const avgProb = openDeals.length > 0 ? Math.round(openDeals.reduce((s: number, d: any) => s + Number(d.probability || 0), 0) / openDeals.length) : 0;
             const filteredDeals = deals.filter((d: any) => {
               const st = (d.stage || '').toLowerCase();
-              if (dealFilter !== 'all' && !st.includes(dealFilter.toLowerCase())) return false;
+              if (dealFilter === 'Closed Won' && d.stage !== 'Won') return false;
+              if (dealFilter !== 'all' && dealFilter !== 'Closed Won' && !st.includes(dealFilter.toLowerCase())) return false;
               const q = dealSearch.trim().toLowerCase();
               if (!q) return true;
               return (
                 (d.dealName || '').toLowerCase().includes(q) ||
                 (d.dealId || '').toLowerCase().includes(q) ||
                 (d.customerName || '').toLowerCase().includes(q) ||
-                (d.owner?.name || '').toLowerCase().includes(q)
+                (d.owner?.name || d.ownerName || '').toLowerCase().includes(q) ||
+                (d.customer?.assignedEmployee?.name || '').toLowerCase().includes(q)
               );
             });
 
@@ -2137,13 +1999,13 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                 <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
                   <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #EFF6FF, #FFFFFF)', borderLeft: '4px solid #2563EB' }}>
                     <div style={{ fontSize: '10px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase' }}>Total Active Deals</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{deals.length}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{filteredDeals.length} shown</div>
+                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{openDeals.length}</div>
+                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{wonDeals.length} won · {filteredDeals.length} shown</div>
                   </div>
                   <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #ECFDF5, #FFFFFF)', borderLeft: '4px solid #059669' }}>
                     <div style={{ fontSize: '10px', fontWeight: 900, color: '#047857', textTransform: 'uppercase' }}>Total Pipeline Value</div>
                     <div style={{ fontSize: '24px', fontWeight: 900, color: '#059669', marginTop: '4px' }}>{fmtINR(totalDealVal)}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Gross deal volume</div>
+                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Open team pipeline</div>
                   </div>
                   <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FAF5FF, #FFFFFF)', borderLeft: '4px solid #7C3AED' }}>
                     <div style={{ fontSize: '10px', fontWeight: 900, color: '#6D28D9', textTransform: 'uppercase' }}>Weighted Forecast</div>
@@ -2153,7 +2015,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFFBEB, #FFFFFF)', borderLeft: '4px solid #D97706' }}>
                     <div style={{ fontSize: '10px', fontWeight: 900, color: '#B45309', textTransform: 'uppercase' }}>Avg Win Probability</div>
                     <div style={{ fontSize: '24px', fontWeight: 900, color: '#B45309', marginTop: '4px' }}>{avgProb}%</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Across all deals</div>
+                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Across open deals</div>
                   </div>
                 </div>
 
@@ -2211,13 +2073,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     </div>
                                     <div>
                                       <div style={{ fontWeight: 900, color: '#0F172A' }}>{d.dealName}</div>
-                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} â€¢ {d.customerName}</div>
+                                      <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} · {d.customerName || d.customer?.name || 'Customer not linked'}</div>
+                                      <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>Handled by {d.customer?.assignedEmployee?.name || d.owner?.name || d.ownerName || 'Unassigned'}</div>
                                     </div>
                                   </div>
                                 </td>
                                 <td>
                                   <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#ECFDF5', color: '#047857' }}>
-                                    {d.owner?.name || 'Team'}
+                                    {d.owner?.name || d.ownerName || 'Team'}
                                   </span>
                                 </td>
                                 <td>
@@ -2253,7 +2116,8 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                               </div>
                               <div>
                                 <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{d.dealName}</div>
-                                <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} â€¢ {d.customerName}</div>
+                                <div style={{ fontSize: '11px', color: '#64748B' }}>{d.dealId} · {d.customerName || d.customer?.name || 'Customer not linked'}</div>
+                                <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>Handled by {d.customer?.assignedEmployee?.name || d.owner?.name || d.ownerName || 'Unassigned'}</div>
                               </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2428,296 +2292,6 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px' }}>
                               <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#ECFDF5', color: '#047857' }}>{c.assignedEmployee?.name || 'Team'}</span>
                               <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#EDE9FE', color: '#6D28D9' }}>{c.segment || c.status || 'Existing'}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* TAB: ACCOUNT APPROVALS */}
-          {tab === ('account-approvals' as any) && (() => {
-            const pendingCount = accountRequests.filter((r: any) => r.accountStatus === 'Pending').length;
-            const approvedCount = accountRequests.filter((r: any) => (r.accountStatus || 'Approved') === 'Approved').length;
-            const rejectedCount = accountRequests.filter((r: any) => r.accountStatus === 'Rejected').length;
-            const filteredAccounts = accountRequests.filter((r: any) => {
-              const st = r.accountStatus || 'Approved';
-              if (acctFilter !== 'all' && st !== acctFilter) return false;
-              const q = acctSearch.trim().toLowerCase();
-              if (!q) return true;
-              return (
-                (r.name || '').toLowerCase().includes(q) ||
-                (r.employeeId || '').toLowerCase().includes(q) ||
-                (r.email || '').toLowerCase().includes(q) ||
-                (r.mobile || '').toLowerCase().includes(q)
-              );
-            });
-
-            return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {/* 4 Colorful KPI Cards */}
-                <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #EFF6FF, #FFFFFF)', borderLeft: '4px solid #2563EB' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#1E40AF', textTransform: 'uppercase' }}>Total Requests</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>{accountRequests.length}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>All executive accounts</div>
-                  </div>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFFBEB, #FFFFFF)', borderLeft: '4px solid #D97706' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#B45309', textTransform: 'uppercase' }}>Pending Approval</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#B45309', marginTop: '4px' }}>{pendingCount}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{pendingCount > 0 ? 'Awaiting your decision' : 'All caught up'}</div>
-                  </div>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #ECFDF5, #FFFFFF)', borderLeft: '4px solid #059669' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#047857', textTransform: 'uppercase' }}>Approved Accounts</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#059669', marginTop: '4px' }}>{approvedCount}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Active login enabled</div>
-                  </div>
-                  <div className="sales-card sales-kpi-card sales-sheen-card" style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #FFF1F2, #FFFFFF)', borderLeft: '4px solid #E11D48' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 900, color: '#BE123C', textTransform: 'uppercase' }}>Rejected Accounts</div>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#BE123C', marginTop: '4px' }}>{rejectedCount}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Access blocked</div>
-                  </div>
-                </div>
-
-                {/* Main Account Approvals Card */}
-                <div className="sales-card sales-card-anim" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px', borderTop: '4px solid #1E3A8A' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                    <div>
-                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0F172A' }}>
-                        Sales Employee Account Approvals ({filteredAccounts.length})
-                      </h3>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                        Accept or reject Sales Executive registrations to control login access
-                      </div>
-                    </div>
-                    <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '3px', borderRadius: '10px', border: '1px solid #CBD5E1' }}>
-                      <button
-                        type="button"
-                        onClick={() => setAcctViewMode('table')}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: '7px',
-                          fontSize: '12px',
-                          fontWeight: 800,
-                          border: 'none',
-                          cursor: 'pointer',
-                          background: acctViewMode === 'table' ? '#1E3A8A' : 'transparent',
-                          color: acctViewMode === 'table' ? '#FFFFFF' : '#475569',
-                        }}
-                      >
-                        Table
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAcctViewMode('cards')}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: '7px',
-                          fontSize: '12px',
-                          fontWeight: 800,
-                          border: 'none',
-                          cursor: 'pointer',
-                          background: acctViewMode === 'cards' ? '#1E3A8A' : 'transparent',
-                          color: acctViewMode === 'cards' ? '#FFFFFF' : '#475569',
-                        }}
-                      >
-                        Cards
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Search & Filter Pills */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                    <input
-                      type="text"
-                      value={acctSearch}
-                      onChange={(e) => setAcctSearch(e.target.value)}
-                      placeholder="Search employee name, ID, email, or phone..."
-                      className="sales-input"
-                      style={{ flex: '1 1 240px', maxWidth: '340px', background: '#FFFFFF' }}
-                    />
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {[
-                        { id: 'all', label: `All (${accountRequests.length})` },
-                        { id: 'Pending', label: `Pending (${pendingCount})` },
-                        { id: 'Approved', label: `Approved (${approvedCount})` },
-                        { id: 'Rejected', label: `Rejected (${rejectedCount})` },
-                      ].map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setAcctFilter(f.id as any)}
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: '999px',
-                            fontSize: '11px',
-                            fontWeight: 800,
-                            border: acctFilter === f.id ? '1px solid #1E3A8A' : '1px solid #CBD5E1',
-                            background: acctFilter === f.id ? '#1E3A8A' : '#FFFFFF',
-                            color: acctFilter === f.id ? '#FFFFFF' : '#334155',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {acctViewMode === 'table' ? (
-                    <div className="sales-table-wrap">
-                      <table className="sales-table">
-                        <thead>
-                          <tr>
-                            <th>Employee</th>
-                            <th>Contact</th>
-                            <th>Role / Dept</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredAccounts.length === 0 ? (
-                            <tr>
-                              <td colSpan={5} style={{ textAlign: 'center', color: '#64748B', fontWeight: 700, padding: '24px' }}>
-                                No matching employee account requests found.
-                              </td>
-                            </tr>
-                          ) : filteredAccounts.map((reqItem: any) => {
-                            const st = reqItem.accountStatus || 'Approved';
-                            const badgeStyle = st === 'Pending'
-                              ? { bg: '#FEF3C7', color: '#B45309', border: '#FDE68A' }
-                              : st === 'Rejected'
-                                ? { bg: '#FFE4E6', color: '#BE123C', border: '#FECDD3' }
-                                : { bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' };
-                            const initials = (reqItem.name || 'E').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
-
-                            return (
-                              <tr key={reqItem._id}>
-                                <td>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                    <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#FFFFFF', fontWeight: 900, fontSize: '11.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                      {initials}
-                                    </div>
-                                    <div>
-                                      <div style={{ fontWeight: 900, color: '#0F172A' }}>{reqItem.name}</div>
-                                      <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>{reqItem.employeeId}</div>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td>
-                                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#0F172A' }}>{reqItem.email}</div>
-                                  <div style={{ fontSize: '11px', color: '#64748B' }}>{reqItem.mobile}</div>
-                                </td>
-                                <td style={{ fontSize: '12px' }}>
-                                  <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800, background: '#EFF6FF', color: '#1D4ED8' }}>
-                                    {reqItem.designation || 'Sales Executive'}
-                                  </span>
-                                  <div style={{ fontSize: '11px', color: '#64748B', marginTop: '3px' }}>{reqItem.department || 'Sales'}</div>
-                                </td>
-                                <td>
-                                  <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: badgeStyle.bg, color: badgeStyle.color, border: `1px solid ${badgeStyle.border}` }}>
-                                    {st}
-                                  </span>
-                                </td>
-                                <td>
-                                  <div style={{ display: 'flex', gap: '6px' }}>
-                                    <button
-                                      type="button"
-                                      disabled={st === 'Approved'}
-                                      onClick={() => void handleAccountDecision(reqItem._id, 'Approved')}
-                                      style={{
-                                        padding: '6px 12px',
-                                        borderRadius: '8px',
-                                        fontSize: '11.5px',
-                                        fontWeight: 800,
-                                        background: st === 'Approved' ? '#D1FAE5' : '#059669',
-                                        color: st === 'Approved' ? '#047857' : '#FFFFFF',
-                                        border: 'none',
-                                        cursor: st === 'Approved' ? 'not-allowed' : 'pointer',
-                                        opacity: st === 'Approved' ? 0.7 : 1,
-                                      }}
-                                    >
-                                      âœ“ Accept
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={st === 'Rejected'}
-                                      onClick={() => void handleAccountDecision(reqItem._id, 'Rejected')}
-                                      style={{
-                                        padding: '6px 12px',
-                                        borderRadius: '8px',
-                                        fontSize: '11.5px',
-                                        fontWeight: 800,
-                                        background: st === 'Rejected' ? '#FFE4E6' : '#E11D48',
-                                        color: st === 'Rejected' ? '#BE123C' : '#FFFFFF',
-                                        border: 'none',
-                                        cursor: st === 'Rejected' ? 'not-allowed' : 'pointer',
-                                        opacity: st === 'Rejected' ? 0.7 : 1,
-                                      }}
-                                    >
-                                      âœ• Reject
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="sales-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
-                      {filteredAccounts.map((reqItem: any, idx: number) => {
-                        const st = reqItem.accountStatus || 'Approved';
-                        const badgeStyle = st === 'Pending'
-                          ? { bg: '#FEF3C7', color: '#B45309', border: '#FDE68A' }
-                          : st === 'Rejected'
-                            ? { bg: '#FFE4E6', color: '#BE123C', border: '#FECDD3' }
-                            : { bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' };
-                        const initials = (reqItem.name || 'E').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
-
-                        return (
-                          <div key={reqItem._id} className="sales-card sales-card-anim sales-sheen-card" style={{ padding: '14px', borderRadius: '14px', border: '1px solid #E2E8F0', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '10px', animationDelay: `${idx * 45}ms` }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#FFFFFF', fontWeight: 900, fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                  {initials}
-                                </div>
-                                <div>
-                                  <div style={{ fontWeight: 900, color: '#0F172A', fontSize: '14px' }}>{reqItem.name}</div>
-                                  <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>{reqItem.employeeId}</div>
-                                </div>
-                              </div>
-                              <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: badgeStyle.bg, color: badgeStyle.color, border: `1px solid ${badgeStyle.border}` }}>
-                                {st}
-                              </span>
-                            </div>
-                            <div style={{ fontSize: '12px', color: '#334155', background: '#F8FAFC', padding: '8px 10px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                              <div style={{ fontWeight: 700 }}>{reqItem.email}</div>
-                              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{reqItem.mobile} â€¢ {reqItem.designation || 'Sales Executive'}</div>
-                            </div>
-                            <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
-                              <button
-                                type="button"
-                                disabled={st === 'Approved'}
-                                onClick={() => void handleAccountDecision(reqItem._id, 'Approved')}
-                                style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: st === 'Approved' ? '#D1FAE5' : '#059669', color: st === 'Approved' ? '#047857' : '#FFFFFF', border: 'none', cursor: st === 'Approved' ? 'not-allowed' : 'pointer', opacity: st === 'Approved' ? 0.7 : 1 }}
-                              >
-                                âœ“ Accept
-                              </button>
-                              <button
-                                type="button"
-                                disabled={st === 'Rejected'}
-                                onClick={() => void handleAccountDecision(reqItem._id, 'Rejected')}
-                                style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: st === 'Rejected' ? '#FFE4E6' : '#E11D48', color: st === 'Rejected' ? '#BE123C' : '#FFFFFF', border: 'none', cursor: st === 'Rejected' ? 'not-allowed' : 'pointer', opacity: st === 'Rejected' ? 0.7 : 1 }}
-                              >
-                                âœ• Reject
-                              </button>
                             </div>
                           </div>
                         );

@@ -1,7 +1,9 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Tenant = require('../models/Tenant');
+const OwnerAccountRequest = require('../models/OwnerAccountRequest');
 const PlatformAuditLog = require('../models/PlatformAuditLog');
 
 const signToken = (userOrId) => {
@@ -21,7 +23,7 @@ const signToken = (userOrId) => {
       : { id: userOrId };
 
   return jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE || '15d',
+    expiresIn: process.env.JWT_EXPIRE || '90d',
   });
 };
 
@@ -59,61 +61,60 @@ exports.acceptBusinessAdminInvitation = async (req, res) => {
 };
 
 /**
- * Register Enterprise Tenant & Admin
+ * Submit a Business Owner account request for Super Admin approval.
  * POST /api/v1/auth/register-tenant
- * isme new comapny ka admin register karega 
- * Matlab jab koi nayi company tumhara CRM use karna chahegi, toh ye function:
-1. Company ki details lega.
-2. Check karega ki company pehle se registered toh nahi hai.
-3. Company ka Tenant record banayega.
-   Us company ka Admin account banayega.
  */
 
 exports.registerTenant = async (req, res) => {
   try {
-    const { tenantName, slug, adminName, email, password, mobile } = req.body;
+    const { tenantName, slug: requestedSlug, adminName, email: requestedEmail, password, mobile } = req.body || {};
+    const cleanTenantName = String(tenantName || '').trim();
+    const cleanOwnerName = String(adminName || '').trim();
+    const email = String(requestedEmail || '').trim().toLowerCase();
+    const slug = String(requestedSlug || cleanTenantName).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const cleanPassword = String(password || '');
 
-    if (!tenantName || !slug || !adminName || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide tenantName, slug, adminName, email, and password.'
-      });
+    if (!cleanTenantName || !cleanOwnerName || !email || !cleanPassword || !slug) {
+      return res.status(400).json({ success: false, message: 'Please provide company name, owner name, valid email, password, and workspace slug.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid work email.' });
+    }
+    if (cleanPassword.length < 8 || cleanPassword.length > 128) {
+      return res.status(400).json({ success: false, message: 'Use a password between 8 and 128 characters.' });
+    }
+    if (cleanTenantName.length > 160 || cleanOwnerName.length > 120 || slug.length > 80) {
+      return res.status(400).json({ success: false, message: 'One or more registration fields are too long.' });
     }
 
-    const existingTenant = await Tenant.findOne({ slug: slug.toLowerCase() });
-    if (existingTenant) {
-      return res.status(400).json({ success: false, message: 'Organization slug is already in use.' });
-    }
+    const [existingTenant, existingUser, existingRequest] = await Promise.all([
+      Tenant.exists({ slug }),
+      User.exists({ email }),
+      OwnerAccountRequest.exists({ status: { $in: ['Pending', 'Processing'] }, $or: [{ slug }, { email }] }),
+    ]);
+    if (existingTenant) return res.status(409).json({ success: false, message: 'Organization slug is already in use.' });
+    if (existingUser) return res.status(409).json({ success: false, message: 'An account already uses this email. Please sign in or use another email.' });
+    if (existingRequest) return res.status(409).json({ success: false, message: 'A request for this email or workspace is already awaiting review.' });
 
-    const tenant = await Tenant.create({
-      name: tenantName,
-      slug: slug.toLowerCase()
+    const passwordHash = await bcrypt.hash(cleanPassword, 10);
+    const request = await OwnerAccountRequest.create({
+      tenantName: cleanTenantName,
+      slug,
+      ownerName: cleanOwnerName,
+      email,
+      passwordHash,
+      mobile: String(mobile || '').trim(),
+      status: 'Pending',
     });
 
-    const user = await User.create({
-      tenantId: tenant._id,
-      name: adminName,
-      email: email.toLowerCase(),
-      password,
-      mobile,
-      role: 'Admin',
-      permissions: ['view', 'create', 'edit', 'delete', 'export', 'import', 'assign', 'transfer', 'approve', 'verify', 'archive', 'restore']
-    });
-
-    const token = signToken(user);
-
-    res.status(201).json({
+    return res.status(202).json({
       success: true,
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        tenantId: user.tenantId
-      }
+      pendingApproval: true,
+      message: 'Your owner account request was sent to the platform administrator. You can sign in after it is approved.',
+      requestId: request._id,
     });
   } catch (err) {
+    if (err && err.code === 11000) return res.status(409).json({ success: false, message: 'A request or organization with this email or workspace is already registered.' });
     res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -156,6 +157,10 @@ exports.login = async (req, res) => {
     const user = await User.findOne(userQuery).select('+password');
 
     if (!user || !(await user.matchPassword(password))) {
+      const ownerRequest = await OwnerAccountRequest.findOne({ email: email.toLowerCase(), status: { $in: ['Pending', 'Processing'] } }).select('+passwordHash');
+      if (ownerRequest?.passwordHash && await bcrypt.compare(password, ownerRequest.passwordHash)) {
+        return res.status(403).json({ success: false, accountStatus: 'Pending', message: 'Your Business Owner account request is awaiting Super Admin approval. You can sign in after it is approved.' });
+      }
       return res.status(401).json({ success: false, message: 'Invalid email or password credentials' });
     }
 
@@ -268,12 +273,13 @@ exports.registerSalesEmployee = async (req, res) => {
         officialMobile: mobile || '',
       });
     } else if (companyMasterKey && String(companyMasterKey).trim()) {
-      tenant = await Tenant.findOne({ masterKey: String(companyMasterKey).trim() }).lean();
+      tenant = await Tenant.findOne({ masterKey: String(companyMasterKey).trim(), status: 'active' }).lean();
       if (!tenant) {
-        return res.status(403).json({ success: false, message: 'Invalid Company Master Key. Please check with your Business Owner.' });
+        const suspendedTenant = await Tenant.exists({ masterKey: String(companyMasterKey).trim() });
+        return res.status(403).json({ success: false, message: suspendedTenant ? 'This organization is suspended. New accounts cannot be created right now.' : 'Invalid Company Master Key. Please check with your Business Owner.' });
       }
     } else {
-      tenant = await Tenant.findOne().lean();
+      tenant = await Tenant.findOne({ status: 'active' }).lean();
       if (!tenant) {
         tenant = await Tenant.create({ name: 'Balaji Enterprise', slug: 'balaji' });
       }

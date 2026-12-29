@@ -13,8 +13,7 @@ export type SalesNavSection =
   | 'calls'
   | 'performance'
   | 'notifications'
-  | 'profile'
-  | 'help';
+  | 'profile';
 
 export type AvailabilityStatus = 'Available' | 'Busy' | 'On Leave' | 'Offline';
 

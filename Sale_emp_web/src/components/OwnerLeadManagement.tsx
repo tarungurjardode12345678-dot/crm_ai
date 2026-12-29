@@ -132,17 +132,17 @@ export default function OwnerLeadManagement({ apiBaseUrl, token, page, leadId, o
     if (page !== 'assignment-management') setAdminId('');
   }, [page]);
 
-  const loadLeads = useCallback(async () => {
+  const loadLeads = useCallback(async (silent = false) => {
     leadsRequestRef.current?.abort();
     const controller = new AbortController();
     leadsRequestRef.current = controller;
-    if (page === 'lead-details' || !leadId) setLoading(true);
+    if (!silent && (page === 'lead-details' || !leadId)) setLoading(true);
     setError('');
     try {
       if (page === 'lead-details' && leadId) {
         const headers = { Authorization: `Bearer ${token}` };
         const [detailResponse, optionsResponse] = await Promise.all([
-          fetch(`${apiBaseUrl}/business-owner/leads/${encodeURIComponent(leadId)}`, { headers, signal: controller.signal }),
+          fetch(`${apiBaseUrl}/business-owner/leads/${encodeURIComponent(leadId)}`, { headers, cache: 'no-store', signal: controller.signal }),
           fetch(`${apiBaseUrl}/business-owner/leads?limit=10`, { headers, signal: controller.signal }),
         ]);
         const [json, optionsJson] = await Promise.all([detailResponse.json().catch(() => ({})), optionsResponse.json().catch(() => ({}))]);
@@ -188,6 +188,20 @@ export default function OwnerLeadManagement({ apiBaseUrl, token, page, leadId, o
     void loadLeads();
     return () => leadsRequestRef.current?.abort();
   }, [loadLeads]);
+  useEffect(() => {
+    if (page !== 'lead-details' || !leadId) return;
+    const refreshCurrentLead = () => {
+      if (document.visibilityState === 'visible') void loadLeads(true);
+    };
+    const timer = window.setInterval(refreshCurrentLead, 12000);
+    window.addEventListener('focus', refreshCurrentLead);
+    document.addEventListener('visibilitychange', refreshCurrentLead);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshCurrentLead);
+      document.removeEventListener('visibilitychange', refreshCurrentLead);
+    };
+  }, [loadLeads, page, leadId]);
   useEffect(() => {
     let active = true;
     const pollForNewLeads = async () => {
@@ -305,7 +319,7 @@ export default function OwnerLeadManagement({ apiBaseUrl, token, page, leadId, o
       if (!response.ok || !json.success) throw new Error(json.message || 'Assignment could not be updated.');
       setAssigningLead(null);
       setNotice(json.message || 'Lead assignment updated.');
-      await loadLeads();
+      await loadLeads(page === 'lead-details');
       if (page === 'assignment-management' && expandedAssignmentId === assigningLead._id) {
         const detailResponse = await fetch(`${apiBaseUrl}/business-owner/leads/${encodeURIComponent(assigningLead._id)}`, { headers: { Authorization: `Bearer ${token}` } });
         const detailJson = await detailResponse.json().catch(() => ({}));
@@ -389,17 +403,17 @@ export default function OwnerLeadManagement({ apiBaseUrl, token, page, leadId, o
   const visibleLeadColumns = useMemo(() => leadColumns.filter((column) => visibleColumns.includes(column.key)), [leadColumns, visibleColumns]);
   const canAssignLeadFromList = ['lead-all', 'lead-new', 'lead-pending', 'lead-assigned', 'assignment-management'].includes(page);
   return (
-    <section className="owner-leads" aria-labelledby={page === 'lead-details' ? undefined : 'owner-leads-title'} aria-label={page === 'lead-details' ? 'Lead details' : undefined}>
-      <div className="owner-leads-heading">
+    <section className={`owner-leads ${['lead-all', 'lead-new', 'lead-pending', 'lead-assigned'].includes(page) ? 'owner-leads-list' : ''} ${page === 'lead-all' ? 'owner-leads-all' : ''}`} aria-labelledby={page === 'lead-details' || page === 'lead-all' ? undefined : 'owner-leads-title'} aria-label={page === 'lead-details' ? 'Lead details' : page === 'lead-all' ? 'Lead management' : undefined}>
+      {page !== 'lead-all' && <div className="owner-leads-heading">
         {page !== 'lead-details' && page !== 'assignment-management' && <div>
           <div className="owner-leads-eyebrow"><Target size={14} /> COMPANY-WIDE LEAD GOVERNANCE</div>
           <h2 id="owner-leads-title">{titleByPage[page]}</h2>
           <p>Monitor every enquiry across your company and step in when an assignment needs an owner override.</p>
         </div>}
-        {['lead-all', 'lead-new', 'lead-pending', 'lead-assigned'].includes(page) ? (
+        {['lead-new', 'lead-pending', 'lead-assigned'].includes(page) ? (
           <button className="owner-leads-secondary" type="button" disabled={saving} onClick={() => void exportFilteredEnquiries()}><Download size={15} /> Export filtered</button>
         ) : null}
-      </div>
+      </div>}
 
       {error && <div className="owner-leads-alert" role="alert"><CircleHelp size={16} />{error}<button type="button" aria-label="Dismiss" onClick={() => setError('')}><X size={15} /></button></div>}
       {notice && <div className="owner-leads-success" role="status"><CheckCircle2 size={16} />{notice}<button type="button" aria-label="Dismiss" onClick={() => setNotice('')}><X size={15} /></button></div>}
@@ -474,12 +488,12 @@ export default function OwnerLeadManagement({ apiBaseUrl, token, page, leadId, o
             <button className="owner-filter-clear" type="button" onClick={clearFilters}><X size={14} /> Clear all</button>
           </div>
           <div className={`owner-leads-table-card ${loading ? 'is-loading' : ''}`} aria-busy={loading}>
-            <div className="owner-leads-table-top"><div><strong>{page === 'lead-new' ? 'Recently received enquiries' : page === 'lead-pending' ? 'Enquiries requiring attention' : page === 'lead-assigned' ? 'Assignment tracking' : page === 'assignment-management' ? 'Company assignment records' : 'All company enquiries'}</strong><span>{loading ? 'Updating enquiries…' : `${data.pagination.total.toLocaleString('en-IN')} live records · page ${data.pagination.page} of ${data.pagination.pages}`}</span></div><div className="owner-leads-table-tools">{page === 'assignment-management' && <button type="button" className="owner-assignment-export" disabled={saving} onClick={() => void exportFilteredEnquiries()}><Download size={14} /> Export</button>}<div className="owner-column-picker-wrap"><button type="button" onClick={() => setShowColumnPicker((open) => !open)}><ListFilter size={14} /> Columns</button>{showColumnPicker && <div className="owner-column-picker">{leadColumns.map((column) => <label key={column.key}><input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={() => setVisibleColumns((current) => current.includes(column.key) ? current.filter((item) => item !== column.key) : [...current, column.key])} />{column.title}</label>)}</div>}</div><label>Rows <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setCurrentPage(1); }}>{[10, 25, 50, 100].map((size) => <option key={size}>{size}</option>)}</select></label><button type="button" disabled={loading} onClick={() => void loadLeads()}><History size={14} /> Refresh</button></div></div>
+            <div className="owner-leads-table-top"><div><strong>{page === 'lead-new' ? 'Recently received enquiries' : page === 'lead-pending' ? 'Enquiries requiring attention' : page === 'lead-assigned' ? 'Assignment tracking' : page === 'assignment-management' ? 'Company assignment records' : 'All company enquiries'}</strong><span>{loading ? 'Updating enquiries…' : `${data.pagination.total.toLocaleString('en-IN')} live records · page ${data.pagination.page} of ${data.pagination.pages}`}</span></div><div className="owner-leads-table-tools">{page === 'lead-all' && <button type="button" disabled={saving} onClick={() => void exportFilteredEnquiries()}><Download size={14} /> Export filtered</button>}{page === 'assignment-management' && <button type="button" className="owner-assignment-export" disabled={saving} onClick={() => void exportFilteredEnquiries()}><Download size={14} /> Export</button>}<div className="owner-column-picker-wrap"><button type="button" onClick={() => setShowColumnPicker((open) => !open)}><ListFilter size={14} /> Columns</button>{showColumnPicker && <div className="owner-column-picker">{leadColumns.map((column) => <label key={column.key}><input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={() => setVisibleColumns((current) => current.includes(column.key) ? current.filter((item) => item !== column.key) : [...current, column.key])} />{column.title}</label>)}</div>}</div><label>Rows <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setCurrentPage(1); }}>{[10, 25, 50, 100].map((size) => <option key={size}>{size}</option>)}</select></label><button type="button" disabled={loading} onClick={() => void loadLeads()}><History size={14} /> Refresh</button></div></div>
             <div className="owner-leads-table-scroll owner-leads-responsive-scroll"><table className="owner-leads-table owner-leads-responsive-table"><thead><tr>{visibleLeadColumns.map((column) => <th key={column.key}>{column.title}</th>)}<th>Actions</th></tr></thead>
-              <tbody>{loading && data.leads.length === 0 ? <tr><td colSpan={visibleColumns.length + 1} className="owner-leads-empty">Loading company enquiries…</td></tr> : data.leads.map((lead) => <Fragment key={lead._id}><tr className={`owner-lead-row ${page === 'assignment-management' && expandedAssignmentId === lead._id ? 'is-expanded' : ''}`} tabIndex={lead.leadId ? 0 : -1} aria-label={`Open lead ${lead.leadId || lead.customerName}`} title={lead.leadId ? (page === 'assignment-management' ? 'Expand lead details' : 'Open lead details') : 'Lead reference unavailable'} onClick={(event) => { if (lead.leadId && !(event.target as HTMLElement).closest('button, a, input, select')) { if (page === 'assignment-management') void toggleAssignmentDetails(lead); else onNavigate('lead-details', lead.leadId); } }} onKeyDown={(event) => { if (lead.leadId && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (page === 'assignment-management') void toggleAssignmentDetails(lead); else onNavigate('lead-details', lead.leadId); } }}>
+              <tbody>{loading && data.leads.length === 0 ? <tr><td colSpan={visibleColumns.length + 1} className="owner-leads-empty">Loading company enquiries…</td></tr> : data.leads.map((lead) => <Fragment key={lead._id}><tr className={`owner-lead-row ${['assignment-management', 'lead-all'].includes(page) && expandedAssignmentId === lead._id ? 'is-expanded' : ''}`} tabIndex={lead.leadId ? 0 : -1} aria-label={`${expandedAssignmentId === lead._id ? 'Close' : 'Open'} lead ${lead.leadId || lead.customerName}`} title={lead.leadId ? (['assignment-management', 'lead-all'].includes(page) ? 'Expand or collapse lead details' : 'Open lead details') : 'Lead reference unavailable'} onClick={(event) => { if (lead.leadId && !(event.target as HTMLElement).closest('button, a, input, select')) { if (['assignment-management', 'lead-all'].includes(page)) void toggleAssignmentDetails(lead); else onNavigate('lead-details', lead.leadId); } }} onKeyDown={(event) => { if (lead.leadId && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (['assignment-management', 'lead-all'].includes(page)) void toggleAssignmentDetails(lead); else onNavigate('lead-details', lead.leadId); } }}>
                 {visibleLeadColumns.map((column) => <td key={column.key} data-label={column.title}>{column.render(lead)}</td>)}
-                <td data-label="Actions"><div className={`owner-lead-actions ${canAssignLeadFromList ? 'is-assignment-actions' : ''}`}>{canAssignLeadFromList && <button type="button" disabled={!lead.leadId || saving} onClick={() => openAssignment(lead)}>{lead.assignedAdminId || lead.assignedManagerId || lead.assignedTo ? 'Reassign' : 'Assign'}</button>}<button type="button" disabled={!lead.leadId} onClick={() => page === 'assignment-management' ? void toggleAssignmentDetails(lead) : lead.leadId && onNavigate('lead-details', lead.leadId)}>{page === 'assignment-management' && expandedAssignmentId === lead._id ? 'Hide details' : 'View details'} {page !== 'assignment-management' && <ArrowRight size={13} />}</button></div></td>
-              </tr>{page === 'assignment-management' && expandedAssignmentId === lead._id && <tr className="owner-assignment-detail-row"><td colSpan={visibleLeadColumns.length + 1}><div className="owner-assignment-inline-detail">{expandedAssignmentLoading ? <div className="owner-leads-empty">Loading full lead record…</div> : <LeadDetails lead={expandedAssignmentDetail} loading={false} onAssign={openAssignment} />}</div></td></tr>}</Fragment>)}
+                <td data-label="Actions"><div className={`owner-lead-actions ${canAssignLeadFromList ? 'is-assignment-actions' : ''}`}>{canAssignLeadFromList && <button type="button" disabled={!lead.leadId || saving} onClick={() => openAssignment(lead)}>{lead.assignedAdminId || lead.assignedManagerId || lead.assignedTo ? 'Reassign' : 'Assign'}</button>}<button type="button" disabled={!lead.leadId} onClick={() => ['assignment-management', 'lead-all'].includes(page) ? void toggleAssignmentDetails(lead) : lead.leadId && onNavigate('lead-details', lead.leadId)}>{['assignment-management', 'lead-all'].includes(page) && expandedAssignmentId === lead._id ? 'Hide details' : 'View details'} {!['assignment-management', 'lead-all'].includes(page) && <ArrowRight size={13} />}</button></div></td>
+              </tr>{['assignment-management', 'lead-all'].includes(page) && expandedAssignmentId === lead._id && <tr className="owner-assignment-detail-row" style={{ display: 'grid', gridTemplateColumns: '1fr', width: '100%' }}><td colSpan={visibleLeadColumns.length + 1} style={{ width: '100%', maxWidth: '100%', gridColumn: '1 / -1', display: 'block' }}><div className="owner-assignment-inline-detail" style={{ width: '100%' }}>{expandedAssignmentLoading ? <div className="owner-leads-empty">Loading full lead record…</div> : <LeadDetails lead={expandedAssignmentDetail} loading={false} onAssign={openAssignment} />}</div></td></tr>}</Fragment>)}
                 {!loading && data.leads.length === 0 && <tr><td colSpan={visibleColumns.length + 1} className="owner-leads-empty">{page === 'lead-pending' ? 'No enquiries are waiting for review or assignment.' : page === 'lead-new' ? 'No new enquiries need initial review.' : 'No enquiries match these filters.'}</td></tr>}
               </tbody></table></div>            <div className="owner-leads-pagination"><span>Showing {data.pagination.total ? (data.pagination.page - 1) * data.pagination.limit + 1 : 0}–{Math.min(data.pagination.page * data.pagination.limit, data.pagination.total)} of {data.pagination.total}</span><div><button type="button" disabled={currentPage <= 1 || loading} onClick={() => setCurrentPage((value) => Math.max(1, value - 1))}>Previous</button><span>Page {data.pagination.page} of {data.pagination.pages}</span><button type="button" disabled={currentPage >= data.pagination.pages || loading} onClick={() => setCurrentPage((value) => value + 1)}>Next</button></div></div>
           </div>

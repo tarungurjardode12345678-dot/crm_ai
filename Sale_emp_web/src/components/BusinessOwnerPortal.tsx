@@ -1137,6 +1137,11 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
     const stageDeals = periodDeals.filter((deal: any) => (deal.stage || 'Unstaged') === stage);
     return { stage, count: stageDeals.length, value: stageDeals.reduce((sum: number, deal: any) => sum + (Number(deal.dealValue) || 0), 0) };
   });
+  const pipelineStages = [...new Set(openDeals.map((deal: any) => deal.stage || 'Unstaged'))].map((stage: any) => {
+    const stageDeals = openDeals.filter((deal: any) => (deal.stage || 'Unstaged') === stage);
+    return { stage, count: stageDeals.length, value: stageDeals.reduce((sum: number, deal: any) => sum + (Number(deal.dealValue ?? deal.value) || 0), 0) };
+  });
+  const maxPipelineStageValue = Math.max(1, ...pipelineStages.map((item) => item.value));
   const maxStageCount = Math.max(1, ...stageCounts.map((item) => item.count));
   const leadLifecycleCounts = [...new Set(periodLeads.map((lead: any) => lead.lifecycleStage || 'New'))].map((stage: any) => {
     const stageLeads = periodLeads.filter((lead: any) => (lead.lifecycleStage || 'New') === stage);
@@ -1167,10 +1172,10 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
   }).sort((a: any, b: any) => b.total - a.total).slice(0, 8);
   const growthMax = Math.max(1, ...trendMonths.flatMap((month) => [month.leads, month.customers, month.deals]));
   const roleCounts = [
-    { role: 'Admins', count: activeStaff.filter((u: any) => ['Admin', 'Business Admin'].includes(u.role)).length, color: '#4F46E5' },
-    { role: 'Managers', count: activeStaff.filter((u: any) => u.role === 'Sales Manager').length, color: '#0D9488' },
-    { role: 'Sales executives', count: activeStaff.filter((u: any) => u.role === 'Sales Executive').length, color: '#7C3AED' },
-    { role: 'Other staff', count: activeStaff.filter((u: any) => !['Admin', 'Business Admin', 'Sales Manager', 'Sales Executive'].includes(u.role)).length, color: '#F59E0B' },
+    { role: 'Admins', count: activeStaff.filter((u: any) => ['Admin', 'Business Admin'].includes(u.role)).length, color: '#35477B' },
+    { role: 'Managers', count: activeStaff.filter((u: any) => u.role === 'Sales Manager').length, color: '#13866B' },
+    { role: 'Sales executives', count: activeStaff.filter((u: any) => u.role === 'Sales Executive').length, color: '#60749A' },
+    { role: 'Other staff', count: activeStaff.filter((u: any) => !['Admin', 'Business Admin', 'Sales Manager', 'Sales Executive'].includes(u.role)).length, color: '#75A99A' },
   ];
   const roleTotal = roleCounts.reduce((sum, item) => sum + item.count, 0);
   let roleOffset = 0;
@@ -1198,11 +1203,11 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
  <article className="owner-chart" style={{ color: '#2563EB', background: 'linear-gradient(145deg, #FFFFFF 0%, #EFF6FF 100%)', border: '1px solid #BFDBFE', borderTop: '4px solid #2563EB', borderRadius: '16px', padding: '17px', boxShadow: '0 8px 24px rgba(37,99,235,.06)' }}>
  <h3 style={{ margin: 0, color: '#172554', fontSize: '14px', fontWeight: 900 }}>Deals by stage</h3><p style={{ margin: '4px 0 12px', color: '#64748B', fontSize: '11px' }}>{dateFilter} {periodDeals.length} deals</p>
  {stageCounts.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: '11px', maxHeight: '205px', overflowY: 'auto' }}>{stageCounts.map((item, index) => {
- const colors = ['#2563EB', '#7C3AED', '#D97706', '#059669', '#0D9488', '#E11D48', '#4F46E5', '#64748B'];
+ const colors = ['#35477B', '#13866B', '#60749A', '#75A99A'];
  const color = colors[index % colors.length];
  return <div key={item.stage}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '10.5px', color: '#334155', fontWeight: 800, marginBottom: '4px' }}><span>{item.stage}: {item.count} ({Math.round(item.count / Math.max(1, periodDeals.length) * 100)}%)</span><span style={{ color }}>INR {Number(item.value).toLocaleString('en-IN')}</span></div><div style={{ height: '8px', background: '#E2E8F0', borderRadius: '99px', overflow: 'hidden' }}><div title={`${item.stage}: ${item.count} deals, INR ${Number(item.value).toLocaleString('en-IN')}`} style={{ width: `${Math.max(4, item.count / maxStageCount * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${color}, ${color}99)`, borderRadius: '99px', transition: 'width .65s ease' }} /></div></div>;
  })}</div> : <div className="owner-empty owner-report-empty" style={{ minHeight: '72px', padding: '12px' }}><strong style={{ color: '#1E3A8A', fontSize: '12px' }}>No deals in this period</strong><span style={{ marginTop: '4px', color: '#64748B', fontSize: '11px' }}>Stage breakdown appears when deals are recorded.</span></div>}
- <div style={{ marginTop: '12px', padding: '10px 12px', borderRadius: '10px', background: '#DBEAFE', color: '#1D4ED8', fontSize: '11px', fontWeight: 800 }}>Current active pipeline: INR {Number(activePipelineValue).toLocaleString('en-IN')}</div>
+ <div className="owner-report-pipeline-total" style={{ marginTop: '12px', padding: '10px 12px', borderRadius: '10px', background: '#DBEAFE', color: '#1D4ED8', fontSize: '11px', fontWeight: 800 }}>Current active pipeline: INR {Number(activePipelineValue).toLocaleString('en-IN')}</div>
  </article>
  <article className="owner-chart" style={{ color: '#059669', background: 'linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%)', border: '1px solid #A7F3D0', borderTop: '4px solid #059669', borderRadius: '16px', padding: '17px', boxShadow: '0 8px 24px rgba(5,150,105,.06)' }}>
  <h3 style={{ margin: 0, color: '#064E3B', fontSize: '14px', fontWeight: 900 }}>Workforce mix</h3><p style={{ margin: '4px 0 0', color: '#64748B', fontSize: '11px' }}>Company staff by role {roleTotal} staff</p>
@@ -1512,11 +1517,81 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
         .owner-overview-lower { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
         .owner-overview-recent { grid-template-columns: minmax(0,1.45fr) minmax(280px,.85fr); }
         .owner-project-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .owner-business-overview { gap: 16px !important; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 16px; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article,
+        .owner-business-overview > .owner-overview-lower > article { min-width: 0; padding: 20px !important; border: 1px solid #DCE4F0 !important; border-top: 3px solid #46588A !important; border-radius: 16px !important; background: #FFF !important; box-shadow: 0 7px 20px rgba(31,42,82,.045); }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:first-child { border-top-color: #4F46A5 !important; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:last-child { border-top-color: #16866D !important; }
+        .owner-business-overview > .owner-overview-lower > article:first-child { border-top-color: #16866D !important; }
+        .owner-business-overview > .owner-overview-lower > article:last-child { border-top-color: #46588A !important; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) h3,
+        .owner-business-overview > .owner-overview-lower h3 { color: #202B49 !important; font-size: 16px !important; letter-spacing: -.01em; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) p,
+        .owner-business-overview > .owner-overview-lower article > div:first-child p { color: #6B7891 !important; line-height: 1.5; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:first-child > div:nth-child(2) { grid-template-columns: minmax(110px, 136px) minmax(0,1fr) !important; gap: 18px !important; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:first-child > div:nth-child(2) > div:first-child { width: 132px !important; height: 132px !important; box-shadow: 0 8px 20px rgba(49,71,123,.12); }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:first-child > div:nth-child(2) > div:first-child > div { width: 86px !important; height: 86px !important; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:last-child svg { display: block; height: clamp(170px, 18vw, 210px) !important; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:last-child svg line { stroke: #E6EAF2; }
+        .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:last-child svg polyline { filter: drop-shadow(0 3px 4px rgba(79,70,165,.16)); }
+        .owner-business-overview > .owner-overview-lower { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+        .owner-business-overview > .owner-overview-lower article > div:nth-child(2) > div { min-width: 0; }
+        .owner-business-overview > .owner-overview-lower article > div:nth-child(2) > div > div:first-child { overflow-wrap: anywhere; }
+        @media (max-width: 900px) {
+          .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent),
+          .owner-business-overview > .owner-overview-lower { grid-template-columns: minmax(0,1fr) !important; }
+          .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:last-child svg { height: 190px !important; }
+        }
+        @media (max-width: 600px) {
+          .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article,
+          .owner-business-overview > .owner-overview-lower > article { padding: 15px !important; border-radius: 14px !important; }
+          .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:first-child > div:nth-child(2) { grid-template-columns: minmax(0,1fr) !important; justify-items: center; gap: 14px !important; }
+          .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:first-child > div:nth-child(2) > div:last-child { width: 100%; }
+          .owner-business-overview > .owner-overview-pair:not(.owner-overview-recent) > article:last-child svg { height: 165px !important; }
+          .owner-business-overview > .owner-overview-lower .owner-project-grid { grid-template-columns: minmax(0,1fr); gap: 13px; }
+        }
         @media (max-width: 900px) { .owner-overview-pair, .owner-overview-lower, .owner-overview-recent { grid-template-columns: minmax(0,1fr) !important; } }
         @media (max-width: 600px) { .owner-project-grid { grid-template-columns: minmax(0,1fr); } }
         @media (max-width: 1100px) { .owner-company-profile-layout { grid-template-columns: minmax(0,1fr); } .owner-company-profile-layout > aside { position: static !important; grid-row: 1; } }
         .owner-dashboard .owner-report-kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important; }
         .owner-dashboard .owner-report-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .owner-reports-page { display: grid; gap: 16px; min-width: 0; }
+        .owner-reports-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; padding: 19px 21px; border: 1px solid #DCE4F3; border-radius: 17px; background: linear-gradient(120deg,#FFFFFF 0%,#F7F8FF 65%,#F2FBF9 100%); box-shadow: 0 8px 22px rgba(30,41,59,.045); }
+        .owner-reports-heading-copy { min-width: 220px; flex: 1; }
+        .owner-reports-heading-copy > span { color: #635BDB; font-size: 9px; font-weight: 900; letter-spacing: .12em; }
+        .owner-reports-heading-copy h2 { margin: 5px 0 4px; color: #202641; font-size: 21px; line-height: 1.2; letter-spacing: -.025em; }
+        .owner-reports-heading-copy p { margin: 0; color: #68758E; font-size: 12px; line-height: 1.5; }
+        .owner-reports-controls { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+        .owner-reports-controls label { display: grid; gap: 5px; color: #68758E; font-size: 9px; font-weight: 800; }
+        .owner-reports-controls select,.owner-reports-controls input { height: 38px; min-width: 142px; padding: 0 11px; border: 1px solid #D7DEEB; border-radius: 10px; color: #26324B; background: #FFF; font: inherit; font-size: 11px; }
+        .owner-reports-controls input { min-width: 132px; }
+        .owner-reports-sync { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 11px; border: 1px solid #BCE8D8; border-radius: 10px; color: #08785D; background: #F0FBF6; font-size: 10px; font-weight: 800; white-space: nowrap; }
+        .owner-reports-sync i { width: 7px; height: 7px; border-radius: 50%; background: #12A47A; box-shadow: 0 0 0 3px #D4F3E5; }
+        .owner-reports-page .owner-report-kpis .owner-kpi { min-width: 0; padding: 15px 16px !important; border-radius: 15px !important; background: #FFF !important; box-shadow: 0 6px 18px rgba(31,42,82,.045) !important; transition: transform .18s ease, box-shadow .18s ease; }
+        .owner-reports-page .owner-report-kpis .owner-kpi:hover { transform: translateY(-2px); box-shadow: 0 11px 24px rgba(31,42,82,.085) !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi > div:first-child { letter-spacing: .065em !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi { border: 1px solid #E1E7F0 !important; border-top: 3px solid #35477B !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi > div:first-child { color: #60708C !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi > div:nth-child(2) { color: #27365F !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi > div:nth-child(3) { color: #64748B !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi:nth-child(3) > div:nth-child(2), .owner-reports-page .owner-report-kpis .owner-kpi:nth-child(5) > div:nth-child(2), .owner-reports-page .owner-report-kpis .owner-kpi:nth-child(8) > div:nth-child(2) { color: #08785D !important; }
+        .owner-reports-page .owner-report-kpis .owner-kpi:nth-child(4) > div:nth-child(2) { color: #B42336 !important; }
+        .owner-reports-page .owner-report-chart-grid { align-items: stretch; }
+        .owner-reports-page .owner-chart { min-width: 0; border: 1px solid #E1E7F0 !important; border-top: 3px solid #35477B !important; border-radius: 16px !important; background: #FFF !important; box-shadow: 0 7px 20px rgba(31,42,82,.045) !important; }
+        .owner-reports-page .owner-chart h3 { color: #202B49 !important; }
+        .owner-reports-page .owner-chart .owner-report-empty { border-color: #DFE5EF !important; background: #F8FAFD !important; }
+        .owner-reports-page .owner-chart .owner-report-empty strong { color: #34415F !important; }
+        .owner-reports-page .owner-chart .owner-report-empty::before { background: #7080A2; box-shadow: 0 0 0 5px rgba(112,128,162,.1); animation: none; }
+        .owner-reports-page .owner-chart > div[aria-label="Monthly revenue chart data"] > div { border-color: #E2E7F0 !important; }
+        .owner-reports-page .owner-chart > div[aria-label="Monthly revenue chart data"] > div > div:not(:first-child) { color: #35477B !important; }
+        .owner-reports-page .owner-chart > div[aria-label="Monthly revenue chart data"] > div > div:last-child { color: #08785D !important; }
+        .owner-reports-page .owner-chart .owner-report-pipeline-total { background: #EEF2F8 !important; color: #35477B !important; }
+        .owner-reports-page .owner-report-more { box-shadow: 0 7px 20px rgba(31,42,82,.04); }
+        .owner-reports-page .owner-report-more > summary { list-style: none; }
+        .owner-reports-page .owner-report-more > summary::-webkit-details-marker { display: none; }
+        .owner-reports-page .owner-report-more > summary::after { content: '+'; float: right; color: #5146B5; font-size: 18px; line-height: 14px; }
+        .owner-reports-page .owner-report-more[open] > summary::after { content: '−'; }
         .owner-dashboard .owner-report-empty { position: relative; overflow: hidden; animation: reportEmptyIn .45s ease-out both; }
         .owner-dashboard .owner-report-empty::before { content: ''; width: 8px; height: 8px; margin-bottom: 7px; border-radius: 50%; background: linear-gradient(135deg,#6366F1,#A78BFA); box-shadow: 0 0 0 5px rgba(99,102,241,.09); animation: reportEmptyPulse 1.8s ease-in-out infinite; }
         @keyframes reportEmptyIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
@@ -1524,6 +1599,15 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
         @media (prefers-reduced-motion: reduce) { .owner-dashboard *, .owner-dashboard *::before, .owner-dashboard *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
         @media (max-width: 1050px) { .owner-dashboard .owner-report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .owner-dashboard .owner-report-kpis .owner-kpi > div:nth-child(2) { font-size: clamp(16px, 4vw, 21px) !important; overflow-wrap: anywhere; } }
         @media (max-width: 760px) {
+          .owner-reports-heading { align-items: stretch; padding: 16px; }
+          .owner-reports-heading-copy h2 { font-size: 18px; }
+          .owner-reports-controls { width: 100%; align-items: stretch; }
+          .owner-reports-controls label { flex: 1 1 140px; }
+          .owner-reports-controls select,.owner-reports-controls input { width: 100%; min-width: 0; }
+          .owner-reports-sync { flex: 1 1 100%; justify-content: center; }
+          .owner-reports-page .owner-report-kpis .owner-kpi { padding: 13px !important; }
+          .owner-reports-page .owner-report-kpis .owner-kpi > div:nth-child(2) { font-size: clamp(15px, 4vw, 20px) !important; }
+          .owner-reports-page .owner-report-chart-grid { grid-template-columns: minmax(0,1fr) !important; }
           .owner-dashboard .owner-report-kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important; }
           .owner-dashboard .owner-report-chart-grid { grid-template-columns: minmax(0, 1fr) !important; }
           .owner-dashboard { height: auto !important; min-height: 100vh; overflow: visible !important; flex-direction: column; }
@@ -1627,7 +1711,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
           {activeItem === 'owner-settings' && <OwnerSettingsPanel apiBaseUrl={apiBaseUrl} token={token} owner={owner} tenant={tenant} onSaved={() => void fetchDashboard(true)} />}
 
           {activeItem === 'company-overview' && (
-            <div style={{ display: 'grid', gap: 20 }}>
+            <div className="owner-business-overview" style={{ display: 'grid', gap: 20 }}>
               <section style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 18, padding: '24px 28px', borderRadius: 20, color: '#FFF', background: 'radial-gradient(circle at 88% 10%,#8179FF88,transparent 30%),linear-gradient(115deg,#171642,#34319A 62%,#4F46E5)', boxShadow: '0 16px 34px #29256A30' }}>
                 <div><div style={{ color: '#C7D2FE', fontSize: 11, fontWeight: 850, letterSpacing: '.12em' }}>BUSINESS OVERVIEW</div><h2 style={{ margin: '7px 0 5px', fontSize: 27, fontWeight: 900 }}>Welcome back, {owner.name || 'Business Owner'}</h2><p style={{ margin: 0, color: '#E0E7FF', fontSize: 13 }}>{tenant.name || 'Your company'} <span style={{ opacity: .6 }}>Â·</span> {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><select aria-label="Dashboard date filter" value={dashboardDateFilter} onChange={(event) => setDashboardDateFilter(event.target.value)} style={{ padding: '10px 12px', border: '1px solid #FFFFFF44', borderRadius: 10, color: '#24214F', background: '#FFF', fontSize: 13, fontWeight: 800 }}>{['Today', 'This Week', 'This Month', 'This Year', 'Custom Range'].map((range) => <option key={range}>{range}</option>)}</select>{dashboardDateFilter === 'Custom Range' && <><input aria-label="From date" type="date" value={customDateFrom} onChange={(event) => setCustomDateFrom(event.target.value)} style={{ padding: '9px', borderRadius: 9, border: '1px solid #FFFFFF44' }} /><input aria-label="To date" type="date" value={customDateTo} onChange={(event) => setCustomDateTo(event.target.value)} style={{ padding: '9px', borderRadius: 9, border: '1px solid #FFFFFF44' }} /></>}</div>
@@ -1639,12 +1723,56 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
                   { label: 'TOTAL TEAM MEMBERS', value: staff.length, detail: `${activeStaff.length} active Â· ${inactiveStaff.length} inactive`, change: null, color: '#0891B2', soft: '#ECFEFF', icon: <Shield size={19} /> },
                   { label: 'ACTIVE LEADS', value: activeLeads.length, detail: 'Excludes won and lost enquiries', change: null, color: '#7C3AED', soft: '#F5F3FF', icon: <TrendingUp size={19} /> },
                   { label: 'WON PROJECTS', value: dashboardLeads.filter((lead: any) => lead.lifecycleStage === 'Won').length, detail: `${dashboardLeads.filter((lead: any) => lead.lifecycleStage === 'Won' && inDashboardPeriod(lead.updatedAt || lead.createdAt)).length} won in ${dashboardDateFilter.toLowerCase()}`, change: percentageChange(dashboardLeads.filter((lead: any) => lead.lifecycleStage === 'Won' && inDashboardPeriod(lead.updatedAt || lead.createdAt)).length, previousWon), color: '#059669', soft: '#ECFDF5', icon: <CheckCircle2 size={19} /> },
-                ].map((card) => <article key={card.label} className="owner-kpi" style={{ minHeight: 120, boxSizing: 'border-box', padding: '18px 19px', border: '1px solid #E2E8F0', borderTop: `3px solid ${card.color}`, borderRadius: 16, background: 'linear-gradient(145deg,#FFF,#FCFCFF)', boxShadow: '0 8px 22px #1E293B0A' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ color: '#64748B', fontSize: 10, fontWeight: 900, letterSpacing: '.07em' }}>{card.label}</span><span style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 11, color: card.color, background: card.soft }}>{card.icon}</span></div><div style={{ display: 'flex', alignItems: 'baseline', gap: 9, marginTop: 7 }}><strong style={{ color: '#1E1B4B', fontSize: 30, lineHeight: 1.1 }}>{card.value.toLocaleString('en-IN')}</strong>{card.change !== null && <span style={{ color: card.change >= 0 ? '#059669' : '#E11D48', fontSize: 11, fontWeight: 850 }}>{card.change >= 0 ? '?' : '?'} {Math.abs(card.change)}%</span>}</div><div style={{ marginTop: 5, color: '#64748B', fontSize: 12 }}>{card.detail}</div></article>)}
+                  { label: 'ACTIVE PIPELINE', value: `INR ${activePipelineValue.toLocaleString('en-IN')}`, detail: `${openDeals.length} open deals across the company`, change: null, color: '#35477B', soft: '#EEF2F8', icon: <TrendingUp size={19} /> },
+                  { label: 'REVENUE COLLECTED', value: `INR ${periodCollected.toLocaleString('en-IN')}`, detail: `${periodPayments.filter((payment: any) => ['Verified', 'Completed', 'Paid'].includes(payment.status)).length} verified payments in ${dashboardDateFilter.toLowerCase()}`, change: null, color: '#13866B', soft: '#EAF7F2', icon: <CheckCircle2 size={19} /> },
+                ].map((card) => <article key={card.label} className="owner-kpi" style={{ minHeight: 120, boxSizing: 'border-box', padding: '18px 19px', border: '1px solid #E2E8F0', borderTop: `3px solid ${card.color}`, borderRadius: 16, background: 'linear-gradient(145deg,#FFF,#FCFCFF)', boxShadow: '0 8px 22px #1E293B0A' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ color: '#64748B', fontSize: 10, fontWeight: 900, letterSpacing: '.07em' }}>{card.label}</span><span style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 11, color: card.color, background: card.soft }}>{card.icon}</span></div><div style={{ display: 'flex', alignItems: 'baseline', gap: 9, marginTop: 7 }}><strong style={{ color: '#1E1B4B', fontSize: 30, lineHeight: 1.1 }}>{card.value.toLocaleString('en-IN')}</strong>{card.change !== null && <span style={{ color: card.change >= 0 ? '#059669' : '#E11D48', fontSize: 11, fontWeight: 850 }}>{card.change >= 0 ? '+' : '-'}{Math.abs(card.change)}%</span>}</div><div style={{ marginTop: 5, color: '#64748B', fontSize: 12 }}>{card.detail}</div></article>)}
               </section>
 
               <section className="owner-overview-pair">
                 <article style={{ padding: 20, border: '1px solid #E0E7FF', borderRadius: 17, background: 'linear-gradient(145deg,#FFF,#F8F7FF)' }}><div><h3 style={{ margin: 0, color: '#24214F', fontSize: 16 }}>Enquiry overview</h3><p style={{ margin: '4px 0 0', color: '#64748B', fontSize: 12 }}>{dashboardPeriodCount} unique enquiries Â· {dashboardDateFilter.toLowerCase()}</p></div><div style={{ display: 'grid', gridTemplateColumns: '145px minmax(0,1fr)', alignItems: 'center', gap: 16, marginTop: 16 }}><div role="img" aria-label="Enquiries by current status" style={{ display: 'grid', placeItems: 'center', width: 136, height: 136, borderRadius: '50%', background: `conic-gradient(${enquiryStatus.map((item, index) => { const prior = enquiryStatus.slice(0, index).reduce((sum, row) => sum + row.count, 0); const from = dashboardPeriodCount ? prior / dashboardPeriodCount * 100 : 0; const to = dashboardPeriodCount ? (prior + item.count) / dashboardPeriodCount * 100 : 0; return `${item.color} ${from}% ${to}%`; }).join(', ')})` }}><div style={{ display: 'grid', placeContent: 'center', width: 88, height: 88, borderRadius: '50%', background: '#FFF', textAlign: 'center' }}><strong style={{ color: '#1E1B4B', fontSize: 24 }}>{dashboardPeriodCount}</strong><span style={{ color: '#64748B', fontSize: 9, fontWeight: 900 }}>ENQUIRIES</span></div></div><div style={{ display: 'grid', gap: 9 }}>{enquiryStatus.map((item) => <div key={item.label}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: '#475569', fontSize: 11, fontWeight: 750 }}><span><i style={{ display: 'inline-block', width: 7, height: 7, marginRight: 6, borderRadius: '50%', background: item.color }} />{item.label}</span><span>{item.count} <small style={{ color: '#94A3B8' }}>{dashboardPeriodCount ? Math.round(item.count / dashboardPeriodCount * 100) : 0}%</small></span></div><div style={{ height: 5, marginTop: 4, borderRadius: 99, background: '#E9EAF3' }}><div style={{ width: `${dashboardPeriodCount ? item.count / dashboardPeriodCount * 100 : 0}%`, height: '100%', borderRadius: 99, background: item.color }} /></div></div>)}</div></div></article>
                 <article style={{ padding: 20, border: '1px solid #DCE4F3', borderRadius: 17, background: 'linear-gradient(145deg,#FFF,#F7FAFF)' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 10 }}><div><h3 style={{ margin: 0, color: '#24214F', fontSize: 16 }}>Enquiry trend</h3><p style={{ margin: '4px 0 0', color: '#64748B', fontSize: 12 }}>Received enquiries Â· {dashboardDateFilter.toLowerCase()}</p></div><span style={{ padding: '5px 9px', borderRadius: 99, color: '#4338CA', background: '#EEF2FF', fontSize: 10, fontWeight: 850 }}>+{percentageChange(dashboardPeriodCount, previousEnquiries)}% vs previous</span></div>{enquiryTrend.some((bucket) => bucket.count > 0) ? <div style={{ marginTop: 15 }}><svg viewBox="0 0 620 220" role="img" aria-label="Enquiry count trend" style={{ width: '100%', height: 190, overflow: 'visible' }}>{[35, 80, 125, 170].map((y) => <line key={y} x1="34" y1={y} x2="600" y2={y} stroke="#E8EAF4" strokeDasharray="4 5" />)}{(() => { const max = Math.max(1, ...enquiryTrend.map((point) => point.count)); const coords = enquiryTrend.map((point, index) => `${40 + index * (540 / Math.max(1, enquiryTrend.length - 1))},${172 - point.count / max * 128}`); return <><polyline points={coords.join(' ')} fill="none" stroke="#635BDB" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />{enquiryTrend.map((point, index) => { const x = 40 + index * (540 / Math.max(1, enquiryTrend.length - 1)); const y = 172 - point.count / max * 128; return <g key={`${point.label}-${index}`}><circle cx={x} cy={y} r="5" fill="#FFF" stroke="#635BDB" strokeWidth="3"><title>{`${point.label}: ${point.count} enquiries`}</title></circle><text x={x} y="202" fill="#64748B" fontSize="10" textAnchor="middle">{point.label}</text></g>; })}</>; })()}</svg><div style={{ color: '#64748B', fontSize: 11 }}>Selected period: <strong style={{ color: '#3730A3' }}>{dashboardPeriodCount} enquiries</strong> Â· previous period: {previousEnquiries}</div></div> : <div style={{ display: 'grid', placeItems: 'center', minHeight: 160, marginTop: 12, border: '1px dashed #C7D2FE', borderRadius: 13, color: '#64748B', fontSize: 12 }}>Enquiry trend will appear when new enquiries arrive.</div>}</article>
+              </section>
+
+              <section className="owner-overview-pair owner-overview-finance" aria-label="Company pipeline and revenue charts">
+                <article style={{ minWidth: 0, padding: 20, border: '1px solid #DCE4F3', borderRadius: 17, background: 'linear-gradient(145deg,#FFF,#F7FAFF)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                    <div><h3 style={{ margin: 0, color: '#24214F', fontSize: 16 }}>Active sales pipeline</h3><p style={{ margin: '4px 0 0', color: '#64748B', fontSize: 12 }}>Open deal value by stage across your company</p></div>
+                    <strong style={{ color: '#35477B', fontSize: 16 }}>INR {activePipelineValue.toLocaleString('en-IN')}</strong>
+                  </div>
+                  {pipelineStages.length ? <div role="img" aria-label={`Active pipeline of INR ${activePipelineValue.toLocaleString('en-IN')} across ${openDeals.length} open deals`} style={{ display: 'grid', gap: 14, marginTop: 20 }}>
+                    {pipelineStages.map((item, index) => {
+                      const color = ['#35477B', '#13866B', '#60749A', '#75A99A'][index % 4];
+                      return <div key={item.stage}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 6, color: '#475569', fontSize: 12 }}><span style={{ fontWeight: 800 }}>{item.stage} <small style={{ color: '#7D8AA1', fontWeight: 600 }}>({item.count} {item.count === 1 ? 'deal' : 'deals'})</small></span><strong style={{ flexShrink: 0, color }}>{`INR ${item.value.toLocaleString('en-IN')}`}</strong></div>
+                        <div style={{ height: 10, overflow: 'hidden', borderRadius: 99, background: '#E8EDF4' }}><div style={{ width: `${item.value > 0 ? Math.max(3, item.value / maxPipelineStageValue * 100) : 0}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg,${color},${color}CC)`, transition: 'width .45s ease' }} /></div>
+                      </div>;
+                    })}
+                  </div> : <div className="owner-empty owner-report-empty" style={{ minHeight: 150, marginTop: 14, padding: 18 }}><strong style={{ color: '#35477B', fontSize: 13 }}>No open deals in the pipeline</strong><span style={{ marginTop: 5, color: '#64748B', fontSize: 12 }}>Pipeline value will appear when your team records active deals.</span></div>}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 18, paddingTop: 12, borderTop: '1px solid #E8EDF4', color: '#64748B', fontSize: 11 }}><span>{openDeals.length} open deals</span><span>Won value this period: <strong style={{ color: '#13866B' }}>INR {periodWonRevenue.toLocaleString('en-IN')}</strong></span></div>
+                </article>
+
+                <article style={{ minWidth: 0, padding: 20, border: '1px solid #DCE4F3', borderRadius: 17, background: 'linear-gradient(145deg,#FFF,#F7FAFF)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                    <div><h3 style={{ margin: 0, color: '#24214F', fontSize: 16 }}>Revenue trend</h3><p style={{ margin: '4px 0 0', color: '#64748B', fontSize: 12 }}>Invoiced and collected revenue over the last 6 months</p></div>
+                    <strong style={{ color: '#13866B', fontSize: 13 }}>Collected: INR {periodCollected.toLocaleString('en-IN')}</strong>
+                  </div>
+                  {trendMonths.some((month) => month.invoiced > 0 || month.collected > 0) ? <>
+                    <svg viewBox="0 0 620 220" role="img" aria-label="Monthly invoiced and collected revenue" style={{ display: 'block', width: '100%', height: 'clamp(170px, 19vw, 220px)', marginTop: 14, overflow: 'visible' }}>
+                      {[35, 80, 125, 170].map((y) => <line key={y} x1="34" y1={y} x2="600" y2={y} stroke="#E6EAF2" strokeDasharray="4 5" />)}
+                      {(['invoiced', 'collected'] as const).map((series) => {
+                        const points = trendMonths.map((month, index) => `${40 + index * (540 / Math.max(1, trendMonths.length - 1))},${172 - month[series] / trendMax * 128}`);
+                        const color = series === 'invoiced' ? '#35477B' : '#13866B';
+                        return <g key={series}>
+                          <polyline points={points.join(' ')} fill="none" stroke={color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                          {trendMonths.map((month, index) => { const x = 40 + index * (540 / Math.max(1, trendMonths.length - 1)); const y = 172 - month[series] / trendMax * 128; return <circle key={`${series}-${month.label}`} cx={x} cy={y} r="4.5" fill="#FFF" stroke={color} strokeWidth="2.5"><title>{`${month.label}: ${series} INR ${month[series].toLocaleString('en-IN')}`}</title></circle>; })}
+                        </g>;
+                      })}
+                      {trendMonths.map((month, index) => <text key={month.label} x={40 + index * (540 / Math.max(1, trendMonths.length - 1))} y="202" fill="#64748B" fontSize="10" textAnchor="middle">{month.label}</text>)}
+                    </svg>
+                    <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 4, color: '#64748B', fontSize: 11 }}><span><i style={{ display: 'inline-block', width: 8, height: 8, marginRight: 6, borderRadius: '50%', background: '#35477B' }} />Invoiced</span><span><i style={{ display: 'inline-block', width: 8, height: 8, marginRight: 6, borderRadius: '50%', background: '#13866B' }} />Collected</span><span style={{ marginLeft: 'auto' }}>This period invoiced: <strong style={{ color: '#35477B' }}>INR {periodInvoiced.toLocaleString('en-IN')}</strong></span>
+                    </div>
+                  </> : <div className="owner-empty owner-report-empty" style={{ minHeight: 150, marginTop: 14, padding: 18 }}><strong style={{ color: '#13866B', fontSize: 13 }}>No revenue records yet</strong><span style={{ marginTop: 5, color: '#64748B', fontSize: 12 }}>Revenue trends will appear when invoices or verified payments are recorded.</span></div>}
+                </article>
               </section>
 
               <section className="owner-overview-lower">
@@ -1907,7 +2035,24 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
           )}
 
           {activeItem === 'reports-bi' && (
-            <>
+            <div className="owner-reports-page">
+              <section className="owner-reports-heading" aria-label="Reports and analytics controls">
+                <div className="owner-reports-heading-copy">
+                  <span>COMPANY PERFORMANCE</span>
+                  <h2>Reports &amp; Analytics</h2>
+                  <p>Track sales, revenue, team performance, and customer activity for your organization.</p>
+                </div>
+                <div className="owner-reports-controls">
+                  <label>Reporting period<select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)}>
+                    {['Today', 'This Week', 'This Month', 'Last 7 Days', 'Last 30 Days', 'This Quarter', 'This Year', 'Custom Range'].map((period) => <option key={period} value={period}>{period}</option>)}
+                  </select></label>
+                  {dateFilter === 'Custom Range' && <>
+                    <label>From<input type="date" value={reportDateFrom} onChange={(event) => setReportDateFrom(event.target.value)} /></label>
+                    <label>To<input type="date" value={reportDateTo} min={reportDateFrom || undefined} onChange={(event) => setReportDateTo(event.target.value)} /></label>
+                  </>}
+                  <span className="owner-reports-sync"><i />Database synced{lastSyncedAt ? ` · ${lastSyncedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>
+                </div>
+              </section>
               <div className="owner-report-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
                 {[
                   { label: 'TOTAL LEADS', value: periodLeads.length, detail: `${dateFilter} received enquiries`, color: '#D97706', bg: '#FFFBEB' },
@@ -1989,7 +2134,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
                 </div>
               </section>
               </details>
-            </>
+            </div>
           )}
 
           {activeItem === 'ai-support' && (

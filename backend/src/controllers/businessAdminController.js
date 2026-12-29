@@ -24,20 +24,52 @@ async function getOrCreateConfig(tenantId) {
 exports.getAdminDashboard = async (req, res) => {
   try {
     const tenantId = req.tenantId;
-    const [tenant, users, customers, leads, deals, quotes, followUps, tasks, calls, tickets, conversations, initialNotifications, config] = await Promise.all([
+    const adminId = String(req.user._id);
+    const [tenant, tenantUsers, config] = await Promise.all([
       Tenant.findById(tenantId).select('name slug logo').lean(),
       User.find({ tenantId }).select('-password').sort({ createdAt: -1 }).lean(),
-      Customer.find({ tenantId }).populate('assignedEmployee', 'name employeeId role reportingManagerName department').sort({ createdAt: -1 }).lean(),
-      SalesLead.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      SalesDeal.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      SalesQuotation.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      SalesFollowUp.find({ tenantId }).populate('employee', 'name employeeId role reportingManagerName department').populate('lead', 'leadId customerName companyName lifecycleStage').sort({ followUpDate: -1 }).lean(),
-      Task.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('createdBy', 'name employeeId').populate('customer', 'name companyName').sort({ dueDate: -1 }).lean(),
-      SalesCallLog.find({ tenantId }).lean(),
-      SupportTicket.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
-      SalesConversation.find({ tenantId }).populate('employee', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').populate('lead', 'leadId customerName companyName').sort({ lastMessageAt: -1 }).lean(),
-      EmployeeNotification.find({ tenantId, employee: req.user._id }).sort({ createdAt: -1 }).lean(),
       getOrCreateConfig(tenantId),
+    ]);
+
+    // Build the admin's reporting tree from stable user IDs. Tenant-wide data
+    // must not leak between admins who happen to share a display name.
+    const idOf = (value) => String(value?._id || value || '');
+    const managerIds = tenantUsers
+      .filter((u) => ['Sales Manager', 'Manager'].includes(u.role) && idOf(u.reportingAdminId) === adminId)
+      .map((u) => idOf(u._id));
+    const managerIdSet = new Set(managerIds);
+    const users = tenantUsers.filter((u) => {
+      const userId = idOf(u._id);
+      if (userId === adminId) return true;
+      if (idOf(u.reportingAdminId) === adminId) return true;
+      return managerIdSet.has(idOf(u.reportingManagerId));
+    });
+    const userIds = [...new Set([adminId, ...users.map((u) => idOf(u._id))])];
+    const leads = await SalesLead.find({ tenantId, $or: [
+        { assignedAdminId: req.user._id },
+        { assignedManagerId: { $in: managerIds } },
+        { assignedTo: { $in: userIds } },
+      ] }).sort({ createdAt: -1 }).lean();
+    const leadIds = leads.map((lead) => lead._id);
+    const leadCustomerIds = [...new Set(leads.map((lead) => idOf(lead.customer)).filter(Boolean))];
+    const [deals, customers, quotes, followUps, tasks, calls, tickets, conversations, initialNotifications] = await Promise.all([
+      SalesDeal.find({ tenantId, owner: { $in: userIds } })
+        .populate('owner', 'name employeeId role reportingManagerId reportingAdminId')
+        .populate({ path: 'customer', select: 'name companyName customerId email mobile assignedEmployee', populate: { path: 'assignedEmployee', select: 'name employeeId reportingManagerId reportingAdminId' } })
+        .sort({ updatedAt: -1 }).lean(),
+      Customer.find({ tenantId, $or: [
+        { assignedEmployee: { $in: userIds } }, { createdBy: { $in: userIds } },
+        ...(leadCustomerIds.length ? [{ _id: { $in: leadCustomerIds } }] : []),
+      ] })
+        .populate('assignedEmployee', 'name employeeId role reportingManagerId reportingAdminId')
+        .sort({ createdAt: -1 }).lean(),
+      SalesQuotation.find({ tenantId, $or: [{ createdBy: { $in: userIds } }, ...(leadIds.length ? [{ salesLead: { $in: leadIds } }] : [])] }).sort({ createdAt: -1 }).lean(),
+      SalesFollowUp.find({ tenantId, employee: { $in: userIds } }).populate('employee', 'name employeeId role reportingManagerId reportingAdminId').populate('lead', 'leadId customerName companyName lifecycleStage').sort({ followUpDate: -1 }).lean(),
+      Task.find({ tenantId, $or: [{ assignedTo: { $in: userIds } }, { createdBy: { $in: userIds } }, ...(leadCustomerIds.length ? [{ customer: { $in: leadCustomerIds } }] : [])] }).populate('assignedTo', 'name employeeId role reportingManagerId reportingAdminId').populate('createdBy', 'name employeeId').populate('customer', 'name companyName').sort({ dueDate: -1 }).lean(),
+      SalesCallLog.find({ tenantId, employee: { $in: userIds } }).populate('employee', 'name employeeId').sort({ calledAt: -1 }).lean(),
+      SupportTicket.find({ tenantId, $or: [{ assignedTo: { $in: userIds } }, { raisedBy: { $in: userIds } }, ...(leadCustomerIds.length ? [{ customer: { $in: leadCustomerIds } }] : [])] }).populate('assignedTo', 'name employeeId role reportingManagerId reportingAdminId').populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
+      SalesConversation.find({ tenantId, $or: [{ employee: { $in: userIds } }, ...(leadIds.length ? [{ lead: { $in: leadIds } }] : []), ...(leadCustomerIds.length ? [{ customer: { $in: leadCustomerIds } }] : [])] }).populate('employee', 'name employeeId role reportingManagerId reportingAdminId').populate('customer', 'name companyName customerId email mobile').populate('lead', 'leadId customerName companyName').sort({ lastMessageAt: -1 }).lean(),
+      EmployeeNotification.find({ tenantId, employee: req.user._id }).sort({ createdAt: -1 }).lean(),
     ]);
 
     const notifications = initialNotifications;
@@ -45,8 +77,8 @@ exports.getAdminDashboard = async (req, res) => {
     const activeUsers = users.filter((u) => u.isActive !== false && u.accountStatus !== 'Suspended').length;
     const salesExecs = users.filter((u) => ['Sales Executive', 'Sales Employee'].includes(u.role));
     const salesManagers = users.filter((u) => u.role === 'Sales Manager');
-    const wonDeals = deals.filter((d) => d.stage === 'Closed Won');
-    const totalPipelineValue = deals.reduce((s, d) => s + Number(d.dealValue || 0), 0);
+    const wonDeals = deals.filter((d) => d.stage === 'Won');
+    const totalPipelineValue = deals.filter((d) => !['Won', 'Lost'].includes(d.stage)).reduce((s, d) => s + Number(d.dealValue || 0), 0);
     const totalWonRevenue = wonDeals.reduce((s, d) => s + Number(d.dealValue || 0), 0);
     const pendingApprovals = quotes.filter((q) => q.status === 'Pending Approval').length + users.filter((u) => u.accountStatus === 'Pending').length;
 
@@ -369,6 +401,20 @@ exports.createUserByAdmin = async (req, res) => {
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ success: false, message: 'Invalid role.' });
     }
+    let reportingManager = null;
+    if (role === 'Sales Executive' && reportingManagerId) {
+      reportingManager = await User.findOne({
+        _id: reportingManagerId,
+        tenantId,
+        role: 'Sales Manager',
+        reportingAdminId: req.user._id,
+        accountStatus: 'Approved',
+        isActive: { $ne: false },
+      }).select('_id name').lean();
+      if (!reportingManager) {
+        return res.status(400).json({ success: false, message: 'Select an active Sales Manager from your own team.' });
+      }
+    }
     const existing = await User.findOne({ tenantId, email: String(email).toLowerCase().trim() }).select('_id').lean();
     if (existing) {
       return res.status(400).json({ success: false, message: 'User with this email already exists.' });
@@ -384,8 +430,8 @@ exports.createUserByAdmin = async (req, res) => {
       employeeId: empCode,
       designation: designation || role,
       department: department || 'Enterprise Sales',
-      reportingManagerId: reportingManagerId || undefined,
-      reportingManagerName: reportingManagerName || undefined,
+      reportingManagerId: reportingManager?._id || undefined,
+      reportingManagerName: reportingManager?.name || (role === 'Sales Manager' ? undefined : reportingManagerName || undefined),
       reportingAdminId: req.user._id,
       monthlySalesTarget: Number(monthlySalesTarget) || 500000,
       accountStatus: 'Approved',
@@ -492,13 +538,23 @@ exports.updateUserStatusByAdmin = async (req, res) => {
     const tenantId = req.tenantId;
     const { userId } = req.params;
     const { isActive, accountStatus, name, email, mobile, role, department, designation, reportingManagerName, monthlySalesTarget, permissions } = req.body;
+    const targetUser = await User.findOne({ _id: userId, tenantId }).select('role');
+    if (!targetUser) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (['owner', 'business owner'].includes(String(targetUser.role || '').trim().toLowerCase())) {
+      return res.status(403).json({ success: false, message: 'Business Admins cannot modify the owner account.' });
+    }
     const update = {};
     if (typeof isActive === 'boolean') update.isActive = isActive;
     if (accountStatus) update.accountStatus = accountStatus;
     if (name) update.name = name;
     if (email) update.email = String(email).toLowerCase().trim();
     if (mobile !== undefined) update.mobile = mobile;
-    if (role) update.role = role;
+    if (role) {
+      if (['owner', 'business owner'].includes(String(role).trim().toLowerCase())) {
+        return res.status(403).json({ success: false, message: 'Business Admins cannot assign the owner role.' });
+      }
+      update.role = role;
+    }
     if (department !== undefined) update.department = department;
     if (designation !== undefined) update.designation = designation;
     if (reportingManagerName !== undefined) update.reportingManagerName = reportingManagerName;
@@ -611,8 +667,10 @@ exports.updateAdminConfig = async (req, res) => {
   try {
     const tenantId = req.tenantId;
     const { companyProfile, slaRules, dashboardAccess } = req.body;
+    if (companyProfile !== undefined) {
+      return res.status(403).json({ success: false, message: 'Business Admins cannot modify company records.' });
+    }
     const cfg = await getOrCreateConfig(tenantId);
-    if (companyProfile) cfg.companyProfile = { ...cfg.companyProfile, ...companyProfile };
     if (slaRules) cfg.slaRules = { ...cfg.slaRules, ...slaRules };
     if (dashboardAccess) cfg.dashboardAccess = { ...cfg.dashboardAccess, ...dashboardAccess };
     cfg.auditLogs.push({ actorName: req.user.name, action: 'Settings Updated', target: 'Organization Config', details: 'Updated SLA / Access / Profile' });
@@ -701,6 +759,11 @@ exports.deleteUserByAdmin = async (req, res) => {
   try {
     const tenantId = req.tenantId;
     const { userId } = req.params;
+    const targetUser = await User.findOne({ _id: userId, tenantId }).select('role');
+    if (!targetUser) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (['owner', 'business owner'].includes(String(targetUser.role || '').trim().toLowerCase())) {
+      return res.status(403).json({ success: false, message: 'Business Admins cannot delete the owner account.' });
+    }
     const deleted = await User.findOneAndDelete({ _id: userId, tenantId });
     if (!deleted) return res.status(404).json({ success: false, message: 'User not found.' });
     await BusinessAdminConfig.updateOne(

@@ -31,7 +31,7 @@ exports.getManagerDashboard = async (req, res) => {
           { _id: req.user._id },
           {
             role: { $in: ['Sales Executive', 'Sales Employee'] },
-            $or: [{ reportingManagerId: req.user._id }, { reportingManagerName: req.user.name }],
+            reportingManagerId: req.user._id,
           },
         ],
         accountStatus: { $nin: ['Pending', 'Rejected'] },
@@ -56,7 +56,7 @@ exports.getManagerDashboard = async (req, res) => {
     ] = await Promise.all([
       SalesLead.find({
         tenantId,
-        $or: [{ assignedManagerId: req.user._id }, { assignedManagerName: req.user.name }, { assignedTo: { $in: teamIds } }],
+        $or: [{ assignedManagerId: req.user._id }, { assignedTo: { $in: teamIds } }],
       })
         .populate('assignedTo', 'name employeeId email availabilityStatus')
         .sort({ updatedAt: -1 })
@@ -64,11 +64,13 @@ exports.getManagerDashboard = async (req, res) => {
         .lean(),
       SalesDeal.find({ tenantId, owner: { $in: teamIds } })
         .populate('owner', 'name employeeId')
+        .populate({ path: 'customer', select: 'name companyName customerId email mobile assignedEmployee', populate: { path: 'assignedEmployee', select: 'name employeeId' } })
         .sort({ updatedAt: -1 })
         .limit(300)
         .lean(),
-      Customer.find({ tenantId, assignedEmployee: { $in: teamIds } })
+      Customer.find({ tenantId, $or: [{ assignedEmployee: { $in: teamIds } }, { createdBy: { $in: teamIds } }] })
         .populate('assignedEmployee', 'name employeeId')
+        .populate('createdBy', 'name employeeId')
         .sort({ updatedAt: -1 })
         .limit(300)
         .lean(),
@@ -219,18 +221,17 @@ exports.assignLeads = async (req, res) => {
 
     const emp = await User.findOne({ _id: employeeId, tenantId: req.tenantId, role: { $in: ['Sales Executive', 'Sales Employee'] }, isActive: { $ne: false }, accountStatus: 'Approved' }).select('name email reportingManagerId reportingManagerName').lean();
     if (!emp) return res.status(404).json({ success: false, message: 'Target employee not found in tenant.' });
-    const isOwnTeamMember = String(emp.reportingManagerId || '') === String(req.user._id) || emp.reportingManagerName === req.user.name;
+    const isOwnTeamMember = String(emp.reportingManagerId || '') === String(req.user._id);
     if (req.user.role === 'Sales Manager' && !isOwnTeamMember) return res.status(403).json({ success: false, message: 'You can assign leads only to your own team members.' });
     let leadScope = {};
     if (req.user.role === 'Sales Manager') {
       const teamEmployeeIds = await User.find({
         tenantId: req.tenantId,
         role: { $in: ['Sales Executive', 'Sales Employee'] },
-        $or: [{ reportingManagerId: req.user._id }, { reportingManagerName: req.user.name }],
+        reportingManagerId: req.user._id,
       }).distinct('_id');
       leadScope = { $or: [
         { assignedManagerId: req.user._id },
-        { assignedManagerName: req.user.name },
         { assignedTo: { $in: teamEmployeeIds } },
       ] };
     }
@@ -422,8 +423,18 @@ exports.setEmployeeTarget = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid employeeId and positive monthlySalesTarget required.' });
     }
 
+    const employeeFilter = {
+      _id: employeeId,
+      tenantId: req.tenantId,
+      role: { $in: ['Sales Executive', 'Sales Employee'] },
+    };
+    if (req.user.role === 'Sales Manager') {
+      employeeFilter.$or = [
+        { reportingManagerId: req.user._id },
+      ];
+    }
     const emp = await User.findOneAndUpdate(
-      { _id: employeeId, tenantId: req.tenantId },
+      employeeFilter,
       { $set: { monthlySalesTarget: Number(monthlySalesTarget) } },
       { new: true }
     ).select('name monthlySalesTarget');
