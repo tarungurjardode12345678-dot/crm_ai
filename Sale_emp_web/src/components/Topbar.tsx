@@ -46,23 +46,6 @@ export const Topbar: React.FC<TopbarProps> = ({
             <span style={{ fontSize: '17px', fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activeTitle}
             </span>
-            <span
-              className="sales-hide-xs"
-              style={{
-                backgroundColor: 'rgba(226, 190, 118, 0.2)',
-                border: '1px solid rgba(253, 230, 138, 0.5)',
-                color: '#FDE68A',
-                fontSize: '10.5px',
-                fontWeight: 800,
-                padding: '2px 9px',
-                borderRadius: '999px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <Sparkles size={10} /> {employee.employeeId}
-            </span>
           </div>
           <div className="sales-hide-xs" style={{ fontSize: '11px', color: 'rgba(245, 224, 238, 0.85)' }}>
             {employee.designation} • {employee.department}

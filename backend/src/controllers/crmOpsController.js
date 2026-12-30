@@ -1658,8 +1658,9 @@ exports.aiSupportChat = async (req, res) => {
     if (!apiKey) {
       return res.status(503).json({ success: false, message: 'AI Support is not configured on the server.' });
     }
-    const { message, ticketTitle, ticketId, enquiriesCount } = req.body;
-    if (!message || !String(message).trim()) {
+    const { message, ticketTitle, ticketId, enquiriesCount, history, context } = req.body || {};
+    const cleanMsg = String(message || '').trim();
+    if (!cleanMsg) {
       return res.status(400).json({ success: false, message: 'Message is required.' });
     }
     if (cleanMsg.length > 4000) {
@@ -1682,8 +1683,8 @@ exports.aiSupportChat = async (req, res) => {
         dbContext = 'Live DB Context -> Users: ' + uCount + ', Leads: ' + lCount + ', Deals: ' + dCount + ', Quotations: ' + qCount;
       } catch { }
     }
-    if (req.body?.context) {
-      dbContext += '\nPlatform context supplied by the dashboard: ' + String(req.body.context).slice(0, 6000);
+    if (context) {
+      dbContext += '\nPlatform context supplied by the dashboard: ' + String(context).slice(0, 6000);
     }
 
     const historyText = Array.isArray(history) && history.length
@@ -1692,12 +1693,12 @@ exports.aiSupportChat = async (req, res) => {
 
     const prompt = 'You are a helpful, accurate AI Assistant for an Enterprise CRM platform.\n'
       + 'Answer the exact question asked. Handle general knowledge, calculations, and CRM/platform questions. For general knowledge, answer from your knowledge; for CRM/platform facts and numbers, use only the supplied context and state clearly when it does not contain the answer. Never invent live database values. If the user asks a follow-up, use the conversation history. Reply in the same language as the latest user question, with a direct answer followed by brief explanation when useful.\n\n'
-      + 'Context: ' + dbContext + ' | Role/Module: ' + (ticketTitle || 'CRM Support') + ' | Ticket: ' + (ticketId || 'General') + historyText + '\n\n'
+      + 'Context: ' + dbContext + ' | User Role: ' + (req.user?.role || ticketTitle || 'CRM Support') + ' | Ticket: ' + (ticketId || 'General') + historyText + '\n\n'
       + 'User Question: ' + cleanMsg;
 
     const models = [...new Set([
-      process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-      process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash',
+      process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+      process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
     ])];
     const configuredTimeout = Number.parseInt(process.env.GEMINI_REQUEST_TIMEOUT_MS || '', 10);
     const requestTimeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
@@ -1713,8 +1714,9 @@ exports.aiSupportChat = async (req, res) => {
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
           signal: controller.signal,
         });
-      } catch {
-        return { ok: false, status: 503, json: async () => ({}) };
+      } catch (fetchErr) {
+        const isTimeout = fetchErr && fetchErr.name === 'AbortError';
+        return { ok: false, status: isTimeout ? 504 : 503, json: async () => ({ error: { message: isTimeout ? 'AI request timed out.' : (fetchErr?.message || 'AI network error.') } }) };
       } finally {
         clearTimeout(timer);
       }

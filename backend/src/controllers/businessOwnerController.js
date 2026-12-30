@@ -427,7 +427,9 @@ exports.getOwnerDashboard = async (req, res) => {
       Customer.find({ tenantId }).populate('assignedEmployee', 'name employeeId role reportingManagerName department').sort({ createdAt: -1 }).lean(),
       SalesLead.find({ tenantId }).sort({ createdAt: -1 }).lean(),
       SalesDeal.find({ tenantId }).sort({ createdAt: -1 }).lean(),
-      Quotation.find({ tenantId }).sort({ createdAt: -1 }).lean(),
+      Quotation.find({ tenantId })
+        .populate({ path: 'createdBy', select: 'name employeeId role reportingManagerId', populate: { path: 'reportingManagerId', select: 'name employeeId' } })
+        .sort({ createdAt: -1 }).lean(),
       Invoice.find({ tenantId }).populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
       Payment.find({ tenantId }).populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),
       SupportTicket.find({ tenantId }).populate('assignedTo', 'name employeeId role reportingManagerName department').populate('customer', 'name companyName customerId email mobile').sort({ createdAt: -1 }).lean(),

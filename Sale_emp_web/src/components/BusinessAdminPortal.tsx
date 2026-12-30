@@ -165,6 +165,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
     },
   });
   const [selectedLead, setSelectedLead] = useState<any>(null);
+  const [expandedDealId, setExpandedDealId] = useState<string | null>(null);
+  const [expandedAdminQuoteId, setExpandedAdminQuoteId] = useState<string | null>(null);
   const [admAiMsgs, setAdmAiMsgs] = useState<Array<{ id: string; role: 'user' | 'ai'; text: string; time: string }>>([
     { id: 'welcome', role: 'ai', text: 'Hello Business Admin! Main aapka Admin AI Support Assistant hoon. Aap mujhse company ke Managers, Sales Executives, Leads, Approvals, ya Departments ke baare mein pooch sakte hain.', time: 'Now' }
   ]);
@@ -926,7 +928,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               }}
             >
               <span>{banner.text}</span>
-              <button type="button" onClick={() => setBanner(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setBanner(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
           )}
           {/* 1A. DASHBOARD OVERVIEW */}
@@ -1017,7 +1019,6 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     { cat: 'org', label: 'SALES MANAGERS', value: kpis.salesManagers ?? users.filter((u: any) => u.role === 'Sales Manager').length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['users', 'all-users'] },
                     { cat: 'org', label: 'SALES EXECUTIVES', value: kpis.salesExecutives ?? users.filter((u: any) => u.role === 'Sales Executive').length, accent: '#312E81', bg: '#E0E7FF', nav: ['users', 'all-users'] },
                     { cat: 'org', label: 'TOTAL CUSTOMERS', value: kpis.totalCustomers ?? customers.length, accent: '#131831', bg: '#F1F5F9', },
-                    { cat: 'org', label: 'DEPARTMENTS', value: (config.departments || []).length, accent: '#4F46E5', bg: '#EEF2FF', nav: ['users', 'departments'] },
                     { cat: 'org', label: 'ACTIVE TEAMS', value: (config.teams || []).length, accent: '#312E81', bg: '#EEF2FF', nav: ['users', 'departments'] },
                     { cat: 'sales', label: 'TOTAL LEADS', value: kpis.totalLeads ?? leads.length, accent: '#EA580C', bg: '#FFF7ED', nav: ['sales-admin', 'lead-management'] },
                     { cat: 'sales', label: 'UNASSIGNED LEADS', value: kpis.unassignedLeads ?? leads.filter((l: any) => !l.assignedTo).length, accent: '#E11D48', bg: '#FFF1F2', nav: ['sales-admin', 'lead-management'] },
@@ -1135,7 +1136,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               Analysis & Graph
                             </span>
                             <span style={{ padding: '3px 10px', borderRadius: '99px', background: '#4F46E5', color: '#FFF', fontSize: '11.5px', fontWeight: 800 }}>
-                              {mgrExecs.length} Executives {isMgrOpen ? '▲' : '▼'}
+                              {mgrExecs.length} Executives {isMgrOpen ? 'â–²' : 'â–¼'}
                             </span>
                           </div>
                         </button>
@@ -1466,13 +1467,13 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             <div style={{ background: '#FFFFFF', borderRadius: 18, border: '1px solid #E0E7FF', overflow: 'hidden', boxShadow: '0 10px 30px rgba(15,118,110,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 160px)', minHeight: 520 }}>
               <div style={{ background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', padding: '16px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #FDE68A' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: 18 }}>✨</span>
+                  <span style={{ fontSize: 18 }}>âœ¨</span>
                   <div>
                     <div style={{ fontSize: 16, fontWeight: 900 }}>Admin AI Support Assistant</div>
-                    <div style={{ fontSize: 11.5, color: '#E0E7FF' }}>Real-time Gemini AI · Organization, Managers &amp; Leads</div>
+                    <div style={{ fontSize: 11.5, color: '#E0E7FF' }}>Real-time Gemini AI Â· Organization, Managers &amp; Leads</div>
                   </div>
                 </div>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 99, background: 'rgba(253,230,138,0.18)', color: '#FDE68A', border: '1px solid rgba(253,230,138,0.35)' }}>● Live AI</span>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 99, background: 'rgba(253,230,138,0.18)', color: '#FDE68A', border: '1px solid rgba(253,230,138,0.35)' }}>â— Live AI</span>
               </div>
               <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {admAiMsgs.map((m) => (
@@ -1483,12 +1484,12 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                     </div>
                   </div>
                 ))}
-                {admAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#312E81' }}>✨ AI Assistant is typing...</div>}
+                {admAiBusy && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#312E81' }}>âœ¨ AI Assistant is typing...</div>}
               </div>
               <form onSubmit={sendAdmAi} style={{ padding: 14, borderTop: '1px solid #E0E7FF', background: '#FFF', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <input value={admAiInput} onChange={(e) => setAdmAiInput(e.target.value)} placeholder="Ask AI anything about company, managers, leads..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
                 <button type="button" onClick={toggleAdmVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: admVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)', color: admVoiceActive ? '#FFF' : '#0F172A', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  {admVoiceActive ? '🛑 Listening...' : '🎤 Voice Call'}
+                  {admVoiceActive ? 'ðŸ›‘ Listening...' : 'ðŸŽ¤ Voice Call'}
                 </button>
                 <button type="submit" disabled={admAiBusy || !admAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   Send
@@ -1618,7 +1619,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-                {/* 1. Lead Performance Trend – Line Chart */}
+                {/* 1. Lead Performance Trend â€“ Line Chart */}
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>1. Lead Performance Trend ({reportPeriod})</div>
                   {(() => {
@@ -1637,7 +1638,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   })()}
                 </div>
 
-                {/* 2. Lead Status Distribution – Donut Chart */}
+                {/* 2. Lead Status Distribution â€“ Donut Chart */}
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>2. Lead Status Distribution</div>
                   {(() => {
@@ -1665,7 +1666,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   })()}
                 </div>
 
-                {/* 3. Sales Pipeline Funnel – Funnel Chart */}
+                {/* 3. Sales Pipeline Funnel â€“ Funnel Chart */}
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>3. Sales Pipeline Funnel</div>
                   <div style={{ display: 'grid', gap: '8px' }}>
@@ -1688,7 +1689,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   </div>
                 </div>
 
-                {/* 6. Manager-wise Performance – Bar Chart */}
+                {/* 6. Manager-wise Performance â€“ Bar Chart */}
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>4. Manager-wise Performance</div>
                   <div style={{ display: 'grid', gap: '8px' }}>
@@ -1710,7 +1711,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   </div>
                 </div>
 
-                {/* 7. Sales Employee Performance – Bar Chart */}
+                {/* 7. Sales Employee Performance â€“ Bar Chart */}
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>5. Sales Employee Performance</div>
                   <div style={{ display: 'grid', gap: '8px' }}>
@@ -1732,7 +1733,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   </div>
                 </div>
 
-                {/* 8. Follow-up & Task Health – Stacked Bar Chart */}
+                {/* 8. Follow-up & Task Health â€“ Stacked Bar Chart */}
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>6. Follow-up &amp; Task Health</div>
                   {(() => {
@@ -2081,6 +2082,111 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 </div>
 
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
+                  {selectedLead ? (() => {
+                    const stages = ['New', 'Under Review', 'Assigned', 'Contacted', 'Requirement Gathering', 'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost', 'On Hold'];
+                    const currentStage = selectedLead.lifecycleStage || 'New';
+                    const timeline = Array.isArray(selectedLead.timeline) ? [...selectedLead.timeline].sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) : [];
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <button type="button" onClick={() => setSelectedLead(null)} style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 800, fontSize: '12px', cursor: 'pointer', color: '#0F172A' }}>
+                              Back to Leads
+                            </button>
+                            {(selectedLead.phone || selectedLead.mobile) && (
+                              <a href={`tel:${selectedLead.phone || selectedLead.mobile}`} style={{ padding: '7px 14px', borderRadius: '8px', background: '#059669', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>
+                                Direct Call
+                              </a>
+                            )}
+                            {selectedLead.email && (
+                              <a href={`mailto:${selectedLead.email}`} style={{ padding: '7px 14px', borderRadius: '8px', background: '#2563EB', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>
+                                Email
+                              </a>
+                            )}
+                            {(selectedLead.phone || selectedLead.mobile) && (
+                              <a href={`https://wa.me/${String(selectedLead.phone || selectedLead.mobile).replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '7px 14px', borderRadius: '8px', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>
+                                WhatsApp
+                              </a>
+                            )}
+                          </div>
+                          <span style={{ padding: '4px 12px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 800, background: '#EEF2FF', color: '#312E81' }}>
+                            {selectedLead.leadId || 'Lead'} • {currentStage}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) 1fr', gap: '16px', alignItems: 'start' }}>
+                          <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '14px' }}>
+                            <div>
+                              <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', marginBottom: '6px' }}>LEAD STATUS</div>
+                              <span style={{ padding: '4px 11px', borderRadius: '99px', fontSize: '12px', fontWeight: 800, background: '#DBEAFE', color: '#1E40AF' }}>{currentStage}</span>
+                            </div>
+                            <div style={{ display: 'grid', gap: '6px', fontSize: '12.5px' }}>
+                              <div style={{ fontSize: '12px', fontWeight: 900, color: '#0F172A' }}>Assigned Team</div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Manager</span><strong>{selectedLead.assignedManagerName || 'Unassigned'}</strong></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Sales Employee</span><strong>{selectedLead.assignedToName || 'Unassigned'}</strong></div>
+                            </div>
+                            <div>
+                              <div style={{ fontSize: '12px', fontWeight: 900, color: '#0F172A', marginBottom: '8px' }}>Lead Progress</div>
+                              <div style={{ display: 'grid', gap: '6px' }}>
+                                {stages.map((st) => {
+                                  const active = String(currentStage).toLowerCase() === st.toLowerCase();
+                                  return (
+                                    <div key={st} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: active ? 900 : 600, color: active ? '#4F46E5' : '#64748B' }}>
+                                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: active ? '#4F46E5' : '#CBD5E1' }} />
+                                      {st}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'grid', gap: '16px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '14px' }}>
+                              <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '8px', fontSize: '12.5px' }}>
+                                <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A' }}>Customer</div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Name</span><strong>{selectedLead.customerName || selectedLead.name || '—'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Lead ID</span><strong>{selectedLead.leadId || '—'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Mobile</span><strong>{selectedLead.phone || selectedLead.mobile || '—'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Email</span><strong>{selectedLead.email || '—'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Source</span><strong>{selectedLead.source || 'Website'}</strong></div>
+                              </div>
+                              <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '8px', fontSize: '12.5px' }}>
+                                <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A' }}>Project Requirements</div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Product / Service</span><strong>{selectedLead.productInterestedIn || '—'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Priority</span><strong>{selectedLead.priority || 'Medium'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Budget</span><strong>{selectedLead.estimatedBudget ? `₹${Number(selectedLead.estimatedBudget).toLocaleString('en-IN')}` : '—'}</strong></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Requirements</span><strong>{selectedLead.businessRequirements || '—'}</strong></div>
+                              </div>
+                            </div>
+
+                            <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                              <div style={{ fontSize: '14px', fontWeight: 900, color: '#0F172A', marginBottom: '10px' }}>
+                                Action History &amp; Updates ({timeline.length})
+                              </div>
+                              {timeline.length > 0 ? (
+                                <div style={{ display: 'grid', gap: '8px' }}>
+                                  {timeline.map((item: any, idx: number) => (
+                                    <div key={idx} style={{ padding: '10px 12px', borderRadius: '10px', background: '#FFFFFF', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontWeight: 800, color: '#0F172A' }}>
+                                        <span>{item.title || item.type || 'Activity'}</span>
+                                        <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>{item.createdAt ? new Date(item.createdAt).toLocaleString('en-IN') : ''}</span>
+                                      </div>
+                                      {item.description && <div style={{ color: '#475569', marginTop: '3px' }}>{item.description}</div>}
+                                      {item.actorName && <div style={{ color: '#4F46E5', fontSize: '11px', fontWeight: 700, marginTop: '2px' }}>By: {item.actorName}</div>}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '12px', color: '#64748B' }}>No actions recorded yet on this lead.</div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })() : (
+                  <>
                   <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 900 }}>Distribute Leads to Sales Managers ({leads.length})</h3>
                   <table className="admin-desktop-only" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                     <thead>
@@ -2090,6 +2196,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         <th style={{ padding: '10px' }}>Assigned Manager</th>
                         <th style={{ padding: '10px' }}>Distribute to Manager</th>
                         <th style={{ padding: '10px' }}>Sales Employee</th>
+                        <th style={{ padding: '10px' }}>Direct Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2127,6 +2234,65 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               </select>;
                             })()}
                           </td>
+                          <td style={{ padding: '10px' }} onClick={(e) => e.stopPropagation()}>
+                            <div style={{ display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'nowrap' }}>
+                              {(l.phone || l.mobile) && (
+                                <a href={`tel:${l.phone || l.mobile}`} style={{ height: '26px', padding: '0 8px', borderRadius: '6px', background: '#059669', color: '#FFF', fontSize: '11px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  Call
+                                </a>
+                              )}
+                              {(l.phone || l.mobile) && (
+                                <a href={`https://wa.me/${String(l.phone || l.mobile).replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ height: '26px', padding: '0 8px', borderRadius: '6px', background: '#0D9488', color: '#FFF', fontSize: '11px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  Chat
+                                </a>
+                              )}
+                              {l.email ? (
+                                <a href={`mailto:${l.email}`} style={{ height: '26px', minWidth: '56px', padding: '0 8px', borderRadius: '6px', background: '#2563EB', color: '#FFF', fontSize: '11px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+                                  Email
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const nextEmail = window.prompt(`Add email for ${l.customerName || l.name || 'Lead'}:`, '');
+                                    if (!nextEmail || !nextEmail.trim()) return;
+                                    await fetch(`${apiBaseUrl}/business-admin/leads/${l._id}`, {
+                                      method: 'PUT',
+                                      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ email: nextEmail.trim() }),
+                                    });
+                                    await fetchDashboard();
+                                  }}
+                                  style={{ height: '26px', minWidth: '56px', padding: '0 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1D4ED8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}
+                                >
+                                  + Email
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextName = window.prompt('Edit Name:', l.customerName || l.name || '');
+                                  if (nextName === null) return;
+                                  const nextPhone = window.prompt('Edit Phone:', l.phone || l.mobile || '');
+                                  if (nextPhone === null) return;
+                                  const nextEmail = window.prompt('Edit Email:', l.email || '');
+                                  if (nextEmail === null) return;
+                                  await fetch(`${apiBaseUrl}/business-admin/leads/${l._id}`, {
+                                    method: 'PUT',
+                                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ customerName: nextName.trim(), phone: nextPhone.trim(), email: nextEmail.trim() }),
+                                  });
+                                  await fetchDashboard();
+                                }}
+                                style={{ height: '26px', padding: '0 8px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#334155', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                              >
+                                Edit
+                              </button>
+                              <button type="button" onClick={() => setSelectedLead(l)} style={{ height: '26px', padding: '0 8px', borderRadius: '6px', border: 'none', background: '#312E81', color: '#FDE68A', fontSize: '11px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                                360°
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                       {leads.length === 0 && (
@@ -2161,6 +2327,8 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       );
                     })}
                   </div>
+                  </>
+                  )}
                 </div>
               </div>
             );
@@ -2235,7 +2403,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           </td>
                           <td style={{ padding: '10px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             <button type="button" onClick={() => setViewingUser(u)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
-                            {!['owner', 'business owner'].includes(String(u.role || '').trim().toLowerCase()) && <>
+                            {!['owner', 'business owner', 'admin', 'business admin'].includes(String(u.role || '').trim().toLowerCase()) && <>
                               <button type="button" onClick={() => handleUserStatus(u._id, 'Approved')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #BBF7D0', background: '#DCFCE7', color: '#166534', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Approve</button>
                               <button type="button" onClick={() => setEditingUser({ ...u })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                               <button type="button" onClick={() => handleUserStatus(u._id, 'Suspended')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Suspend</button>
@@ -2260,7 +2428,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         <div style={{ fontSize: '11.5px', color: '#334155', fontWeight: 700 }}>{u.role} • {u.department || 'Sales'}</div>
                         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           <button type="button" onClick={() => setViewingUser(u)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#312E81', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>View</button>
-                          {!['owner', 'business owner'].includes(String(u.role || '').trim().toLowerCase()) && <>
+                          {!['owner', 'business owner', 'admin', 'business admin'].includes(String(u.role || '').trim().toLowerCase()) && <>
                             <button type="button" onClick={() => handleUserStatus(u._id, 'Approved')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #BBF7D0', background: '#DCFCE7', color: '#166534', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Approve</button>
                             <button type="button" onClick={() => setEditingUser({ ...u })} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Edit</button>
                             <button type="button" onClick={() => handleUserStatus(u._id, 'Suspended')} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Suspend</button>
@@ -2499,22 +2667,28 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               const clientQuotes = quotations.filter((q: any) => (cEmail && cEmail !== '—' && String(q.customerEmail || '').toLowerCase() === cEmail) || (cName && String(q.customerName || '').toLowerCase().includes(cName)));
               const raw = selectedClientRecord.raw || {};
               const stages = ['New', 'Under Review', 'Assigned', 'Contacted', 'Requirement Gathering', 'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won'];
-              const timeline = Array.isArray(raw.timeline) ? raw.timeline : [];
+              const linkedLead = leads.find((l: any) => String(l._id) === String(raw.convertedFromLead || raw._id) || (cEmail && cEmail !== '—' && String(l.email || '').toLowerCase() === cEmail) || (cName && String(l.customerName || '').toLowerCase() === cName));
+              const timeline = [
+                ...(Array.isArray(raw.timeline) ? raw.timeline : []),
+                ...(Array.isArray(linkedLead?.timeline) ? linkedLead.timeline : []),
+                ...clientDeals.flatMap((d: any) => (d.stageHistory || []).map((h: any) => ({ title: `${d.dealId || 'Deal'} Â· ${h.fromStage || 'Created'} → ${h.toStage}`, description: h.note || '', actorName: h.actorName || '', createdAt: h.timestamp || d.updatedAt || d.createdAt }))),
+                ...clientQuotes.map((q: any) => ({ title: `Quotation ${q.quotationNumber || q.title || ''} (${q.status || 'Draft'})`, description: `Amount ₹${Number(q.totalAmount || 0).toLocaleString('en-IN')}`, actorName: q.createdBy?.name || '', createdAt: q.createdAt })),
+              ].sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
               const phoneDigits = String(selectedClientRecord.phone || '').replace(/\D/g, '');
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <button type="button" onClick={() => setSelectedClientRecord(null)} style={{ padding: '8px 14px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', color: '#0F172A' }}>← Back to Total Clients</button>
+                      <button type="button" onClick={() => setSelectedClientRecord(null)} style={{ padding: '8px 14px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#FFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', color: '#0F172A' }}>â† Back to Total Clients</button>
                       {phoneDigits && (
                         <>
-                          <a href={`tel:${phoneDigits}`} style={{ padding: '8px 14px', borderRadius: '9px', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>📞 Direct Call</a>
-                          <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noreferrer" style={{ padding: '8px 14px', borderRadius: '9px', background: '#16A34A', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>💬 WhatsApp</a>
+                          <a href={`tel:${phoneDigits}`} style={{ padding: '8px 14px', borderRadius: '9px', background: '#312E81', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>Direct Call</a>
+                          <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noreferrer" style={{ padding: '8px 14px', borderRadius: '9px', background: '#16A34A', color: '#FFF', fontWeight: 800, fontSize: '12.5px', textDecoration: 'none' }}>WhatsApp</a>
                         </>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <button type="button" onClick={() => fetchDashboard()} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer', color: '#0F172A' }}>↻ Refresh Live Data</button>
+                      <button type="button" onClick={() => fetchDashboard()} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontWeight: 700, fontSize: '12px', cursor: 'pointer', color: '#0F172A' }}>â†» Refresh Live Data</button>
                       <span style={{ padding: '4px 12px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 800, background: selectedClientRecord.type === 'Actual Client' ? '#DCFCE7' : '#EFF6FF', color: selectedClientRecord.type === 'Actual Client' ? '#166534' : '#1E40AF' }}>{selectedClientRecord.type} • {selectedClientRecord.status}</span>
                     </div>
                   </div>
@@ -2526,14 +2700,15 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       </div>
                       <div style={{ display: 'grid', gap: '8px', fontSize: '12.5px' }}>
                         <div style={{ fontSize: '12px', fontWeight: 900, color: '#0F172A' }}>Assigned Team</div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Manager</span><strong>{raw.assignedManagerName || raw.reportingManagerName || '—'}</strong></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Manager</span><strong>{raw.assignedManagerName || raw.reportingManagerName || users.find((u: any) => String(u._id) === String(raw.assignedEmployee?.reportingManagerId))?.name || '-'}</strong></div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Sales Employee</span><strong>{raw.assignedEmployee?.name || selectedClientRecord.owner}</strong></div>
                       </div>
                       <div>
                         <div style={{ fontSize: '12px', fontWeight: 900, color: '#0F172A', marginBottom: '8px' }}>Progress</div>
                         <div style={{ display: 'grid', gap: '6px' }}>
                           {stages.map((st) => {
-                            const effectiveStage = selectedClientRecord.status === 'Finalized Client' ? (clientDeals[0]?.stage || 'Won') : selectedClientRecord.status;
+                            const rawStage = selectedClientRecord.status === 'Finalized Client' ? (clientDeals[0]?.stage || 'Won') : selectedClientRecord.status;
+                            const effectiveStage = String(rawStage).toLowerCase() === 'qualification' ? 'Qualified' : rawStage;
                             const active = String(effectiveStage).toLowerCase() === st.toLowerCase();
                             return (
                               <div key={st} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: active ? 900 : 600, color: active ? '#4F46E5' : '#64748B' }}>
@@ -2561,7 +2736,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Requirements</span><strong>{raw.requirements || raw.notes || '—'}</strong></div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Deals / Projects</span><strong>{clientDeals.length} ({clientDeals.filter((d: any) => d.stage === 'Won').length} Won)</strong></div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Quotations</span><strong>{clientQuotes.length}</strong></div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Estimated Value</span><strong style={{ color: '#312E81' }}>₹{Number(selectedClientRecord.value || clientDeals.reduce((s: number, d: any) => s + Number(d.value || 0), 0) || clientQuotes.reduce((s: number, q: any) => s + Number(q.totalAmount || 0), 0) || 0).toLocaleString('en-IN')}</strong></div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Estimated Value</span><strong style={{ color: '#312E81' }}>₹{Number(selectedClientRecord.value || clientDeals.reduce((s: number, d: any) => s + Number(d.dealValue || d.value || 0), 0) || clientQuotes.reduce((s: number, q: any) => s + Number(q.totalAmount || 0), 0) || 0).toLocaleString('en-IN')}</strong></div>
                         </div>
                       </div>
                       <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', display: 'grid', gap: '10px' }}>
@@ -2755,11 +2930,14 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                         {deals.map((d: any) => {
                           const ownerId = String(d.assignedTo?._id || d.assignedTo || '');
                           const ownerObj = users.find((u: any) => String(u._id) === ownerId);
-                          const execName = d.assignedTo?.name || ownerObj?.name || d.ownerName || 'Unassigned';
-                          const mgrName = ownerObj?.reportingManagerName || d.assignedTo?.reportingManagerName || d.managerName || 'Unassigned';
+                          const execName = d.owner?.name || d.assignedTo?.name || ownerObj?.name || d.ownerName || 'Unassigned';
+                          const mgrName = d.owner?.reportingManagerId?.name || ownerObj?.reportingManagerName || d.assignedTo?.reportingManagerName || d.managerName || 'Unassigned';
+                          const dealVal = Number(d.dealValue || d.value || d.amount || 0);
                           const lastAct = d.lastAction || d.notes || (d.updatedAt ? `Updated ${new Date(d.updatedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}` : 'Created');
+                          const isExp = expandedDealId === String(d._id);
                           return (
-                            <tr key={d._id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                            <React.Fragment key={d._id}>
+                            <tr onClick={() => setExpandedDealId(isExp ? null : String(d._id))} style={{ borderBottom: '1px solid #F1F5F9', cursor: 'pointer', background: isExp ? '#F8FAFC' : 'transparent' }}>
                               <td style={{ padding: '10px' }}>
                                 <div style={{ fontWeight: 800, color: '#0F172A' }}>{d.title || d.dealName || d.customerName || 'Untitled Deal'}</div>
                                 <div style={{ fontSize: '11px', color: '#64748B' }}>{d.companyName || d.customerEmail || '—'}</div>
@@ -2769,10 +2947,56 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               <td style={{ padding: '10px' }}>
                                 <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: d.stage === 'Won' ? '#DCFCE7' : d.stage === 'Lost' ? '#FEE2E2' : '#EFF6FF', color: d.stage === 'Won' ? '#166534' : d.stage === 'Lost' ? '#B91C1C' : '#1E40AF' }}>{d.stage || 'Lead'}</span>
                               </td>
-                              <td style={{ padding: '10px', fontWeight: 800, color: '#312E81' }}>₹{Number(d.value || d.amount || 0).toLocaleString('en-IN')}</td>
+                              <td style={{ padding: '10px', fontWeight: 800, color: '#312E81' }}>₹{dealVal.toLocaleString('en-IN')}</td>
                               <td style={{ padding: '10px', fontSize: '11.5px', color: '#475569' }}>{lastAct}</td>
                               <td style={{ padding: '10px', color: '#64748B' }}>{d.expectedCloseDate ? new Date(d.expectedCloseDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                             </tr>
+                            {isExp && (
+                              <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                <td colSpan={7} style={{ padding: '14px 16px' }}>
+                                  <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '14px 16px', display: 'grid', gap: '12px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                                      <div><div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Deal &amp; Client</div><div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px' }}>{d.dealId || 'Deal'} • {d.customerName || d.title || '—'}</div></div>
+                                      <div><div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Sales Executive</div><div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px' }}>{execName}</div></div>
+                                      <div><div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Reporting Manager</div><div style={{ fontWeight: 800, color: '#312E81', marginTop: '2px' }}>{mgrName}</div></div>
+                                      <div><div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Deal Value</div><div style={{ fontWeight: 800, color: '#059669', marginTop: '2px' }}>₹{dealVal.toLocaleString('en-IN')}</div></div>
+                                      <div><div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Created Date &amp; Time</div><div style={{ fontWeight: 700, color: '#334155', marginTop: '2px' }}>{d.createdAt ? new Date(d.createdAt).toLocaleString('en-IN') : '-'}</div></div>
+                                    </div>
+                                    {(() => {
+                                      const linkedLead = leads.find((l: any) => String(l._id) === String(d.linkedLead || '') || (d.customerName && String(l.customerName || '').toLowerCase() === String(d.customerName).toLowerCase()));
+                                      if (!Array.isArray(linkedLead?.timeline) || !linkedLead.timeline.length) return null;
+                                      return (
+                                        <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
+                                          <div style={{ fontSize: '11px', fontWeight: 900, color: '#0F172A', marginBottom: '6px' }}>All Lead Actions &amp; Calls ({linkedLead.timeline.length})</div>
+                                          <div style={{ display: 'grid', gap: '5px' }}>
+                                            {linkedLead.timeline.slice(-6).reverse().map((act: any, ai: number) => (
+                                              <div key={ai} style={{ fontSize: '11.5px', color: '#475569', display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                                                <span><strong>{act.title || act.type}</strong>{act.description ? ` — ${act.description}` : ''}{act.actorName ? ` (By: ${act.actorName})` : ''}</span>
+                                                <span style={{ fontSize: '10.5px', color: '#64748B', whiteSpace: 'nowrap' }}>{act.createdAt ? new Date(act.createdAt).toLocaleString('en-IN') : ''}</span>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      );
+                                    })()}
+                                    {Array.isArray(d.stageHistory) && d.stageHistory.length > 0 && (
+                                      <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 900, color: '#0F172A', marginBottom: '6px' }}>Stage History ({d.stageHistory.length})</div>
+                                        <div style={{ display: 'grid', gap: '6px' }}>
+                                          {d.stageHistory.map((h: any, hi: number) => (
+                                            <div key={hi} style={{ fontSize: '12px', color: '#475569', display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                                              <span><strong>{h.fromStage || 'Created'} → {h.toStage}</strong> {h.note ? `• ${h.note}` : ''} {h.actorName ? `(By: ${h.actorName})` : ''}</span>
+                                              <span style={{ fontSize: '11px', color: '#64748B' }}>{h.timestamp ? new Date(h.timestamp).toLocaleString('en-IN') : ''}</span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                            </React.Fragment>
                           );
                         })}
                       </tbody>
@@ -2883,11 +3107,19 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                           <th style={{ padding: '10px' }}>Amount</th>
                           <th style={{ padding: '10px' }}>Status</th>
                           <th style={{ padding: '10px' }}>Date</th>
+                          <th style={{ padding: '10px' }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {quotations.map((q: any) => (
-                          <tr key={q._id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                        {quotations.map((q: any) => {
+                          const isExp = expandedAdminQuoteId === String(q._id);
+                          const linkedLead = leads.find((l: any) => String(l._id) === String(q.salesLead || q.lead) || (q.customerName && String(l.customerName || '').toLowerCase() === String(q.customerName).toLowerCase()));
+                          const phone = q.customerPhone || linkedLead?.phone || '';
+                          const digits = String(phone).replace(/\D/g, '');
+                          const waNum = digits.length === 10 ? `91${digits}` : digits;
+                          return (
+                            <React.Fragment key={q._id}>
+                            <tr onClick={() => setExpandedAdminQuoteId(isExp ? null : String(q._id))} style={{ borderBottom: '1px solid #F1F5F9', cursor: 'pointer', background: isExp ? '#F8FAFC' : 'transparent' }}>
                             <td style={{ padding: '10px' }}>
                               <div style={{ fontWeight: 800, color: '#0F172A' }}>{q.title || q.quoteNumber || q.quotationId || 'Quotation'}</div>
                               <div style={{ fontSize: '11px', color: '#64748B' }}>{q.customerName || '—'}{q.customerEmail ? ` • ${q.customerEmail}` : ''}</div>
@@ -2898,8 +3130,139 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               <span style={{ padding: '3px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, background: ['Approved', 'Sent', 'Accepted'].includes(q.status) ? '#DCFCE7' : q.status === 'Rejected' ? '#FEE2E2' : '#FEF3C7', color: ['Approved', 'Sent', 'Accepted'].includes(q.status) ? '#166534' : q.status === 'Rejected' ? '#B91C1C' : '#B45309' }}>{q.status || 'Draft'}</span>
                             </td>
                             <td style={{ padding: '10px', color: '#64748B' }}>{q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
+                            <td style={{ padding: '10px' }} onClick={(e) => e.stopPropagation()}>
+                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const lines = [
+                                      'COMMERCIAL QUOTATION',
+                                      `Quotation #: ${q.quotationNumber || ''}   Status: ${q.status || 'Draft'}`,
+                                      `Title: ${q.title || ''}`,
+                                      `Prepared By: ${q.createdBy?.name || 'Sales Executive'}${q.createdBy?.reportingManagerId?.name ? ` (Manager: ${q.createdBy.reportingManagerId.name})` : ''}`,
+                                      `Sent To: ${q.customerName || 'Client Account'}`,
+                                      `Date: ${new Date(q.createdAt || Date.now()).toLocaleDateString('en-IN')}`,
+                                      '--------------------------------------------------',
+                                      `GRAND TOTAL (incl. GST): INR ${Number(q.totalAmount || q.amount || 0).toLocaleString('en-IN')}`,
+                                    ];
+                                    const blob = new Blob([lines.join('\n')], { type: 'application/pdf' });
+                                    const url = URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = `${q.quotationNumber || 'Quotation'}.pdf`;
+                                    a.click();
+                                    URL.revokeObjectURL(url);
+                                  }}
+                                  style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  PDF
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const nextTitle = window.prompt('Edit Quotation Title:', q.title || '');
+                                    if (nextTitle === null || !nextTitle.trim()) return;
+                                    const nextTotalRaw = window.prompt('Edit Total Amount (INR):', String(q.totalAmount || q.amount || 0));
+                                    if (nextTotalRaw === null) return;
+                                    const nextTotal = Number(nextTotalRaw);
+                                    if (!Number.isFinite(nextTotal) || nextTotal < 0) return;
+                                    await fetch(`${apiBaseUrl}/business-admin/quotations/${q._id}`, {
+                                      method: 'PUT',
+                                      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ title: nextTitle.trim(), totalAmount: nextTotal }),
+                                    });
+                                    await fetchDashboard();
+                                  }}
+                                  style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1E40AF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!window.confirm(`Delete quotation ${q.quotationNumber || q.title}?`)) return;
+                                    await fetch(`${apiBaseUrl}/business-admin/quotations/${q._id}`, {
+                                      method: 'DELETE',
+                                      headers: { Authorization: `Bearer ${token}` },
+                                    });
+                                    await fetchDashboard();
+                                  }}
+                                  style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #FECACA', background: '#FEF2F2', color: '#B91C1C', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </td>
                           </tr>
-                        ))}
+                          {isExp && (
+                            <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                              <td colSpan={6} style={{ padding: '14px 16px' }}>
+                                <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '14px 16px', display: 'grid', gap: '12px' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                    <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0F172A' }}>{q.quotationNumber || 'Quotation'} — {q.title || 'Proposal'}</div>
+                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                      {phone && <a href={`tel:${phone}`} style={{ padding: '5px 11px', borderRadius: '7px', background: '#059669', color: '#FFF', fontSize: '11.5px', fontWeight: 800, textDecoration: 'none' }}>Direct Call</a>}
+                                      {waNum && (
+                                        <a
+                                          href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${q.customerName || ''},\n\nSharing Commercial Quotation *${q.quotationNumber || ''}* (${q.title || ''}).\nTotal Amount: INR ${Number(q.totalAmount || q.amount || 0).toLocaleString('en-IN')}\nStatus: ${q.status || 'Draft'}`)}`}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          style={{ padding: '5px 11px', borderRadius: '7px', background: '#16A34A', color: '#FFF', fontSize: '11.5px', fontWeight: 800, textDecoration: 'none' }}
+                                        >
+                                          Send on WhatsApp
+                                        </a>
+                                      )}
+                                      {q.status !== 'Accepted' && (
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            await fetch(`${apiBaseUrl}/business-admin/quotations/${q._id}`, {
+                                              method: 'PUT',
+                                              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                              body: JSON.stringify({ status: 'Accepted' }),
+                                            });
+                                            if (linkedLead && !linkedLead.convertedDealId) {
+                                              await fetch(`${apiBaseUrl}/sales/leads/${linkedLead._id}/convert-deal`, {
+                                                method: 'POST',
+                                                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ dealValue: Number(q.totalAmount || q.amount || linkedLead.estimatedBudget || 25000) }),
+                                              });
+                                            }
+                                            await fetchDashboard();
+                                          }}
+                                          style={{ padding: '5px 11px', borderRadius: '7px', border: 'none', background: 'linear-gradient(135deg, #059669, #047857)', color: '#FFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                                        >
+                                          Accept by Client
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', fontSize: '12px' }}>
+                                    <div><div style={{ fontSize: '10px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Client</div><div style={{ fontWeight: 800, color: '#0F172A' }}>{q.customerName || '—'}{phone ? ` (${phone})` : ''}</div></div>
+                                    <div><div style={{ fontSize: '10px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Sales Employee</div><div style={{ fontWeight: 800, color: '#0F172A' }}>{q.createdBy?.name || 'Admin'}</div></div>
+                                    <div><div style={{ fontSize: '10px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Reporting Manager</div><div style={{ fontWeight: 800, color: '#312E81' }}>{q.createdBy?.reportingManagerId?.name || 'Unassigned'}</div></div>
+                                    <div><div style={{ fontSize: '10px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Created On</div><div style={{ fontWeight: 700, color: '#334155' }}>{q.createdAt ? new Date(q.createdAt).toLocaleString('en-IN') : '—'}</div></div>
+                                  </div>
+                                  {Array.isArray(linkedLead?.timeline) && linkedLead.timeline.length > 0 && (
+                                    <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '8px' }}>
+                                      <div style={{ fontSize: '11px', fontWeight: 900, color: '#0F172A', marginBottom: '4px' }}>All Client Actions &amp; Calls</div>
+                                      <div style={{ display: 'grid', gap: '4px' }}>
+                                        {linkedLead.timeline.slice(-5).reverse().map((act: any, ai: number) => (
+                                          <div key={ai} style={{ fontSize: '11.5px', color: '#475569', display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                                            <span><strong>{act.title || act.type}</strong>{act.description ? ` — ${act.description}` : ''}</span>
+                                            <span style={{ fontSize: '10.5px', color: '#64748B', whiteSpace: 'nowrap' }}>{act.createdAt ? new Date(act.createdAt).toLocaleString('en-IN') : ''}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                          </React.Fragment>
+                          );
+                        })}
                       </tbody>
                     </table>
                   )}
@@ -3224,7 +3587,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                               Analysis & Graph
                             </span>
                             <span style={{ padding: '3px 10px', borderRadius: '99px', background: '#4F46E5', color: '#FFF', fontSize: '11.5px', fontWeight: 800 }}>
-                              {mgrExecs.length} Executives {isMgrOpen ? '▲' : '▼'}
+                              {mgrExecs.length} Executives {isMgrOpen ? 'â–²' : 'â–¼'}
                             </span>
                           </div>
                         </button>
@@ -3457,7 +3820,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           <form onSubmit={handleSaveManagerTarget} style={{ background: '#FFF', borderRadius: '16px', padding: '22px', width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900 }}>Set Manager Monthly Target</h3>
-              <button type="button" onClick={() => setTargetModal(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setTargetModal(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
             <select
               required
@@ -3503,7 +3866,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{infoExec.name} — Performance & Leads Info</h3>
                   <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{infoExec.email} • {infoExec.department || 'Sales'}</div>
                 </div>
-                <button type="button" onClick={() => setInfoExec(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+                <button type="button" onClick={() => setInfoExec(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
               </div>
               <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '10px', alignSelf: 'flex-start' }}>
@@ -3567,7 +3930,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{analysisManager.name} — Team Performance & Ranking</h3>
                   <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{teamExecs.length} Sales Executives • Ranked by Revenue & Deals</div>
                 </div>
-                <button type="button" onClick={() => setAnalysisManager(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+                <button type="button" onClick={() => setAnalysisManager(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
               </div>
               <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {teamExecs.length > 0 && (
@@ -3641,7 +4004,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#312E81' }}>Approve & Assign to Sales Manager</h3>
-              <button type="button" onClick={() => setApproveModalUser(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setApproveModalUser(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
             <div style={{ fontSize: '12.5px', color: '#475569' }}>
               Assign <strong>{approveModalUser.name}</strong> ({approveModalUser.email}) to a Sales Manager:
@@ -3700,7 +4063,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>{viewingUser.name}</h3>
                 <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{viewingUser.role} • {viewingUser.employeeId || 'CRM User'}</div>
               </div>
-              <button type="button" onClick={() => setViewingUser(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setViewingUser(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
             <div style={{ padding: '18px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '12.5px' }}>
               {[
@@ -3732,7 +4095,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900 }}>Edit User Profile</h3>
                 <div style={{ fontSize: '11.5px', color: '#C7D2FE' }}>{editingUser.email}</div>
               </div>
-              <button type="button" onClick={() => setEditingUser(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setEditingUser(null)} style={{ background: 'rgba(255,255,255,0.16)', color: '#FFF', border: 'none', borderRadius: '8px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
             <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '72vh', overflowY: 'auto' }}>
               <input required placeholder="Full Name" value={editingUser.name || ''} onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })} style={{ padding: '9px 12px', borderRadius: '9px', border: '1.5px solid #CBD5E1', background: '#F8FAFC' }} />
@@ -3767,7 +4130,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           <form onSubmit={handleCreateUser} style={{ background: '#FFF', borderRadius: '16px', padding: '22px', width: '100%', maxWidth: '460px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900 }}>Create Team Member</h3>
-              <button type="button" onClick={() => setShowCreateUser(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setShowCreateUser(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
             <input required placeholder="Full Name *" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
             <input required type="email" placeholder="Work Email *" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
@@ -3831,7 +4194,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
           </form>
         </div>
       )}
-      {selectedLead && (
+      {selectedLead && activeItem !== 'lead-management' && (
         <div onClick={() => setSelectedLead(null)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: '16px' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: '#FFF', borderRadius: '18px', width: '100%', maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(15,23,42,0.28)' }}>
             <div style={{ background: 'linear-gradient(135deg, #131831 0%, #1B2142 100%)', padding: '18px 22px', color: '#FFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -3839,9 +4202,26 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 <div style={{ fontSize: '11px', fontWeight: 800, color: '#E0E7FF', letterSpacing: '0.06em' }}>{selectedLead.leadId || 'INBOUND LEAD'}</div>
                 <h3 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900 }}>{selectedLead.customerName || 'Customer Enquiry'}</h3>
               </div>
-              <button type="button" onClick={() => setSelectedLead(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFF', border: 'none', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 900 }}>✕</button>
+              <button type="button" onClick={() => setSelectedLead(null)} style={{ background: 'rgba(255,255,255,0.18)', color: '#FFF', border: 'none', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 900 }}>âœ•</button>
             </div>
-            <div style={{ padding: '20px 22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+            <div style={{ padding: '12px 22px 0', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {(selectedLead.phone || selectedLead.mobile) && (
+                <a href={`tel:${selectedLead.phone || selectedLead.mobile}`} style={{ padding: '7px 14px', borderRadius: '9px', background: '#059669', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>
+                  Direct Call
+                </a>
+              )}
+              {selectedLead.email && (
+                <a href={`mailto:${selectedLead.email}`} style={{ padding: '7px 14px', borderRadius: '9px', background: '#2563EB', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>
+                  Email
+                </a>
+              )}
+              {(selectedLead.phone || selectedLead.mobile) && (
+                <a href={`https://wa.me/${String(selectedLead.phone || selectedLead.mobile).replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '7px 14px', borderRadius: '9px', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>
+                  WhatsApp
+                </a>
+              )}
+            </div>
+            <div style={{ padding: '14px 22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
               {[
                 ['Company', selectedLead.companyName || '—'],
                 ['Email', selectedLead.email || '—'],
@@ -3850,7 +4230,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                 ['Estimated Budget', selectedLead.estimatedBudget ? `₹${Number(selectedLead.estimatedBudget).toLocaleString('en-IN')}` : '—'],
                 ['Expected Timeline', selectedLead.expectedTimeline || '—'],
                 ['Source', selectedLead.source || 'Website'],
-                ['Priority / Stage', `${selectedLead.priority || 'Medium'} · ${selectedLead.lifecycleStage || 'New'}`],
+                ['Priority / Stage', `${selectedLead.priority || 'Medium'} Â· ${selectedLead.lifecycleStage || 'New'}`],
                 ['Assigned Manager', selectedLead.assignedManagerName || 'Unassigned'],
                 ['Assigned Executive', selectedLead.assignedToName || 'Unassigned'],
               ].map(([k, v]) => (
@@ -3861,13 +4241,36 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
               ))}
             </div>
             {selectedLead.businessRequirements && (
-              <div style={{ padding: '0 22px 20px' }}>
+              <div style={{ padding: '0 22px 14px' }}>
                 <div style={{ padding: '12px 14px', background: '#EEF2FF', borderRadius: '10px', border: '1px solid #C7D2FE' }}>
                   <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#312E81', textTransform: 'uppercase', marginBottom: '4px' }}>Business Requirements</div>
                   <div style={{ fontSize: '13px', color: '#134E4A', lineHeight: 1.55 }}>{selectedLead.businessRequirements}</div>
                 </div>
               </div>
             )}
+            <div style={{ padding: '0 22px 20px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 900, color: '#0F172A', textTransform: 'uppercase', marginBottom: '8px' }}>
+                Action History &amp; Updates ({Array.isArray(selectedLead.timeline) ? selectedLead.timeline.length : 0})
+              </div>
+              {Array.isArray(selectedLead.timeline) && selectedLead.timeline.length > 0 ? (
+                <div style={{ display: 'grid', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                  {[...selectedLead.timeline].sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).map((item: any, idx: number) => (
+                    <div key={idx} style={{ padding: '10px 12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontWeight: 800, color: '#0F172A' }}>
+                        <span>{item.title || item.type || 'Activity'}</span>
+                        <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>{item.createdAt ? new Date(item.createdAt).toLocaleString('en-IN') : ''}</span>
+                      </div>
+                      {item.description && <div style={{ color: '#475569', marginTop: '3px' }}>{item.description}</div>}
+                      {item.actorName && <div style={{ color: '#4F46E5', fontSize: '11px', fontWeight: 700, marginTop: '2px' }}>By: {item.actorName}</div>}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ padding: '12px', borderRadius: '10px', background: '#F8FAFC', border: '1px dashed #CBD5E1', fontSize: '12px', color: '#64748B' }}>
+                  No actions recorded yet on this lead.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

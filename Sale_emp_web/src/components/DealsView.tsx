@@ -543,11 +543,23 @@ export const DealsView: React.FC<DealsViewProps> = ({
                           outline: 'none',
                         }}
                       >
-                        {STAGES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
+                        {STAGES.map((st) => {
+                          const probMap: Record<string, string> = {
+                            'New Opportunity': '10%',
+                            Qualification: '30%',
+                            'Requirement Analysis': '40%',
+                            Proposal: '55%',
+                            Negotiation: '75%',
+                            'Verbal Confirmation': '90%',
+                            Won: '100% Closed',
+                            Lost: '0% Closed',
+                          };
+                          return (
+                            <option key={st} value={st}>
+                              {st} ({probMap[st] || '50%'})
+                            </option>
+                          );
+                        })}
                       </select>
                     </td>
 

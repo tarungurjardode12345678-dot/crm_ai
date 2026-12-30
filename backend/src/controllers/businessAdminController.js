@@ -45,11 +45,7 @@ exports.getAdminDashboard = async (req, res) => {
       return managerIdSet.has(idOf(u.reportingManagerId));
     });
     const userIds = [...new Set([adminId, ...users.map((u) => idOf(u._id))])];
-    const leads = await SalesLead.find({ tenantId, $or: [
-        { assignedAdminId: req.user._id },
-        { assignedManagerId: { $in: managerIds } },
-        { assignedTo: { $in: userIds } },
-      ] }).sort({ createdAt: -1 }).lean();
+    const leads = await SalesLead.find({ tenantId }).sort({ createdAt: -1 }).lean();
     const leadIds = leads.map((lead) => lead._id);
     const leadCustomerIds = [...new Set(leads.map((lead) => idOf(lead.customer)).filter(Boolean))];
     const [deals, customers, quotes, followUps, tasks, calls, tickets, conversations, initialNotifications] = await Promise.all([
@@ -130,6 +126,7 @@ exports.getAdminDashboard = async (req, res) => {
         leads,
         deals,
         quotes,
+        quotations: quotes,
         tickets,
         conversations,
         notifications,
