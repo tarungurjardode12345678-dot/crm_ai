@@ -2379,7 +2379,7 @@ export const BusinessOwnerPortal: React.FC<BusinessOwnerPortalProps> = ({ apiBas
                   { label: 'Active', value: activeAdminsCount },
                   { label: 'Inactive', value: inactiveAdminsCount },
                   { label: 'Pending invitations', value: pendingAdminsCount },
-                ].map((card, index) => <article key={card.label} className={`owner-admin-summary-card ${['tone-total', 'tone-active', 'tone-inactive', 'tone-pending'][index]}`}><span>{card.label}</span><strong>{card.value}</strong></article>)}
+                ].map((card, index) => <article key={card.label} className={`owner-admin-summary-card ${['tone-total', 'tone-active', 'tone-inactive', 'tone-pending'][index]}`} style={{ borderTop: '3px solid #312E81', color: '#312E81' }}><span>{card.label}</span><strong style={{ color: '#312E81' }}>{card.value}</strong></article>)}
               </div>
 
               <section style={{ padding: '17px', borderRadius: '16px', border: '1px solid #E2E8F0', background: '#FFF', boxShadow: '0 9px 24px rgba(30,41,59,.045)' }}>
