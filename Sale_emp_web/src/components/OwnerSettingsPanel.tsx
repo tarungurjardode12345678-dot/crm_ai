@@ -169,7 +169,7 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
             key={item.id}
             type="button"
             onClick={() => switchTab(item.id as any)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '9px 15px', borderRadius: '10px', border: 'none', background: tab === item.id ? '#312E81' : 'transparent', color: tab === item.id ? '#FFFFFF' : '#475569', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '9px 15px', borderRadius: '10px', border: tab === item.id ? '1px solid #C7D2FE' : '1px solid transparent', background: tab === item.id ? '#EEF2FF' : 'transparent', color: tab === item.id ? '#3730A3' : '#475569', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
           >
             {item.icon} {item.label}
           </button>
@@ -209,7 +209,7 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px', flexWrap: 'wrap' }}>
             <button type="button" onClick={() => { setProfile({ name: owner?.name || '', email: owner?.email || '', mobile: owner?.mobile || '', photoUrl: owner?.photoUrl || '' }); setDirty(false); }} style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>Cancel</button>
-            <button type="button" disabled={saving} onClick={handleSaveProfile} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#312E81', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Save size={14} /> {saving ? 'Saving...' : 'Save Profile'}</button>
+            <button type="button" disabled={saving} onClick={handleSaveProfile} style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Save size={14} /> {saving ? 'Saving...' : 'Save Profile'}</button>
           </div>
         </section>
 
@@ -307,7 +307,7 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}><input type="checkbox" checked={invalidateSessions} onChange={(e) => setInvalidateSessions(e.target.checked)} /> Logout other active sessions after password change</label>
-              <button type="button" disabled={saving} onClick={handleChangePassword} style={{ padding: '10px 18px', borderRadius: '10px', border: 'none', background: '#312E81', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>Update Password</button>
+              <button type="button" disabled={saving} onClick={handleChangePassword} style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>Update Password</button>
             </div>
           </section>
 
@@ -315,9 +315,8 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '7px' }}><Lock size={16} /> Two-Factor Authentication (2FA)</h3>
-                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#64748B' }}>Add an extra layer of security to your Business Owner account.</p>
               </div>
-              <button type="button" onClick={() => { setTwoFA((v) => !v); void saveSettings({ twoFactorEnabled: !twoFA }, !twoFA ? '2FA Enabled.' : '2FA Disabled.'); }} style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', background: twoFA ? '#DC2626' : '#059669', color: '#FFFFFF', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>{twoFA ? 'Disable 2FA' : 'Enable 2FA'}</button>
+              <button type="button" onClick={() => { setTwoFA((v) => !v); void saveSettings({ twoFactorEnabled: !twoFA }, !twoFA ? '2FA Enabled.' : '2FA Disabled.'); }} style={{ padding: '9px 16px', borderRadius: '10px', border: twoFA ? '1px solid #FDA4AF' : '1px solid #86EFAC', background: twoFA ? '#FFE4E6' : '#DCFCE7', color: twoFA ? '#BE123C' : '#15803D', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>{twoFA ? 'Disable 2FA' : 'Enable 2FA'}</button>
             </div>
           </section>
 
@@ -377,7 +376,7 @@ export default function OwnerSettingsPanel({ apiBaseUrl, token, owner, tenant, o
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px', flexWrap: 'wrap' }}>
               <button type="button" onClick={() => { setNotifs(DEFAULT_NOTIFS); setDirty(true); }} style={{ padding: '10px 15px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>Reset</button>
-              <button type="button" disabled={saving} onClick={() => void saveSettings({ notificationPreferences: notifs }, 'Notification preferences saved.')} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#312E81', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Save size={14} /> {saving ? 'Saving...' : 'Save Notifications'}</button>
+              <button type="button" disabled={saving} onClick={() => void saveSettings({ notificationPreferences: notifs }, 'Notification preferences saved.')} style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Save size={14} /> {saving ? 'Saving...' : 'Save Notifications'}</button>
             </div>
           </section>
         </div>

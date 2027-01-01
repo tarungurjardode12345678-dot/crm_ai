@@ -88,6 +88,97 @@ export function App() {
   const [token, setToken] = useState<string | null>(() => sessionStorage.getItem('sales_emp_token'));
   const [userRole, setUserRole] = useState<string | null>(() => sessionStorage.getItem('sales_emp_role'));
   const [dashboard, setDashboard] = useState<SalesDashboardData | null>(null);
+  const [activeAlarms, setActiveAlarms] = useState<any[]>([]);
+  const dismissedAlarmIdsRef = useRef<Set<string>>(
+    new Set(JSON.parse(localStorage.getItem('crm_dismissed_alarms') || '[]'))
+  );
+  const markAlarmDismissed = (key: string) => {
+    dismissedAlarmIdsRef.current.add(key);
+    try {
+      localStorage.setItem('crm_dismissed_alarms', JSON.stringify(Array.from(dismissedAlarmIdsRef.current).slice(-200)));
+    } catch {}
+  };
+
+  useEffect(() => {
+    const list = dashboard?.followUps || [];
+    const parseExactDueMs = (f: any): number | null => {
+      const rawDate = f.followUpDate || f.nextFollowUpDate || f.reminderAt;
+      if (!rawDate) return null;
+      const d = new Date(rawDate);
+      if (Number.isNaN(d.getTime())) return null;
+      const timeStr = String(f.followUpTime || f.reminderTime || f.time || '').trim();
+      if (timeStr) {
+        const m = timeStr.match(/^(\d{1,2}):(\d{1,2})(?:\s*(AM|PM))?$/i);
+        if (m) {
+          let hh = parseInt(m[1], 10);
+          const mm = parseInt(m[2], 10);
+          const ampm = m[3]?.toUpperCase();
+          if (ampm === 'PM' && hh < 12) hh += 12;
+          if (ampm === 'AM' && hh === 12) hh = 0;
+          const local = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm, 0, 0);
+          return local.getTime();
+        }
+      }
+      return d.getTime();
+    };
+    const checkAlarms = () => {
+      const now = Date.now();
+      const dueList = list
+        .map((f: any) => ({ f, ts: parseExactDueMs(f) }))
+        .filter(({ f, ts }) => {
+          const id = String(f._id || '');
+          if (!id || !ts) return false;
+          const st = String(f.status || '').toLowerCase();
+          if (['completed', 'cancelled', 'missed'].includes(st)) return false;
+          const alarmKey = `${id}_${ts}`;
+          if (dismissedAlarmIdsRef.current.has(alarmKey)) return false;
+          return now >= ts && now - ts <= 2 * 60 * 1000;
+        })
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+        .map(({ f, ts }) => ({ ...f, _alarmKey: `${String(f._id)}_${ts}` }));
+      setActiveAlarms((prev) => {
+        if (prev.length === dueList.length && prev.every((p, i) => p._alarmKey === dueList[i]._alarmKey)) return prev;
+        return dueList;
+      });
+    };
+    checkAlarms();
+    const timer = window.setInterval(checkAlarms, 1000);
+    return () => window.clearInterval(timer);
+  }, [dashboard?.followUps]);
+
+  useEffect(() => {
+    if (activeAlarms.length === 0) return;
+    let ctx: AudioContext | null = null;
+    let stopped = false;
+    const playBeep = () => {
+      if (stopped) return;
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!ctx) ctx = new AudioCtx();
+        if (ctx.state === 'suspended') void ctx.resume();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch {
+        // Ignore audio autoplay restrictions if any
+      }
+    };
+    playBeep();
+    const interval = window.setInterval(playBeep, 1200);
+    return () => {
+      stopped = true;
+      window.clearInterval(interval);
+      if (ctx) void ctx.close().catch(() => {});
+    };
+  }, [activeAlarms.length]);
   const [loading, setLoading] = useState<boolean>(() => Boolean(sessionStorage.getItem('sales_emp_token')));
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<SalesNavSection>('dashboard');
@@ -954,14 +1045,38 @@ export function App() {
 
                         <div style={{ display: 'flex', gap: '6px' }}>
                           {!isRecordingCall ? (
-                            <button
-                              type="button"
-                              onClick={startCallRecording}
+                            <>
+                            <label
                               className="sales-action-pill"
-                              style={{ background: 'linear-gradient(135deg, #E11D48, #BE123C)', padding: '6px 11px' }}
+                              style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', color: '#3730A3', padding: '6px 11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700 }}
                             >
-                              <Mic size={12.5} /> {recordedAudioUrl ? 'Re-record' : 'Start Recording'}
-                            </button>
+                              Upload Audio
+                              <input
+                                type="file"
+                                accept="audio/*"
+                                style={{ display: 'none' }}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|webm|aac|flac|opus)$/i.test(file.name)) {
+                                    setRecordError('Please select a valid audio file only.');
+                                    e.target.value = '';
+                                    return;
+                                  }
+                                  const reader = new FileReader();
+                                  reader.onload = () => {
+                                    if (typeof reader.result === 'string') {
+                                      setRecordedAudioUrl(reader.result);
+                                      setRecordedMimeType(file.type || 'audio/mpeg');
+                                      setRecordError('');
+                                    }
+                                  };
+                                  reader.readAsDataURL(file);
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                            </>
                           ) : (
                             <button
                               type="button"
@@ -1256,6 +1371,68 @@ export function App() {
           </div>
         );
       })()}
+
+      {activeAlarms.length > 0 && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div style={{ width: '100%', maxWidth: 460, maxHeight: '85vh', background: '#FFFFFF', borderRadius: 18, border: '2px solid #F59E0B', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg, #B45309 0%, #D97706 100%)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <BellRing size={22} />
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 900 }}>Follow-up Reminder Alarm ({activeAlarms.length})</div>
+                  <div style={{ fontSize: 11.5, opacity: 0.9 }}>Scheduled reminder time reached</div>
+                </div>
+              </div>
+              {activeAlarms.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    activeAlarms.forEach((a) => markAlarmDismissed(a._alarmKey || String(a._id)));
+                    setActiveAlarms([]);
+                  }}
+                  style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.4)', background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', fontWeight: 800, fontSize: 11.5, cursor: 'pointer' }}
+                >
+                  Stop All
+                </button>
+              )}
+            </div>
+            <div style={{ padding: '16px 20px', display: 'grid', gap: 14, overflowY: 'auto' }}>
+              {activeAlarms.map((alarm) => {
+                const phone = alarm.customerPhone || alarm.phone || alarm.mobile || alarm.lead?.phone || alarm.lead?.mobile;
+                const dismissOne = () => {
+                  markAlarmDismissed(alarm._alarmKey || String(alarm._id));
+                  setActiveAlarms((prev) => prev.filter((item) => item._alarmKey !== alarm._alarmKey));
+                };
+                return (
+                  <div key={alarm._alarmKey} style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #E2E8F0', background: '#F8FAFC', display: 'grid', gap: 8, fontSize: 13, color: '#1E293B' }}>
+                    <div><strong>Customer:</strong> {alarm.customerName || alarm.lead?.customerName || 'Prospect'}</div>
+                    {phone && <div><strong>Phone:</strong> {phone}</div>}
+                    {(alarm.leadId || alarm.lead?.leadId) && <div><strong>Lead ID:</strong> {alarm.leadId || alarm.lead?.leadId}</div>}
+                    <div><strong>Type:</strong> {alarm.followUpType || 'Phone Call'}</div>
+                    <div><strong>Scheduled Time:</strong> {new Date(alarm.followUpDate || alarm.nextFollowUpDate || alarm.reminderAt).toLocaleDateString('en-IN')}{alarm.followUpTime ? ` • ${alarm.followUpTime}` : ''}</div>
+                    {(alarm.notes || alarm.description || alarm.summary) && (
+                      <div style={{ padding: '8px 10px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', fontSize: 12 }}><strong>Note:</strong> {alarm.notes || alarm.description || alarm.summary}</div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                      {phone && (
+                        <a href={`tel:${phone}`} onClick={dismissOne} style={{ padding: '8px 14px', borderRadius: 9, border: '1px solid #86EFAC', background: '#DCFCE7', color: '#15803D', fontWeight: 800, fontSize: 12.5, textDecoration: 'none' }}>
+                          Call Client
+                        </a>
+                      )}
+                      <button type="button" onClick={() => { dismissOne(); setActiveSection('followups'); }} style={{ padding: '8px 14px', borderRadius: 9, border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+                        Reschedule
+                      </button>
+                      <button type="button" onClick={dismissOne} style={{ padding: '8px 16px', borderRadius: 9, border: 'none', background: '#DC2626', color: '#FFFFFF', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+                        Stop Alarm
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

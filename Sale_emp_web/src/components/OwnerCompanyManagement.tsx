@@ -185,7 +185,7 @@ export default function OwnerCompanyManagement({ tenant, auditLogs = [], apiBase
             key={t.id}
             type="button"
             onClick={() => setSection(t.id as any)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '9px 15px', borderRadius: '10px', border: 'none', background: section === t.id ? '#312E81' : 'transparent', color: section === t.id ? '#FFFFFF' : '#475569', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '9px 15px', borderRadius: '10px', border: section === t.id ? '1px solid #C7D2FE' : '1px solid transparent', background: section === t.id ? '#EEF2FF' : 'transparent', color: section === t.id ? '#3730A3' : '#475569', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
           >
             {t.icon} {t.label}
           </button>
@@ -203,7 +203,7 @@ export default function OwnerCompanyManagement({ tenant, auditLogs = [], apiBase
       {section === 'profile' && (
         <div style={{ display: 'grid', gap: '16px' }}>
           <section style={cardStyle}>
-            <h3 style={{ margin: '0 0 14px', fontSize: '16px', fontWeight: 900, color: '#1E293B' }}>Company Identity</h3>
+            <h3 style={{ margin: '0 0 14px', fontSize: '16px', fontWeight: 900, color: '#3730A3' }}>Company Identity</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
               <div><label style={labelStyle}>Company Name *</label><input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
               <div><label style={labelStyle}>Official Email *</label><input style={inputStyle} value={form.officialEmail} onChange={(e) => setForm({ ...form, officialEmail: e.target.value })} /></div>

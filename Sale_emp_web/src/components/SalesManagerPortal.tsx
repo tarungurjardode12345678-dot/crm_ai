@@ -618,14 +618,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   {/* 8 Clickable Executive KPI Cards */}
                   <div className="sales-hero-4 sales-stagger">
                     {[
-                      { label: 'TEAM PIPELINE VALUE', val: fmtINR(kpis.totalPipelineValue), sub: `${kpis.totalDeals} total deals · ${kpis.wonDeals} won`, pill: 'Live Deals', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'pipeline' as const },
-                      { label: 'MONTHLY REVENUE', val: fmtINR(kpis.monthlyRevenue), sub: `${kpis.targetAchievementPct}% of ${fmtINR(kpis.monthlyTeamTarget)}`, pill: `${kpis.targetAchievementPct}% Target`, accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 19 L20 15 L40 12 L60 7 L82 2', to: 'pipeline' as const },
-                      { label: 'TEAM MEMBERS', val: kpis.totalTeamMembers, sub: `${kpis.activeEmployees} Available now`, pill: 'Active Team', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 16 L22 14 L42 12 L62 6 L82 3', to: 'team' as const },
-                      { label: 'PENDING APPROVALS', val: kpis.pendingApprovals, sub: `${kpis.unassignedLeads} unassigned leads`, pill: 'Approvals', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 15 L22 13 L42 10 L62 8 L82 4', to: 'approvals' as const },
-                      { label: 'ASSIGNED LEADS', val: kpis.totalAssignedLeads, sub: `${kpis.qualifiedLeads} qualified / negotiation`, pill: 'Live Leads', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'leads' as const },
-                      { label: 'UNASSIGNED LEADS', val: kpis.unassignedLeads, sub: `${kpis.newLeadsToday} new today`, pill: 'Routing', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 12 L22 14 L42 10 L62 15 L82 7', to: 'leads' as const },
-                      { label: 'OVERDUE FOLLOW-UPS', val: kpis.overdueFollowUps, sub: `${kpis.followUpsDueToday} due today`, pill: 'Follow-ups', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 14 L22 16 L42 11 L62 13 L82 6', to: 'activities' as const },
-                      { label: 'TEAM CUSTOMERS', val: customers.length, sub: 'Active & converted accounts', pill: 'Accounts', accent: '#1E3A8A', bg: '#F8FAFC', border: '#E2E8F0', path: 'M2 19 L20 15 L40 12 L60 7 L82 2', to: 'customers' as const },
+                      { label: 'TEAM PIPELINE VALUE', val: fmtINR(kpis.totalPipelineValue), sub: `${kpis.totalDeals} total deals · ${kpis.wonDeals} won`, pill: 'Live Deals', accent: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'pipeline' as const },
+                      { label: 'MONTHLY REVENUE', val: fmtINR(kpis.monthlyRevenue), sub: `${kpis.targetAchievementPct}% of ${fmtINR(kpis.monthlyTeamTarget)}`, pill: `${kpis.targetAchievementPct}% Target`, accent: '#065F46', bg: '#ECFDF5', border: '#A7F3D0', path: 'M2 19 L20 15 L40 12 L60 7 L82 2', to: 'pipeline' as const },
+                      { label: 'TEAM MEMBERS', val: kpis.totalTeamMembers, sub: `${kpis.activeEmployees} Available now`, pill: 'Active Team', accent: '#075985', bg: '#F0F9FF', border: '#BAE6FD', path: 'M2 16 L22 14 L42 12 L62 6 L82 3', to: 'team' as const },
+                      { label: 'PENDING APPROVALS', val: kpis.pendingApprovals, sub: `${kpis.unassignedLeads} unassigned leads`, pill: 'Approvals', accent: '#92400E', bg: '#FFFBEB', border: '#FDE68A', path: 'M2 15 L22 13 L42 10 L62 8 L82 4', to: 'approvals' as const },
+                      { label: 'ASSIGNED LEADS', val: kpis.totalAssignedLeads, sub: `${kpis.qualifiedLeads} qualified / negotiation`, pill: 'Live Leads', accent: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE', path: 'M2 18 L22 14 L42 12 L62 6 L82 3', to: 'leads' as const },
+                      { label: 'UNASSIGNED LEADS', val: kpis.unassignedLeads, sub: `${kpis.newLeadsToday} new today`, pill: 'Routing', accent: '#92400E', bg: '#FFFBEB', border: '#FDE68A', path: 'M2 12 L22 14 L42 10 L62 15 L82 7', to: 'leads' as const },
+                      { label: 'OVERDUE FOLLOW-UPS', val: kpis.overdueFollowUps, sub: `${kpis.followUpsDueToday} due today`, pill: 'Follow-ups', accent: '#9F1239', bg: '#FFF1F2', border: '#FECDD3', path: 'M2 14 L22 16 L42 11 L62 13 L82 6', to: 'activities' as const },
+                      { label: 'TEAM CUSTOMERS', val: customers.length, sub: 'Active & converted accounts', pill: 'Accounts', accent: '#065F46', bg: '#ECFDF5', border: '#A7F3D0', path: 'M2 19 L20 15 L40 12 L60 7 L82 2', to: 'customers' as const },
                     ].map((c) => (
                       <div
                         key={c.label}
@@ -656,12 +656,12 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                       </h3>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px', alignItems: 'end', height: '165px', padding: '14px 10px 10px', backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                         {[
-                          { label: 'Leads', count: kpis.totalAssignedLeads, color: 'linear-gradient(180deg, #1E3A8A 0%, #0F172A 100%)' },
-                          { label: 'Qualified', count: kpis.qualifiedLeads, color: 'linear-gradient(180deg, #1E3A8A 0%, #4C1D95 100%)' },
-                          { label: 'Deals', count: kpis.totalDeals, color: 'linear-gradient(180deg, #1E3A8A 0%, #115E59 100%)' },
-                          { label: 'Won', count: kpis.wonDeals, color: 'linear-gradient(180deg, #1E3A8A 0%, #1E3A8A 100%)' },
-                          { label: 'Follow-ups', count: followUps.length, color: 'linear-gradient(180deg, #1E3A8A 0%, #1E3A8A 100%)' },
-                          { label: 'Calls', count: calls.length, color: 'linear-gradient(180deg, #3B82F6 0%, #1D4ED8 100%)' },
+                          { label: 'Leads', count: kpis.totalAssignedLeads, color: 'linear-gradient(180deg, #6366F1 0%, #4338CA 100%)' },
+                          { label: 'Qualified', count: kpis.qualifiedLeads, color: 'linear-gradient(180deg, #8B5CF6 0%, #6D28D9 100%)' },
+                          { label: 'Deals', count: kpis.totalDeals, color: 'linear-gradient(180deg, #0EA5E9 0%, #0369A1 100%)' },
+                          { label: 'Won', count: kpis.wonDeals, color: 'linear-gradient(180deg, #10B981 0%, #047857 100%)' },
+                          { label: 'Follow-ups', count: followUps.length, color: 'linear-gradient(180deg, #F59E0B 0%, #B45309 100%)' },
+                          { label: 'Calls', count: calls.length, color: 'linear-gradient(180deg, #14B8A6 0%, #0F766E 100%)' },
                         ].map((b, i) => {
                           const maxVal = Math.max(1, kpis.totalAssignedLeads, followUps.length, calls.length, kpis.totalDeals);
                           const h = Math.max(14, Math.round((b.count / maxVal) * 100));
@@ -914,24 +914,24 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                         <>
                           {/* 4 Growth & Conversion KPIs */}
                           <div className="sales-hero-4 sales-stagger" style={{ flexShrink: 0 }}>
-                            <div className="sales-kpi-card sales-sheen-card" style={{ background: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%)', border: '1px solid #CFE2FF', borderLeft: '4px solid #2563EB', borderRadius: '16px', padding: '14px 16px' }}>
-                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#1E40AF' }}>LEAD → DEAL CONVERSION</div>
-                              <div style={{ fontSize: '22px', fontWeight: 900, color: '#1E3A8A', marginTop: '4px' }}>{leadToDealPct}%</div>
+                            <div className="sales-kpi-card sales-sheen-card" style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '14px', padding: '16px 18px' }}>
+                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#4338CA' }}>LEAD → DEAL CONVERSION</div>
+                              <div style={{ fontSize: '23px', fontWeight: 900, color: '#3730A3', marginTop: '4px' }}>{leadToDealPct}%</div>
                               <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>{totalDealsCount} deals from {scopedLeads.length} leads</div>
                             </div>
-                            <div className="sales-kpi-card sales-sheen-card" style={{ background: 'linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 100%)', border: '1px solid #BBF7D0', borderLeft: '4px solid #1E3A8A', borderRadius: '16px', padding: '14px 16px' }}>
-                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#1E3A8A' }}>DEAL WIN RATE</div>
-                              <div style={{ fontSize: '22px', fontWeight: 900, color: '#1E3A8A', marginTop: '4px' }}>{winRatePct}%</div>
+                            <div className="sales-kpi-card sales-sheen-card" style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '14px', padding: '16px 18px' }}>
+                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#047857' }}>DEAL WIN RATE</div>
+                              <div style={{ fontSize: '23px', fontWeight: 900, color: '#065F46', marginTop: '4px' }}>{winRatePct}%</div>
                               <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>{wonDealsCount} won / {totalDealsCount} total</div>
                             </div>
-                            <div className="sales-kpi-card sales-sheen-card" style={{ background: 'linear-gradient(135deg, #FDF8EE 0%, #FFFFFF 100%)', border: '1px solid #F2DFB6', borderLeft: '4px solid #1E3A8A', borderRadius: '16px', padding: '14px 16px' }}>
-                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#1E3A8A' }}>AVG DEAL SIZE</div>
-                              <div style={{ fontSize: '22px', fontWeight: 900, color: '#1E3A8A', marginTop: '4px' }}>{fmtINR(avgDealSize)}</div>
+                            <div className="sales-kpi-card sales-sheen-card" style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '14px', padding: '16px 18px' }}>
+                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#B45309' }}>AVG DEAL SIZE</div>
+                              <div style={{ fontSize: '23px', fontWeight: 900, color: '#92400E', marginTop: '4px' }}>{fmtINR(avgDealSize)}</div>
                               <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Across {totalDealsCount} deals</div>
                             </div>
-                            <div className="sales-kpi-card sales-sheen-card" style={{ background: 'linear-gradient(135deg, #FAF5FF 0%, #FFFFFF 100%)', border: '1px solid #E9D5FF', borderLeft: '4px solid #1E3A8A', borderRadius: '16px', padding: '14px 16px' }}>
-                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#1E3A8A' }}>PIPELINE VALUE</div>
-                              <div style={{ fontSize: '22px', fontWeight: 900, color: '#1E3A8A', marginTop: '4px' }}>{fmtINR(totalDealVal)}</div>
+                            <div className="sales-kpi-card sales-sheen-card" style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '14px', padding: '16px 18px' }}>
+                              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#0369A1' }}>PIPELINE VALUE</div>
+                              <div style={{ fontSize: '23px', fontWeight: 900, color: '#075985', marginTop: '4px' }}>{fmtINR(totalDealVal)}</div>
                               <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Active deal volume</div>
                             </div>
                           </div>

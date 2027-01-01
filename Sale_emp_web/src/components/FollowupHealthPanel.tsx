@@ -81,7 +81,7 @@ export const FollowupHealthPanel: React.FC<Props> = ({ followUps = [], tasks = [
   const cardStyle: React.CSSProperties = { padding: 17, border: '1px solid #E2E8F0', borderRadius: 16, background: 'linear-gradient(145deg,#FFFFFF,#FAFBFF)', boxShadow: '0 8px 23px rgba(30,41,59,.055)' };
 
   return <div style={{ display: 'grid', gap: 15 }}>
-    <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 11 }}>{kpis.map((item) => <article key={item.label} onClick={item.onClick} style={{ padding: 15, border: `1px solid ${item.color}30`, borderTop: `3px solid ${item.color}`, borderRadius: 14, background: `linear-gradient(145deg,#FFF,${item.bg})`, cursor: 'pointer' }}><div style={{ display: 'flex', justifyContent: 'space-between', color: item.color }}><span style={{ color: '#64748B', fontSize: 10, fontWeight: 900, textTransform: 'uppercase' }}>{item.label}</span>{item.icon}</div><strong style={{ display: 'block', marginTop: 7, color: item.color, fontSize: 25 }}>{item.value}</strong></article>)}</section>
+    <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 }}>{kpis.map((item, idx) => { const tones = [{ bg: '#EEF2FF', bd: '#C7D2FE', fg: '#3730A3' }, { bg: '#ECFDF5', bd: '#A7F3D0', fg: '#065F46' }, { bg: '#FFFBEB', bd: '#FDE68A', fg: '#92400E' }, { bg: '#F0F9FF', bd: '#BAE6FD', fg: '#075985' }]; const t = tones[idx % tones.length]; return <article key={item.label} onClick={item.onClick} style={{ padding: '18px 20px', border: `1px solid ${t.bd}`, borderRadius: 14, background: t.bg, boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)', minHeight: 100, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', cursor: 'pointer' }}><div style={{ display: 'flex', justifyContent: 'space-between', color: t.fg }}><span style={{ color: t.fg, fontSize: 10.5, fontWeight: 900, textTransform: 'uppercase' }}>{item.label}</span>{item.icon}</div><strong style={{ display: 'block', marginTop: 7, color: t.fg, fontSize: 25 }}>{item.value}</strong></article>; })}</section>
     <section style={{ ...cardStyle, display: 'flex', gap: 9, flexWrap: 'wrap', alignItems: 'center' }}>
       <label style={{ display: 'grid', gap: 4, color: '#64748B', fontSize: 10, fontWeight: 900 }}>PERIOD<select value={period} onChange={(e) => setPeriod(e.target.value)} style={selectStyle}><option value="1">Today</option><option value="past-7">Last 7 days</option><option value="past-30">Last 30 days</option><option value="past-90">Last 90 days</option><option value="next-7">Next 7 days</option><option value="next-30">Next 30 days</option><option value="all">All time</option></select></label>
       <label style={{ display: 'grid', gap: 4, color: '#64748B', fontSize: 10, fontWeight: 900 }}>EMPLOYEE<select value={employee} onChange={(e) => setEmployee(e.target.value)} style={selectStyle}><option value="all">All employees</option>{employees.map((person: any) => <option key={idOf(person)} value={idOf(person)}>{person.name} · {person.role}</option>)}</select></label>
@@ -128,11 +128,11 @@ export const FollowupHealthPanel: React.FC<Props> = ({ followUps = [], tasks = [
                 <React.Fragment key={rowKey}>
                 <tr onClick={() => setExpandedId(isExpanded ? null : rowKey)} style={{ borderBottom: '1px solid #F1F5F9', cursor: 'pointer', background: isExpanded ? '#F8FAFC' : 'transparent' }}>
                   <td style={{ padding: '10px' }}>
-                    <div style={{ fontWeight: 800, color: '#0F172A' }}>{row._title}</div>
+                    <div style={{ fontWeight: 800, color: '#3730A3' }}>{row._title}</div>
                     <div style={{ fontSize: 11, color: '#64748B' }}>{row._reference} • {row._channel}</div>
                   </td>
                   <td style={{ padding: '10px', fontWeight: 700, color: '#334155' }}>{row._kind}</td>
-                  <td style={{ padding: '10px', fontWeight: 700, color: '#0F172A' }}>{row._employeeName}</td>
+                  <td style={{ padding: '10px', fontWeight: 700, color: '#0369A1' }}>{row._employeeName}</td>
                   <td style={{ padding: '10px', color: '#475569', fontWeight: 600 }}>{row._managerName}</td>
                   <td style={{ padding: '10px', color: '#334155', whiteSpace: 'nowrap' }}>{row._dateParsed ? row._dateParsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                   <td style={{ padding: '10px' }}>
@@ -151,31 +151,31 @@ export const FollowupHealthPanel: React.FC<Props> = ({ followUps = [], tasks = [
                         return (
                           <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '14px 16px', display: 'grid', gap: 12 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                              <div style={{ fontSize: 13, fontWeight: 900, color: '#0F172A' }}>
+                              <div style={{ fontSize: 13, fontWeight: 900, color: '#3730A3' }}>
                                 {row._title} — {row._reference} ({row._channel})
                               </div>
                               <div style={{ display: 'flex', gap: 6 }}>
-                                {phone && <a href={`tel:${phone}`} style={{ padding: '5px 11px', borderRadius: 7, background: '#059669', color: '#FFF', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>Direct Call</a>}
-                                {waNum && <a href={`https://wa.me/${waNum}`} target="_blank" rel="noreferrer" style={{ padding: '5px 11px', borderRadius: 7, background: '#16A34A', color: '#FFF', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>WhatsApp</a>}
+                                {phone && <a href={`tel:${phone}`} style={{ padding: '5px 11px', borderRadius: 7, border: '1px solid #7DD3FC', background: '#E0F2FE', color: '#0369A1', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>Direct Call</a>}
+                                {waNum && <a href={`https://wa.me/${waNum}`} target="_blank" rel="noreferrer" style={{ padding: '5px 11px', borderRadius: 7, border: '1px solid #86EFAC', background: '#DCFCE7', color: '#15803D', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>WhatsApp</a>}
                               </div>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, fontSize: 12.5 }}>
-                              <div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, fontSize: 12.5 }}>
+                              <div style={{ padding: '8px 12px', borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                                 <div style={{ fontSize: 10.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Client / Lead</div>
-                                <div style={{ fontWeight: 800, color: '#0F172A', marginTop: 2 }}>{row._title}{phone ? ` (${phone})` : ''}</div>
+                                <div style={{ fontWeight: 800, color: '#3730A3', marginTop: 2 }}>{row._title}{phone ? ` (${phone})` : ''}</div>
                                 {linkedLead?.createdAt && <div style={{ fontSize: 11, color: '#64748B' }}>Lead: {new Date(linkedLead.createdAt).toLocaleDateString('en-IN')} • {linkedLead.lifecycleStage || 'New'}</div>}
                               </div>
-                              <div>
+                              <div style={{ padding: '8px 12px', borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                                 <div style={{ fontSize: 10.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Sales Employee</div>
-                                <div style={{ fontWeight: 800, color: '#0F172A', marginTop: 2 }}>{row._employeeName}</div>
+                                <div style={{ fontWeight: 800, color: '#0369A1', marginTop: 2 }}>{row._employeeName}</div>
                               </div>
-                              <div>
+                              <div style={{ padding: '8px 12px', borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                                 <div style={{ fontSize: 10.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Reporting Manager</div>
-                                <div style={{ fontWeight: 800, color: '#312E81', marginTop: 2 }}>{row._managerName}</div>
+                                <div style={{ fontWeight: 800, color: '#6D28D9', marginTop: 2 }}>{row._managerName}</div>
                               </div>
-                              <div>
+                              <div style={{ padding: '8px 12px', borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                                 <div style={{ fontSize: 10.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Result / Outcome</div>
-                                <div style={{ fontWeight: 700, color: '#0F172A', marginTop: 2 }}>
+                                <div style={{ fontWeight: 700, color: '#065F46', marginTop: 2 }}>
                                   {cd ? (cd.summary || cd.customerResponse || cd.nextAction || row._details || 'Completed') : (row._details || 'Pending update')}
                                 </div>
                                 {cd?.interestLevel && <div style={{ fontSize: 11, color: '#4F46E5', fontWeight: 700 }}>Interest: {cd.interestLevel}</div>}
@@ -184,11 +184,11 @@ export const FollowupHealthPanel: React.FC<Props> = ({ followUps = [], tasks = [
                             </div>
                             {Array.isArray(linkedLead?.timeline) && linkedLead.timeline.length > 0 && (
                               <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: 8 }}>
-                                <div style={{ fontSize: 11, fontWeight: 900, color: '#0F172A', marginBottom: 4 }}>Recent Lead Actions &amp; Calls</div>
-                                <div style={{ display: 'grid', gap: 4 }}>
+                                <div style={{ fontSize: 11, fontWeight: 900, color: '#3730A3', marginBottom: 4 }}>Recent Lead Actions &amp; Calls</div>
+                                <div style={{ display: 'grid', gap: 6 }}>
                                   {linkedLead.timeline.slice(-5).reverse().map((act: any, ai: number) => (
-                                    <div key={ai} style={{ fontSize: 11.5, color: '#475569', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                                      <span><strong>{act.title || act.type}</strong>{act.description ? ` — ${act.description}` : ''}</span>
+                                    <div key={ai} style={{ fontSize: 11.5, color: '#475569', display: 'flex', justifyContent: 'space-between', gap: 8, paddingBottom: 4, borderBottom: '1px dashed #E2E8F0' }}>
+                                      <span><strong style={{ color: '#1E40AF' }}>{act.title || act.type}</strong>{act.description ? ` — ${act.description}` : ''}</span>
                                       <span style={{ fontSize: 10.5, color: '#64748B', whiteSpace: 'nowrap' }}>{act.createdAt ? new Date(act.createdAt).toLocaleString('en-IN') : ''}</span>
                                     </div>
                                   ))}

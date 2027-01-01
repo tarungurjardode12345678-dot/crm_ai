@@ -139,15 +139,14 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   }, [tasks, filter]);
 
   const filteredFollowUps = useMemo(() => {
-    if (filter === 'all') return followUps;
-    if (filter === 'overdue') {
-      return followUps.filter((f) => f.status !== 'Completed' && new Date(f.followUpDate) < new Date());
-    }
-    if (filter === 'today') {
-      const today = new Date().toDateString();
-      return followUps.filter((f) => new Date(f.followUpDate).toDateString() === today);
-    }
-    return followUps.filter((f) => f.status?.toLowerCase() === filter);
+    const base = filter === 'all'
+      ? [...followUps]
+      : filter === 'overdue'
+        ? followUps.filter((f) => f.status !== 'Completed' && new Date(f.followUpDate) < new Date())
+        : filter === 'today'
+          ? followUps.filter((f) => new Date(f.followUpDate).toDateString() === new Date().toDateString())
+          : followUps.filter((f) => f.status?.toLowerCase() === filter);
+    return base.sort((a, b) => new Date(b.updatedAt || b.createdAt || b.followUpDate || 0).getTime() - new Date(a.updatedAt || a.createdAt || a.followUpDate || 0).getTime());
   }, [followUps, filter]);
 
   const filteredCalls = useMemo(() => {
@@ -248,6 +247,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               </button>
             ))}
           </div>
+          {mode === 'calls' && (
+            <button type="button" onClick={() => { setEditingMeeting(null); setShowCreate(true); }} style={{ padding: '8px 14px', borderRadius: '10px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              Upload Recording
+            </button>
+          )}
           <button type="button" onClick={() => { setEditingMeeting(null); setShowCreate(true); }} className="sales-btn-primary">
             <Plus size={14} /> {titles[mode].btn}
           </button>
@@ -769,6 +773,40 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                               ) : (
                                 <span style={{ fontSize: '11px', color: '#94A3B8' }}>No audio attached</span>
                               )}
+                              <label style={{ alignSelf: 'flex-start', padding: '4px 9px', borderRadius: '8px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}>
+                                Upload Recording
+                                <input
+                                  type="file"
+                                  accept="audio/*"
+                                  style={{ display: 'none' }}
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file || !onLogCall) return;
+                                    if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|webm|aac|flac|opus)$/i.test(file.name)) {
+                                      window.alert('Please select a valid audio file only.');
+                                      e.target.value = '';
+                                      return;
+                                    }
+                                    const reader = new FileReader();
+                                    reader.onload = () => {
+                                      if (typeof reader.result === 'string') {
+                                        void onLogCall({
+                                          customerName: c.customerName,
+                                          phone: c.phone,
+                                          leadId: c.lead,
+                                          direction: c.direction || 'Outgoing',
+                                          outcome: c.outcome || 'Connected',
+                                          notes: c.notes || `Uploaded recording for ${c.customerName}`,
+                                          recordingDataUrl: reader.result,
+                                          recordingMimeType: file.type || 'audio/mpeg',
+                                        });
+                                      }
+                                    };
+                                    reader.readAsDataURL(file);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
                               {c.sentToSenior ? (
                                 <span style={{ alignSelf: 'flex-start', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0' }}>
                                   Sent to {c.seniorManagerName || reportingManagerName || 'Senior Sir'}

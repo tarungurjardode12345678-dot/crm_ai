@@ -43,14 +43,14 @@ const compactINR = (n: number) => {
 };
 
 const SOURCE_COLORS: Record<string, string> = {
-  WhatsApp: '#10B981',
-  Instagram: '#E11D48',
-  LinkedIn: '#2563EB',
+  WhatsApp: '#3E103E',
+  Instagram: '#3E103E',
+  LinkedIn: '#3E103E',
   Facebook: '#4F46E5',
   Website: '#803160',
-  'Phone Call': '#D97706',
-  Referral: '#059669',
-  Campaign: '#7C3AED',
+  'Phone Call': '#3E103E',
+  Referral: '#3E103E',
+  Campaign: '#3E103E',
   'Manual Entry': '#475569',
 };
 
@@ -118,25 +118,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     preset: string;
   }> = [
     { label: 'Total Assigned Leads', value: kpis.totalAssignedLeads, color: '#803160', bg: '#FDF4F9', border: '#EBD3E2', icon: Layers, cat: 'pipeline', targetSection: 'leads', preset: 'All' },
-    { label: 'New Leads', value: kpis.newLeads, color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE', icon: Sparkles, cat: 'pipeline', targetSection: 'leads', preset: 'New' },
-    { label: 'Uncontacted Leads', value: kpis.uncontactedLeads, color: '#E11D48', bg: '#FFF1F2', border: '#FECDD3', icon: AlertCircle, cat: 'pipeline', targetSection: 'leads', preset: 'Uncontacted' },
-    { label: 'Contacted Leads', value: kpis.contactedLeads, color: '#0284C7', bg: '#F0F9FF', border: '#BAE6FD', icon: PhoneCall, cat: 'pipeline', targetSection: 'leads', preset: 'Contacted' },
-    { label: 'Interested Leads', value: kpis.interestedLeads, color: '#059669', bg: '#ECFDF5', border: '#A7F3D0', icon: Flame, cat: 'pipeline', targetSection: 'leads', preset: 'Interested' },
-    { label: 'Qualified Leads', value: kpis.qualifiedLeads, color: '#7C3AED', bg: '#F5F3FF', border: '#DDD6FE', icon: CheckCircle2, cat: 'pipeline', targetSection: 'leads', preset: 'Qualified' },
-    { label: 'Proposal Sent', value: kpis.proposalSentLeads, color: '#D97706', bg: '#FFFBEB', border: '#FDE68A', icon: FileText, cat: 'pipeline', targetSection: 'leads', preset: 'Proposal Sent' },
-    { label: 'Negotiation Leads', value: kpis.negotiationLeads, color: '#EA580C', bg: '#FFF7ED', border: '#FED7AA', icon: TrendingUp, cat: 'pipeline', targetSection: 'leads', preset: 'Negotiation' },
-    { label: 'Won Leads', value: kpis.wonLeads, color: '#16A36A', bg: '#ECFDF5', border: '#86EFAC', icon: Award, cat: 'revenue', targetSection: 'leads', preset: 'Won' },
-    { label: 'Lost Leads', value: kpis.lostLeads, color: '#BE123C', bg: '#FFF1F2', border: '#FDA4AF', icon: AlertCircle, cat: 'pipeline', targetSection: 'leads', preset: 'Lost' },
-    { label: 'Follow-up Pending', value: kpis.followUpPending, color: '#D97706', bg: '#FFFBEB', border: '#FDE68A', icon: Clock, cat: 'activity', targetSection: 'followups', preset: 'Pending' },
-    { label: 'Overdue Follow-ups', value: kpis.overdueFollowUps, color: '#E11D48', bg: '#FFF1F2', border: '#FECDD3', icon: Flame, cat: 'activity', targetSection: 'followups', preset: 'Overdue' },
-    { label: "Today's Tasks", value: kpis.todaysTasks, color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE', icon: CheckSquare, cat: 'activity', targetSection: 'tasks', preset: 'Today' },
-    { label: 'Pending Tasks', value: kpis.pendingTasks, color: '#B45309', bg: '#FEF3C7', border: '#FDE68A', icon: Clock, cat: 'activity', targetSection: 'tasks', preset: 'Pending' },
-    { label: 'Completed Tasks', value: kpis.completedTasks, color: '#059669', bg: '#ECFDF5', border: '#A7F3D0', icon: CheckCircle2, cat: 'activity', targetSection: 'tasks', preset: 'Completed' },
-    { label: 'Upcoming Meetings', value: kpis.upcomingMeetings, color: '#7C3AED', bg: '#F5F3FF', border: '#DDD6FE', icon: Calendar, cat: 'activity', targetSection: 'meetings', preset: 'Upcoming' },
+    { label: 'New Leads', value: kpis.newLeads, color: '#3E103E', bg: '#FAF5F8', border: '#BFDBFE', icon: Sparkles, cat: 'pipeline', targetSection: 'leads', preset: 'New' },
+    { label: 'Uncontacted Leads', value: kpis.uncontactedLeads, color: '#3E103E', bg: '#FAF5F8', border: '#FECDD3', icon: AlertCircle, cat: 'pipeline', targetSection: 'leads', preset: 'Uncontacted' },
+    { label: 'Contacted Leads', value: kpis.contactedLeads, color: '#3E103E', bg: '#FAF5F8', border: '#BAE6FD', icon: PhoneCall, cat: 'pipeline', targetSection: 'leads', preset: 'Contacted' },
+    { label: 'Interested Leads', value: kpis.interestedLeads, color: '#3E103E', bg: '#FAF5F8', border: '#A7F3D0', icon: Flame, cat: 'pipeline', targetSection: 'leads', preset: 'Interested' },
+    { label: 'Qualified Leads', value: kpis.qualifiedLeads, color: '#3E103E', bg: '#FAF5F8', border: '#DDD6FE', icon: CheckCircle2, cat: 'pipeline', targetSection: 'leads', preset: 'Qualified' },
+    { label: 'Proposal Sent', value: kpis.proposalSentLeads, color: '#3E103E', bg: '#FAF5F8', border: '#FDE68A', icon: FileText, cat: 'pipeline', targetSection: 'leads', preset: 'Proposal Sent' },
+    { label: 'Negotiation Leads', value: kpis.negotiationLeads, color: '#3E103E', bg: '#FAF5F8', border: '#FED7AA', icon: TrendingUp, cat: 'pipeline', targetSection: 'leads', preset: 'Negotiation' },
+    { label: 'Won Leads', value: kpis.wonLeads, color: '#16A36A', bg: '#FAF5F8', border: '#86EFAC', icon: Award, cat: 'revenue', targetSection: 'leads', preset: 'Won' },
+    { label: 'Lost Leads', value: kpis.lostLeads, color: '#3E103E', bg: '#FAF5F8', border: '#FDA4AF', icon: AlertCircle, cat: 'pipeline', targetSection: 'leads', preset: 'Lost' },
+    { label: 'Follow-up Pending', value: kpis.followUpPending, color: '#3E103E', bg: '#FAF5F8', border: '#FDE68A', icon: Clock, cat: 'activity', targetSection: 'followups', preset: 'Pending' },
+    { label: 'Overdue Follow-ups', value: kpis.overdueFollowUps, color: '#3E103E', bg: '#FAF5F8', border: '#FECDD3', icon: Flame, cat: 'activity', targetSection: 'followups', preset: 'Overdue' },
+    { label: "Today's Tasks", value: kpis.todaysTasks, color: '#3E103E', bg: '#FAF5F8', border: '#BFDBFE', icon: CheckSquare, cat: 'activity', targetSection: 'tasks', preset: 'Today' },
+    { label: 'Pending Tasks', value: kpis.pendingTasks, color: '#3E103E', bg: '#FAF5F8', border: '#FDE68A', icon: Clock, cat: 'activity', targetSection: 'tasks', preset: 'Pending' },
+    { label: 'Completed Tasks', value: kpis.completedTasks, color: '#3E103E', bg: '#FAF5F8', border: '#A7F3D0', icon: CheckCircle2, cat: 'activity', targetSection: 'tasks', preset: 'Completed' },
+    { label: 'Upcoming Meetings', value: kpis.upcomingMeetings, color: '#3E103E', bg: '#FAF5F8', border: '#DDD6FE', icon: Calendar, cat: 'activity', targetSection: 'meetings', preset: 'Upcoming' },
     { label: 'Total Customers', value: kpis.totalCustomers, color: '#0F172A', bg: '#F8FAFC', border: '#CBD5E1', icon: Users, cat: 'revenue', targetSection: 'customers', preset: 'All' },
     { label: 'Total Deals', value: kpis.totalDeals, color: '#803160', bg: '#FDF4F9', border: '#EBD3E2', icon: Briefcase, cat: 'revenue', targetSection: 'deals', preset: 'All' },
-    { label: 'Total Quotation Value', value: compactINR(kpis.totalQuotationValue), color: '#B58A45', bg: '#FEF9EC', border: '#F5DF9D', icon: FileText, cat: 'revenue', targetSection: 'quotations', preset: 'All' },
-    { label: 'Converted Revenue', value: compactINR(kpis.convertedRevenue), color: '#16A36A', bg: '#ECFDF5', border: '#86EFAC', icon: IndianRupee, cat: 'revenue', targetSection: 'deals', preset: 'Won' },
+    { label: 'Total Quotation Value', value: compactINR(kpis.totalQuotationValue), color: '#3E103E', bg: '#FEF9EC', border: '#F5DF9D', icon: FileText, cat: 'revenue', targetSection: 'quotations', preset: 'All' },
+    { label: 'Converted Revenue', value: compactINR(kpis.convertedRevenue), color: '#16A36A', bg: '#FAF5F8', border: '#86EFAC', icon: IndianRupee, cat: 'revenue', targetSection: 'deals', preset: 'Won' },
   ];
 
   const visibleKpis = kpiCategory === 'all' ? kpiCards : kpiCards.filter((c) => c.cat === kpiCategory);
@@ -156,8 +156,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         legendA: 'Pipeline / Target',
         legendB: 'Won / Forecast Curve',
         colorA: 'linear-gradient(180deg, #803160 0%, #3E103E 100%)',
-        colorB: 'linear-gradient(180deg, #FBBF24 0%, #B58A45 100%)',
-        strokeColor: '#10B981',
+        colorB: 'linear-gradient(180deg, #FBBF24 0%, #3E103E 100%)',
+        strokeColor: '#3E103E',
         isCurrency: true,
         items: [
           { label: 'Target', valA: baseTarget, valB: wonRev },
@@ -178,9 +178,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         subtitle: 'Daily outreach volume across leads, follow-ups & calls',
         legendA: 'Leads Touched',
         legendB: 'Calls & Follow-ups',
-        colorA: 'linear-gradient(180deg, #3B82F6 0%, #1D4ED8 100%)',
-        colorB: 'linear-gradient(180deg, #10B981 0%, #047857 100%)',
-        strokeColor: '#F59E0B',
+        colorA: 'linear-gradient(180deg, #3B82F6 0%, #3E103E 100%)',
+        colorB: 'linear-gradient(180deg, #3E103E 0%, #047857 100%)',
+        strokeColor: '#3E103E',
         isCurrency: false,
         items: days.map((d, i) => ({
           label: d,
@@ -196,9 +196,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         subtitle: 'Stage-by-stage sales qualification conversion curve',
         legendA: 'Stage Volume',
         legendB: 'Progressed / Won',
-        colorA: 'linear-gradient(180deg, #7C3AED 0%, #4C1D95 100%)',
-        colorB: 'linear-gradient(180deg, #10B981 0%, #047857 100%)',
-        strokeColor: '#B58A45',
+        colorA: 'linear-gradient(180deg, #3E103E 0%, #4C1D95 100%)',
+        colorB: 'linear-gradient(180deg, #3E103E 0%, #047857 100%)',
+        strokeColor: '#3E103E',
         isCurrency: false,
         items: [
           { label: 'Assigned', valA: kpis.totalAssignedLeads, valB: kpis.contactedLeads },
@@ -214,9 +214,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       subtitle: 'Closed outcomes paired with call & meeting completion cadence',
       legendA: 'Won / Completed',
       legendB: 'Lost / Pending',
-      colorA: 'linear-gradient(180deg, #16A36A 0%, #15803D 100%)',
-      colorB: 'linear-gradient(180deg, #F43F5E 0%, #BE123C 100%)',
-      strokeColor: '#2563EB',
+      colorA: 'linear-gradient(180deg, #16A36A 0%, #3E103E 100%)',
+      colorB: 'linear-gradient(180deg, #F43F5E 0%, #3E103E 100%)',
+      strokeColor: '#3E103E',
       isCurrency: false,
       items: [
         { label: 'Deals', valA: targetProgress.dealsWonCount, valB: kpis.lostLeads },
@@ -250,11 +250,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const quickActions = [
     { label: '+ Add Lead', action: 'lead' as const, icon: PlusCircle, bg: 'linear-gradient(135deg, #FAF2F7, #F3E3EE)', color: '#803160', border: '#E4C5D7' },
-    { label: '+ Follow-up', action: 'followup' as const, icon: Clock, bg: 'linear-gradient(135deg, #FFFBEB, #FEF3C7)', color: '#B45309', border: '#FCD34D' },
-    { label: '+ Add Task', action: 'task' as const, icon: CheckSquare, bg: 'linear-gradient(135deg, #EFF6FF, #DBEAFE)', color: '#1D4ED8', border: '#93C5FD' },
-    { label: '+ Log Call', action: 'call' as const, icon: PhoneCall, bg: 'linear-gradient(135deg, #ECFDF5, #D1FAE5)', color: '#047857', border: '#6EE7B7' },
-    { label: '+ Meeting', action: 'meeting' as const, icon: Calendar, bg: 'linear-gradient(135deg, #F5F3FF, #EDE9FE)', color: '#6D28D9', border: '#C4B5FD' },
-    { label: '+ Quotation', action: 'quote' as const, icon: FileText, bg: 'linear-gradient(135deg, #FEF9EC, #FDE68A)', color: '#92400E', border: '#F59E0B' },
+    { label: '+ Follow-up', action: 'followup' as const, icon: Clock, bg: 'linear-gradient(135deg, #FAF5F8, #FAF5F8)', color: '#3E103E', border: '#FCD34D' },
+    { label: '+ Add Task', action: 'task' as const, icon: CheckSquare, bg: 'linear-gradient(135deg, #FAF5F8, #DBEAFE)', color: '#3E103E', border: '#93C5FD' },
+    { label: '+ Log Call', action: 'call' as const, icon: PhoneCall, bg: 'linear-gradient(135deg, #FAF5F8, #D1FAE5)', color: '#047857', border: '#6EE7B7' },
+    { label: '+ Meeting', action: 'meeting' as const, icon: Calendar, bg: 'linear-gradient(135deg, #FAF5F8, #EDE9FE)', color: '#6D28D9', border: '#C4B5FD' },
+    { label: '+ Quotation', action: 'quote' as const, icon: FileText, bg: 'linear-gradient(135deg, #FEF9EC, #FDE68A)', color: '#92400E', border: '#3E103E' },
   ];
 
   const heroCards = [
@@ -263,8 +263,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       big: kpis.totalAssignedLeads,
       sub: `${kpis.newLeads} New • ${kpis.interestedLeads + kpis.qualifiedLeads} Qualified`,
       pill: 'Live Leads',
-      accent: '#2563EB',
-      bg: 'linear-gradient(145deg, #FFFFFF 0%, #EFF6FF 100%)',
+      accent: '#3E103E',
+      bg: 'linear-gradient(145deg, #FFFFFF 0%, #FAF5F8 100%)',
       border: '#BFDBFE',
       spark: 'M 0 28 C 20 26, 30 14, 50 18 C 70 22, 85 6, 110 8',
       icon: Target,
@@ -276,8 +276,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       big: formatINR(kpis.convertedRevenue),
       sub: `${targetProgress.dealsWonCount} Won • ${targetProgress.conversionRate}% Win`,
       pill: `${quotaPct}% Target`,
-      accent: '#059669',
-      bg: 'linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%)',
+      accent: '#3E103E',
+      bg: 'linear-gradient(145deg, #FFFFFF 0%, #FAF5F8 100%)',
       border: '#A7F3D0',
       spark: 'M 0 30 C 25 28, 40 20, 60 15 C 80 10, 95 4, 110 3',
       icon: IndianRupee,
@@ -289,7 +289,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       big: formatINR(kpis.totalQuotationValue),
       sub: `Expected Forecast: ${compactINR(targetProgress.expectedRevenue)}`,
       pill: `${quotations.length} Quotes`,
-      accent: '#B58A45',
+      accent: '#3E103E',
       bg: 'linear-gradient(145deg, #FFFFFF 0%, #FEF9EC 100%)',
       border: '#FDE68A',
       spark: 'M 0 24 C 22 18, 44 26, 66 13 C 88 4, 98 11, 110 6',
@@ -302,8 +302,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       big: kpis.followUpPending + kpis.overdueFollowUps,
       sub: `${kpis.overdueFollowUps} Overdue • ${highPriorityLeads.length} Urgent`,
       pill: kpis.overdueFollowUps > 0 ? 'Action Due' : 'On SLA',
-      accent: '#E11D48',
-      bg: 'linear-gradient(145deg, #FFFFFF 0%, #FFF1F2 100%)',
+      accent: '#3E103E',
+      bg: 'linear-gradient(145deg, #FFFFFF 0%, #FAF5F8 100%)',
       border: '#FECDD3',
       spark: 'M 0 12 C 25 22, 45 8, 70 18 C 88 26, 98 12, 110 9',
       icon: Flame,
@@ -619,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </h3>
               <p style={{ margin: '3px 0 0', fontSize: '11.5px', color: '#64748B' }}>{chartData.subtitle}</p>
             </div>
-            <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', padding: '4px 10px', borderRadius: '999px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#3E103E', backgroundColor: '#FAF5F8', border: '1px solid #A7F3D0', padding: '4px 10px', borderRadius: '999px' }}>
               {targetProgress.conversionRate}% Win Rate
             </span>
           </div>
@@ -820,7 +820,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0E1828', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <PieChart size={18} color="#B58A45" /> Quota & Channel Insights
+              <PieChart size={18} color="#3E103E" /> Quota & Channel Insights
             </h3>
             <div className="sales-pill-tabs">
               <button type="button" onClick={() => setRightTab('quota')} className={`sales-pill-tab ${rightTab === 'quota' ? 'active' : ''}`}>
@@ -858,11 +858,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '11.5px' }}>
                   <div>
                     <div style={{ color: '#64748B', fontWeight: 700 }}>Achieved</div>
-                    <div style={{ fontWeight: 900, color: '#059669', fontSize: '13.5px' }}>{compactINR(targetProgress.achievedAmount)}</div>
+                    <div style={{ fontWeight: 900, color: '#3E103E', fontSize: '13.5px' }}>{compactINR(targetProgress.achievedAmount)}</div>
                   </div>
                   <div>
                     <div style={{ color: '#64748B', fontWeight: 700 }}>Remaining</div>
-                    <div style={{ fontWeight: 900, color: '#B45309', fontSize: '13.5px' }}>{compactINR(targetProgress.remainingTarget)}</div>
+                    <div style={{ fontWeight: 900, color: '#3E103E', fontSize: '13.5px' }}>{compactINR(targetProgress.remainingTarget)}</div>
                   </div>
                   <div>
                     <div style={{ color: '#64748B', fontWeight: 700 }}>Follow-up Rate</div>
@@ -870,7 +870,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                   <div>
                     <div style={{ color: '#64748B', fontWeight: 700 }}>Calls + Mtgs</div>
-                    <div style={{ fontWeight: 900, color: '#2563EB', fontSize: '13.5px' }}>{calls.length + meetings.length}</div>
+                    <div style={{ fontWeight: 900, color: '#3E103E', fontSize: '13.5px' }}>{calls.length + meetings.length}</div>
                   </div>
                 </div>
               </div>
@@ -878,8 +878,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
                 {[
                   { label: 'Total Assigned Leads', count: kpis.totalAssignedLeads, color: '#3E103E' },
-                  { label: 'Qualified & Interested', count: kpis.interestedLeads + kpis.qualifiedLeads, color: '#2563EB' },
-                  { label: 'Proposal & Negotiation', count: kpis.proposalSentLeads + kpis.negotiationLeads, color: '#D97706' },
+                  { label: 'Qualified & Interested', count: kpis.interestedLeads + kpis.qualifiedLeads, color: '#3E103E' },
+                  { label: 'Proposal & Negotiation', count: kpis.proposalSentLeads + kpis.negotiationLeads, color: '#3E103E' },
                   { label: 'Won / Converted', count: kpis.wonLeads, color: '#16A36A' },
                 ].map((f) => {
                   const maxF = Math.max(1, kpis.totalAssignedLeads);
@@ -1073,13 +1073,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="sales-today-grid">
             {[
-              { label: 'High Priority Leads', val: highPriorityLeads.length, sec: 'leads' as SalesNavSection, preset: 'High Priority', color: '#E11D48', bg: '#FFF1F2' },
-              { label: 'Overdue Follow-ups', val: kpis.overdueFollowUps, sec: 'followups' as SalesNavSection, preset: 'Overdue', color: '#EA580C', bg: '#FFF7ED' },
-              { label: "Today's Tasks", val: kpis.todaysTasks, sec: 'tasks' as SalesNavSection, preset: 'Today', color: '#2563EB', bg: '#EFF6FF' },
-              { label: 'Upcoming Meetings', val: kpis.upcomingMeetings, sec: 'meetings' as SalesNavSection, preset: 'Upcoming', color: '#7C3AED', bg: '#F5F3FF' },
-              { label: 'Unread Inbox Msgs', val: unreadInboxCount, sec: 'inbox' as SalesNavSection, preset: 'Unread', color: '#059669', bg: '#ECFDF5' },
-              { label: 'Pending Quotations', val: pendingQuotesCount, sec: 'quotations' as SalesNavSection, preset: 'All', color: '#B58A45', bg: '#FEF9EC' },
-              { label: 'Calls Logged', val: calls.length, sec: 'calls' as SalesNavSection, preset: 'All', color: '#0284C7', bg: '#F0F9FF' },
+              { label: 'High Priority Leads', val: highPriorityLeads.length, sec: 'leads' as SalesNavSection, preset: 'High Priority', color: '#3E103E', bg: '#FAF5F8' },
+              { label: 'Overdue Follow-ups', val: kpis.overdueFollowUps, sec: 'followups' as SalesNavSection, preset: 'Overdue', color: '#3E103E', bg: '#FAF5F8' },
+              { label: "Today's Tasks", val: kpis.todaysTasks, sec: 'tasks' as SalesNavSection, preset: 'Today', color: '#3E103E', bg: '#FAF5F8' },
+              { label: 'Upcoming Meetings', val: kpis.upcomingMeetings, sec: 'meetings' as SalesNavSection, preset: 'Upcoming', color: '#3E103E', bg: '#FAF5F8' },
+              { label: 'Unread Inbox Msgs', val: unreadInboxCount, sec: 'inbox' as SalesNavSection, preset: 'Unread', color: '#3E103E', bg: '#FAF5F8' },
+              { label: 'Pending Quotations', val: pendingQuotesCount, sec: 'quotations' as SalesNavSection, preset: 'All', color: '#3E103E', bg: '#FEF9EC' },
+              { label: 'Calls Logged', val: calls.length, sec: 'calls' as SalesNavSection, preset: 'All', color: '#3E103E', bg: '#FAF5F8' },
               { label: 'Active Deals', val: kpis.totalDeals, sec: 'deals' as SalesNavSection, preset: 'All', color: '#803160', bg: '#FAF2F7' },
             ].map((row) => (
               <button
@@ -1117,7 +1117,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0E1828', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Inbox size={17} color="#803160" /> Recent CRM Activity
             </h3>
-            <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', backgroundColor: '#ECFDF5', padding: '3px 9px', borderRadius: '999px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#3E103E', backgroundColor: '#FAF5F8', padding: '3px 9px', borderRadius: '999px' }}>
               Real-Time Sync
             </span>
           </div>
@@ -1130,17 +1130,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             ))}
             {followUps.slice(0, 2).map((f) => (
-              <div key={f._id} style={{ padding: '10px 12px', backgroundColor: '#FFFBEB', borderRadius: '11px', borderLeft: '4px solid #D97706' }}>
+              <div key={f._id} style={{ padding: '10px 12px', backgroundColor: '#FAF5F8', borderRadius: '11px', borderLeft: '4px solid #3E103E' }}>
                 <strong>Follow-up ({f.followUpType})</strong> with {f.customerName} — <strong>{f.status}</strong>
               </div>
             ))}
             {tasks.slice(0, 1).map((t) => (
-              <div key={t._id} style={{ padding: '10px 12px', backgroundColor: '#EFF6FF', borderRadius: '11px', borderLeft: '4px solid #2563EB' }}>
+              <div key={t._id} style={{ padding: '10px 12px', backgroundColor: '#FAF5F8', borderRadius: '11px', borderLeft: '4px solid #3E103E' }}>
                 <strong>Task:</strong> {t.title} — <strong>{t.status}</strong>
               </div>
             ))}
             {meetings.slice(0, 1).map((m) => (
-              <div key={m._id} style={{ padding: '10px 12px', backgroundColor: '#ECFDF5', borderRadius: '11px', borderLeft: '4px solid #16A36A' }}>
+              <div key={m._id} style={{ padding: '10px 12px', backgroundColor: '#FAF5F8', borderRadius: '11px', borderLeft: '4px solid #16A36A' }}>
                 <strong>Meeting:</strong> {m.title} ({m.startTime})
               </div>
             ))}

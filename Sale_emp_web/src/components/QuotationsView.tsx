@@ -325,7 +325,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
     if (!rawPhone) { window.alert('This customer account does not have a phone number saved.'); return; }
     if (!alreadyMarkedSent) {
       const out: any = await onQuotationAction(q._id, 'send_customer', { deliveryChannel: 'whatsapp' });
-      if (!out?.data) return;
+      if (out?.success === false) return;
     }
     downloadQuotationPdf(q);
     const waNum = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;

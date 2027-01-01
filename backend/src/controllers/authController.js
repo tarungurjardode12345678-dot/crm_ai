@@ -168,7 +168,7 @@ exports.login = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Customer Portal accounts are no longer supported.' });
     }
 
-    if (!user.isActive) {
+    if (!user.isActive || ['Inactive', 'Suspended'].includes(user.accountStatus)) {
       return res.status(403).json({ success: false, message: 'Your account has been deactivated. Contact Admin.' });
     }
     if (user.accountStatus === 'Pending') {

@@ -230,10 +230,12 @@ exports.assignLeads = async (req, res) => {
         role: { $in: ['Sales Executive', 'Sales Employee'] },
         reportingManagerId: req.user._id,
       }).distinct('_id');
-      leadScope = { $or: [
-        { assignedManagerId: req.user._id },
-        { assignedTo: { $in: teamEmployeeIds } },
-      ] };
+      leadScope = {
+        $or: [
+          { assignedManagerId: req.user._id },
+          { assignedTo: { $in: teamEmployeeIds } },
+        ]
+      };
     }
     const leads = await SalesLead.find({ _id: { $in: [...new Set(leadIds.map(String))] }, tenantId: req.tenantId, ...leadScope });
     if (leads.length === 0) return res.status(404).json({ success: false, message: 'No matching leads found in your company.' });
