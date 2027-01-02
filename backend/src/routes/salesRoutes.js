@@ -13,6 +13,7 @@ const {
   sendInboxMessage,
   createDeal,
   updateDealStage,
+  recordDealPayment,
   createSalesQuotation,
   salesQuotationAction,
   createSalesTask,
@@ -56,6 +57,7 @@ router.post('/conversations/:id/messages', sendInboxMessage);
 // Deals Pipeline
 router.post('/deals', createDeal);
 router.put('/deals/:id/stage', updateDealStage);
+router.post('/deals/:id/payments', recordDealPayment);
 
 // Quotations
 router.post('/quotations', createSalesQuotation);

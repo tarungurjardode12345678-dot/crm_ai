@@ -282,6 +282,146 @@ exports.assignLeads = async (req, res) => {
   }
 };
 
+/** Record an installment against a deal owned by this manager's team. */
+exports.recordDealPayment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid deal ID.' });
+    }
+
+    const amountInput = Number(req.body?.amount);
+    if (!Number.isFinite(amountInput) || amountInput <= 0) {
+      return res.status(400).json({ success: false, message: 'Enter a payment amount greater than zero.' });
+    }
+    const amount = Math.round((amountInput + Number.EPSILON) * 100) / 100;
+    const deal = await SalesDeal.findOne({ _id: req.params.id, tenantId: req.tenantId }).select('_id owner dealValue paidAmount').lean();
+    if (!deal) return res.status(404).json({ success: false, message: 'Deal not found in your company.' });
+
+    if (req.user.role === 'Sales Manager') {
+      const ownerInTeam = String(deal.owner) === String(req.user._id) || await User.exists({
+        _id: deal.owner,
+        tenantId: req.tenantId,
+        isActive: { $ne: false },
+        accountStatus: { $nin: ['Pending', 'Rejected'] },
+        $or: [
+          { reportingManagerId: req.user._id },
+          { reportingManagerName: req.user.name },
+        ],
+      });
+      if (!ownerInTeam) return res.status(403).json({ success: false, message: 'You can record payments only for deals owned by your team.' });
+    }
+
+    const updated = await SalesDeal.findOneAndUpdate(
+      {
+        _id: deal._id,
+        tenantId: req.tenantId,
+        owner: deal.owner,
+        $expr: {
+          $lte: [
+            { $add: [{ $ifNull: ['$paidAmount', 0] }, amount] },
+            { $ifNull: ['$dealValue', 0] },
+          ],
+        },
+      },
+      {
+        $inc: { paidAmount: amount },
+        $push: {
+          paymentHistory: {
+            amount,
+            recordedBy: req.user._id,
+            recordedByName: req.user.name || req.user.email,
+            recordedAt: new Date(),
+          },
+        },
+      },
+      { new: true, runValidators: true, select: 'dealId dealValue paidAmount paymentHistory' }
+    ).lean();
+
+    if (!updated) {
+      const current = await SalesDeal.findOne({ _id: deal._id, tenantId: req.tenantId }).select('dealValue paidAmount').lean();
+      if (!current) return res.status(404).json({ success: false, message: 'Deal not found in your company.' });
+      const remainingAmount = Math.max(0, Number(current.dealValue || 0) - Number(current.paidAmount || 0));
+      return res.status(409).json({ success: false, message: `Payment exceeds the remaining deal balance of INR ${remainingAmount.toLocaleString('en-IN')}.` });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Payment recorded.',
+      data: {
+        ...updated,
+        remainingAmount: Math.max(0, Number(updated.dealValue || 0) - Number(updated.paidAmount || 0)),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message || 'Could not record the deal payment.' });
+  }
+};
+
+/** Update the agreed deal value without reducing it below payments already recorded. */
+exports.updateDealValue = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid deal ID.' });
+    }
+    const valueInput = Number(req.body?.dealValue);
+    if (!Number.isFinite(valueInput) || valueInput <= 0) {
+      return res.status(400).json({ success: false, message: 'Enter a deal value greater than zero.' });
+    }
+    const dealValue = Math.round((valueInput + Number.EPSILON) * 100) / 100;
+    const deal = await SalesDeal.findOne({ _id: req.params.id, tenantId: req.tenantId }).select('_id owner dealValue paidAmount valueHistory').lean();
+    if (!deal) return res.status(404).json({ success: false, message: 'Deal not found in your company.' });
+
+    if (req.user.role === 'Sales Manager') {
+      const ownerInTeam = String(deal.owner) === String(req.user._id) || await User.exists({
+        _id: deal.owner,
+        tenantId: req.tenantId,
+        isActive: { $ne: false },
+        accountStatus: { $nin: ['Pending', 'Rejected'] },
+        $or: [
+          { reportingManagerId: req.user._id },
+          { reportingManagerName: req.user.name },
+        ],
+      });
+      if (!ownerInTeam) return res.status(403).json({ success: false, message: 'You can edit deal values only for deals owned by your team.' });
+    }
+
+    const paidAmount = Number(deal.paidAmount || 0);
+    if (dealValue < paidAmount) {
+      return res.status(409).json({ success: false, message: `Deal value cannot be lower than the ${paidAmount.toLocaleString('en-IN')} already paid.` });
+    }
+    if (dealValue === Number(deal.dealValue || 0)) {
+      return res.status(200).json({ success: true, message: 'Deal value is unchanged.', data: deal });
+    }
+
+    const updated = await SalesDeal.findOneAndUpdate(
+      {
+        _id: deal._id,
+        tenantId: req.tenantId,
+        owner: deal.owner,
+        dealValue: deal.dealValue,
+        $expr: { $lte: [{ $ifNull: ['$paidAmount', 0] }, dealValue] },
+      },
+      {
+        $set: { dealValue },
+        $push: {
+          valueHistory: {
+            previousValue: Number(deal.dealValue || 0),
+            newValue: dealValue,
+            updatedBy: req.user.name || req.user.email,
+            timestamp: new Date(),
+          },
+        },
+      },
+      { new: true, runValidators: true }
+    ).lean();
+
+    if (!updated) return res.status(409).json({ success: false, message: 'Deal changed while you were editing it. Refresh and try again.' });
+    return res.status(200).json({ success: true, message: 'Deal value updated.', data: updated });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message || 'Could not update the deal value.' });
+  }
+};
+
 /** Update a lead stage from the selected employee's manager view. */
 exports.updateTeamLeadStage = async (req, res) => {
   try {

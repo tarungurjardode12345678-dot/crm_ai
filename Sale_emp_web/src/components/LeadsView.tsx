@@ -5,6 +5,7 @@ import {
   Briefcase,
   Calendar,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   Flame,
@@ -12,6 +13,7 @@ import {
   LayoutGrid,
   Mail,
   MessageSquare,
+  Paperclip,
   PhoneCall,
   Pin,
   Plus,
@@ -29,7 +31,8 @@ interface LeadsViewProps {
   onCreateLead: (payload: any) => Promise<any>;
   onUpdateLead: (id: string, payload: any) => Promise<void>;
   onManageNote: (id: string, payload: any) => Promise<void>;
-  onConvertDeal: (id: string, payload: any) => Promise<void>;
+  onConvertDeal: (id: string, payload: any) => Promise<any>;
+  onRecordQuotationDelivery: (id: string, channel: 'email' | 'whatsapp') => Promise<any>;
   onFlagLead: (id: string, payload: any) => Promise<void>;
   onBulkUpdate: (payload: any) => Promise<void>;
   onQuickLogCall: (lead: any) => void;
@@ -101,6 +104,48 @@ const STAGE_STYLES: Record<string, { bg: string; color: string }> = {
 
 const formatINR = (v: number) => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
 
+const downloadConfirmedQuotationPdf = (quotation: any) => {
+  const safe = (value: unknown) => String(value || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const lines = [
+    'COMMERCIAL QUOTATION',
+    `Quotation: ${quotation.quotationNumber || ''}`,
+    `Title: ${quotation.title || ''}`,
+    `Customer: ${quotation.customerName || ''}`,
+    `Final deal amount (INR): ${Number(quotation.totalAmount || 0).toLocaleString('en-IN')}`,
+    `Product / service: ${quotation.lineItems?.[0]?.product || ''}`,
+    `Scope: ${quotation.lineItems?.[0]?.description || ''}`,
+    `Terms: ${quotation.termsAndConditions || ''}`,
+    `Agreement: ${quotation.agreementDetails || ''}`,
+  ];
+  const ops = ['BT', '/F1 12 Tf'];
+  let y = 748;
+  lines.forEach((line, index) => {
+    if (index === 0) ops.push('/F1 18 Tf');
+    const chunks = safe(line).match(/.{1,82}/g) || [''];
+    chunks.forEach((chunk) => { ops.push(`1 0 0 1 48 ${y} Tm (${chunk}) Tj`); y -= index === 0 ? 30 : 23; });
+  });
+  ops.push('ET');
+  const stream = ops.join('\n');
+  const objects = [
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj',
+    `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`,
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((object) => { offsets.push(pdf.length); pdf += `${object}\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `${quotation.quotationNumber || 'Quotation'}.pdf`;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 const formatWhatsAppNumber = (rawPhone?: string) => {
   const digits = String(rawPhone || '').replace(/\D/g, '');
   if (!digits) return '';
@@ -123,6 +168,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   onUpdateLead,
   onManageNote,
   onConvertDeal,
+  onRecordQuotationDelivery,
   onFlagLead,
   onBulkUpdate,
   onQuickLogCall,
@@ -159,6 +205,129 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     notes: string;
   } | null>(null);
   const [savingMeeting, setSavingMeeting] = useState(false);
+  const [dealConfirmModal, setDealConfirmModal] = useState<{
+    lead: any;
+    dealName: string;
+    dealValue: string;
+    productService: string;
+    quotationTitle: string;
+    quotationDescription: string;
+    termsAndConditions: string;
+    agreementDetails: string;
+    agreementDocument: string;
+    paymentAmount: string;
+    paymentMode: string;
+    transactionId: string;
+    error: string;
+    savedQuotation?: any;
+    savedDeal?: any;
+  } | null>(null);
+  const [savingDealConfirmation, setSavingDealConfirmation] = useState(false);
+
+  const openDealConfirmation = (lead: any) => {
+    const productService = lead.productInterestedIn || lead.projectType || '';
+    setDealConfirmModal({
+      lead,
+      dealName: `${lead.companyName || lead.customerName} - ${productService}`,
+      dealValue: Number(lead.estimatedBudget ?? lead.estimatedValue) > 0 ? String(Number(lead.estimatedBudget ?? lead.estimatedValue)) : '',
+      productService,
+      quotationTitle: `Final quotation - ${lead.companyName || lead.customerName}`,
+      quotationDescription: lead.businessRequirements || lead.originalInquiryMessage || '',
+      termsAndConditions: '',
+      agreementDetails: '',
+      agreementDocument: '',
+      paymentAmount: '',
+      paymentMode: '',
+      transactionId: '',
+      error: '',
+    });
+  };
+
+  const submitDealConfirmation = async () => {
+    if (!dealConfirmModal || savingDealConfirmation) return;
+    const dealValue = Number(dealConfirmModal.dealValue);
+    if (!Number.isFinite(dealValue) || dealValue <= 0) {
+      setDealConfirmModal({ ...dealConfirmModal, error: 'Enter the final agreed deal amount.' });
+      return;
+    }
+    if (!dealConfirmModal.dealName.trim() || !dealConfirmModal.productService.trim() || !dealConfirmModal.quotationTitle.trim() || !dealConfirmModal.quotationDescription.trim()) {
+      setDealConfirmModal({ ...dealConfirmModal, error: 'Complete the deal name, product or service, quotation title, and quotation scope.' });
+      return;
+    }
+
+    setSavingDealConfirmation(true);
+    try {
+      const result = await onConvertDeal(dealConfirmModal.lead._id, {
+        dealName: dealConfirmModal.dealName.trim(),
+        dealValue,
+        productService: dealConfirmModal.productService.trim(),
+        stage: 'Won',
+        quotation: {
+          title: dealConfirmModal.quotationTitle.trim(),
+          description: dealConfirmModal.quotationDescription.trim(),
+          termsAndConditions: dealConfirmModal.termsAndConditions.trim(),
+          agreementDetails: dealConfirmModal.agreementDetails.trim(),
+          agreementDocument: dealConfirmModal.agreementDocument,
+        },
+        paymentReceived: {
+          amount: dealConfirmModal.paymentAmount ? Number(dealConfirmModal.paymentAmount) : 0,
+          paymentMode: dealConfirmModal.paymentMode,
+          transactionId: dealConfirmModal.transactionId.trim(),
+        },
+      });
+      setActiveLeadId(null);
+      if (!result?.data?.quotation) throw new Error('Deal saved, but the quotation response was missing. Refresh the page to review the saved record.');
+      setDealConfirmModal({ ...dealConfirmModal, savedQuotation: result.data.quotation, savedDeal: result.data.deal, error: '' });
+    } catch (err: any) {
+      setDealConfirmModal({ ...dealConfirmModal, error: err?.message || 'Could not confirm this deal. Please try again.' });
+    } finally {
+      setSavingDealConfirmation(false);
+    }
+  };
+
+  const shareConfirmedQuotation = async (channel: 'email' | 'whatsapp') => {
+    if (!dealConfirmModal?.savedQuotation) return;
+    const quote = dealConfirmModal.savedQuotation;
+    const phone = String(quote.customerPhone || dealConfirmModal.lead.phone || '').replace(/\D/g, '');
+    const email = String(quote.customerEmail || dealConfirmModal.lead.email || '').trim();
+    if (channel === 'whatsapp' && !phone) {
+      setDealConfirmModal({ ...dealConfirmModal, error: 'This customer has no saved phone number for WhatsApp.' });
+      return;
+    }
+    if (channel === 'email' && !email) {
+      setDealConfirmModal({ ...dealConfirmModal, error: 'This customer has no saved email address.' });
+      return;
+    }
+    const deliveryWindow = window.open('about:blank', '_blank');
+    try {
+      await onRecordQuotationDelivery(quote._id, channel);
+      downloadConfirmedQuotationPdf(quote);
+      const body = `Hello ${quote.customerName || dealConfirmModal.lead.customerName},\n\nPlease find quotation ${quote.quotationNumber} (${quote.title}) for ${formatINR(Number(quote.totalAmount || 0))}. The PDF has been downloaded; attach it to this message before sending.\n\nRegards`;
+      const url = channel === 'whatsapp'
+        ? `https://wa.me/${phone.length === 10 ? `91${phone}` : phone}?text=${encodeURIComponent(body)}`
+        : `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Quotation ${quote.quotationNumber} - ${quote.title}`)}&body=${encodeURIComponent(body)}`;
+      if (deliveryWindow) deliveryWindow.location.href = url;
+      else window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err: any) {
+      deliveryWindow?.close();
+      setDealConfirmModal({ ...dealConfirmModal, error: err?.message || 'Could not prepare the quotation share.' });
+    }
+  };
+
+  const readOptionalAttachment = (file: File | undefined, field: 'agreementDocument') => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setDealConfirmModal((current) => current ? { ...current, error: 'Each PDF or image attachment must be 2 MB or smaller.' } : current);
+      return;
+    }
+    if (!(file.type === 'application/pdf' || ['image/png', 'image/jpeg'].includes(file.type))) {
+      setDealConfirmModal((current) => current ? { ...current, error: 'Choose a PDF, PNG, or JPG file.' } : current);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setDealConfirmModal((current) => current ? { ...current, [field]: String(reader.result || ''), error: '' } : current);
+    reader.readAsDataURL(file);
+  };
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newLead, setNewLead] = useState({
@@ -428,14 +597,14 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
       ...(!lead.convertedDealId
         ? [
             {
-              key: 'customer',
-              label: 'Make Customer',
+              key: 'confirm-deal',
+              label: 'Confirm Deal',
               icon: Briefcase,
-              bg: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-              shadow: '0 3px 9px rgba(5, 150, 105, 0.28)',
+              bg: 'linear-gradient(135deg, #1D4ED8 0%, #1E3A8A 100%)',
+              shadow: '0 3px 9px rgba(30, 58, 138, 0.25)',
               color: '#FFFFFF',
-              title: `Convert ${lead.customerName} to Company Customer`,
-              onClick: () => onConvertDeal(lead._id, { dealValue: lead.estimatedBudget || 25000 }),
+              title: `Confirm the final deal and quotation for ${lead.customerName}`,
+              onClick: () => openDealConfirmation(lead),
             },
           ]
         : []),
@@ -1379,6 +1548,112 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
       )}
 
       {/* LEAD 360° DETAIL MODAL */}
+      {dealConfirmModal && (
+        <div className="sales-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !savingDealConfirmation) setDealConfirmModal(null); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void submitDealConfirmation(); }} className="sales-modal-card" style={{ maxWidth: '760px', width: 'min(760px, calc(100vw - 32px))', maxHeight: '90dvh', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ background: 'linear-gradient(120deg, #3E103E 0%, #5B194D 62%, #803160 100%)', borderBottom: '3px solid #E2BE76', color: '#FFFFFF', padding: '15px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+              <div>
+                <div style={{ color: '#FDE68A', fontSize: '10px', fontWeight: 900, letterSpacing: '.08em' }}>DEAL CONFIRMATION</div>
+                <h3 style={{ margin: '3px 0 0', fontSize: '17px', fontWeight: 900 }}>Confirm deal &amp; save quotation</h3>
+              </div>
+              <button type="button" disabled={savingDealConfirmation} onClick={() => setDealConfirmModal(null)} aria-label="Close deal confirmation" style={{ width: '32px', height: '32px', border: '1px solid rgba(255,255,255,.3)', borderRadius: '8px', color: '#FFFFFF', background: 'rgba(255,255,255,.12)', cursor: 'pointer', fontSize: '18px' }}>×</button>
+            </div>
+            {dealConfirmModal.savedQuotation ? (
+              <div style={{ padding: '20px 22px', display: 'grid', gap: '14px' }}>
+                <div style={{ padding: '14px 16px', border: '1px solid #A7F3D0', borderRadius: '12px', background: '#ECFDF5', color: '#065F46' }}>
+                  <strong>Deal confirmed and saved</strong>
+                  <div style={{ marginTop: '4px', fontSize: '12px' }}>{dealConfirmModal.savedQuotation.quotationNumber} · {formatINR(Number(dealConfirmModal.savedQuotation.totalAmount || 0))} · {dealConfirmModal.savedQuotation.status}</div>
+                  <div style={{ marginTop: '4px', fontSize: '11px' }}>Payment recorded: {formatINR(Number(dealConfirmModal.savedDeal?.paidAmount || 0))} · Balance: {formatINR(Math.max(0, Number(dealConfirmModal.savedDeal?.dealValue || dealConfirmModal.savedQuotation.totalAmount || 0) - Number(dealConfirmModal.savedDeal?.paidAmount || 0)))}</div>
+                  <div style={{ marginTop: '4px', fontSize: '11px' }}>The quotation PDF is generated when you download or prepare a share.</div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '9px' }}>
+                  <button type="button" onClick={() => downloadConfirmedQuotationPdf(dealConfirmModal.savedQuotation)} className="sales-btn-primary"><Download size={14} /> Download quotation PDF</button>
+                  <button type="button" onClick={() => void shareConfirmedQuotation('whatsapp')} className="sales-btn-secondary"><MessageSquare size={14} /> Prepare WhatsApp share</button>
+                  <button type="button" onClick={() => void shareConfirmedQuotation('email')} className="sales-btn-secondary"><Mail size={14} /> Prepare email</button>
+                </div>
+                <div style={{ color: '#64748B', fontSize: '11px' }}>The PDF downloads to your device and the selected app opens with a message. Attach the downloaded PDF before sending.</div>
+                {dealConfirmModal.error && <div role="alert" style={{ padding: '10px 12px', borderRadius: '9px', border: '1px solid #FDA4AF', background: '#FFF1F2', color: '#BE123C', fontSize: '12px', fontWeight: 700 }}>{dealConfirmModal.error}</div>}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px', borderTop: '1px solid #E2E8F0' }}>
+                  <button type="button" onClick={() => setDealConfirmModal(null)} className="sales-btn-primary">Done</button>
+                </div>
+              </div>
+            ) : (
+            <div style={{ padding: '16px 22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '11px', minHeight: 0, maxHeight: 'calc(90dvh - 75px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
+              <div style={{ gridColumn: '1 / -1', padding: '11px 13px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', color: '#475569', fontSize: '12px' }}>
+                Confirming this deal creates a real deal and an accepted quotation for <strong style={{ color: '#1E293B' }}>{dealConfirmModal.lead.customerName}</strong>. The final amount you enter is saved as the deal value.
+              </div>
+              <div>
+                <label className="sales-field-label">Deal name *</label>
+                <input required value={dealConfirmModal.dealName} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, dealName: e.target.value, error: '' })} className="sales-input" placeholder="Customer - project" />
+              </div>
+              <div>
+                <label className="sales-field-label">Product / service *</label>
+                <input required value={dealConfirmModal.productService} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, productService: e.target.value, error: '' })} className="sales-input" placeholder="Agreed product or service" />
+              </div>
+              <div>
+                <label className="sales-field-label">Final agreed amount (INR) *</label>
+                <input required type="number" min="0.01" step="0.01" value={dealConfirmModal.dealValue} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, dealValue: e.target.value, error: '' })} className="sales-input" placeholder="Enter confirmed amount" />
+              </div>
+              <div>
+                <label className="sales-field-label">Quotation title *</label>
+                <input required value={dealConfirmModal.quotationTitle} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, quotationTitle: e.target.value, error: '' })} className="sales-input" placeholder="Final quotation title" />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label className="sales-field-label">Quotation scope / details *</label>
+                <textarea required rows={3} value={dealConfirmModal.quotationDescription} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, quotationDescription: e.target.value, error: '' })} className="sales-input" placeholder="What is included in the confirmed work?" />
+              </div>
+              <details style={{ gridColumn: '1 / -1', border: '1px solid #E8CEE0', borderRadius: '10px', background: '#FFFCFE', padding: '10px 12px' }}>
+                <summary style={{ color: '#5B194D', fontSize: '11px', fontWeight: 900, cursor: 'pointer' }}>Agreement &amp; quotation terms (optional)</summary>
+                <div style={{ display: 'grid', gap: '9px', marginTop: '10px' }}>
+                  <div>
+                    <label className="sales-field-label">Quotation terms</label>
+                    <textarea rows={2} value={dealConfirmModal.termsAndConditions} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, termsAndConditions: e.target.value, error: '' })} className="sales-input" placeholder="Agreed payment or delivery terms" />
+                  </div>
+                  <div>
+                    <label className="sales-field-label">Agreement details</label>
+                    <textarea rows={2} value={dealConfirmModal.agreementDetails} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, agreementDetails: e.target.value, error: '' })} className="sales-input" placeholder="Agreement reference, acceptance date, or agreed notes" />
+                  </div>
+                  <div>
+                    <label className="sales-field-label"><Paperclip size={12} style={{ verticalAlign: 'middle' }} /> Agreement proof / document</label>
+                    <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => readOptionalAttachment(e.target.files?.[0], 'agreementDocument')} className="sales-input" />
+                    <small style={{ color: '#64748B' }}>{dealConfirmModal.agreementDocument ? 'Agreement proof ready to save' : 'Optional PDF, PNG, or JPG · up to 2 MB'}</small>
+                  </div>
+                </div>
+              </details>
+              <details style={{ gridColumn: '1 / -1', padding: '11px 12px', border: '1px solid #DCE4EF', borderRadius: '10px', background: '#F8FAFC' }}>
+                <summary style={{ color: '#334155', fontSize: '11px', fontWeight: 900, cursor: 'pointer' }}>Payment received (optional)</summary>
+                <div style={{ margin: '5px 0 10px', fontSize: '10px', color: '#64748B' }}>Record a completed payment now. Leave the amount blank if no payment has been received.</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                <div>
+                  <label className="sales-field-label">Amount received (INR)</label>
+                  <input type="number" min="0" step="0.01" max={dealConfirmModal.dealValue || undefined} value={dealConfirmModal.paymentAmount} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, paymentAmount: e.target.value, error: '' })} className="sales-input" placeholder="Optional" />
+                </div>
+                <div>
+                  <label className="sales-field-label">Payment method</label>
+                  <select value={dealConfirmModal.paymentMode} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, paymentMode: e.target.value })} className="sales-input">
+                    <option value="">Select if recording payment</option><option>UPI</option><option>Bank Transfer</option><option>Credit Card</option><option>Debit Card</option><option>Cheque</option><option>Cash</option><option>Gateway</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="sales-field-label">Transaction reference</label>
+                  <input value={dealConfirmModal.transactionId} onChange={(e) => setDealConfirmModal({ ...dealConfirmModal, transactionId: e.target.value })} className="sales-input" placeholder="Optional reference / UTR" />
+                </div>
+                </div>
+              </details>
+              <div style={{ gridColumn: '1 / -1', padding: '11px 13px', background: '#FAF3F8', border: '1px solid #E8CEE0', borderRadius: '10px', color: '#5B194D', fontSize: '12px', fontWeight: 700 }}>
+                The deal and lead will be marked <strong>Won</strong>. Quotation number is generated and saved automatically{dealConfirmModal.dealValue && Number(dealConfirmModal.dealValue) > 0 ? ` - Quotation total: ${formatINR(Number(dealConfirmModal.dealValue))}` : ''}.
+              </div>
+              {dealConfirmModal.error && <div role="alert" style={{ gridColumn: '1 / -1', padding: '10px 12px', borderRadius: '9px', border: '1px solid #FDA4AF', background: '#FFF1F2', color: '#BE123C', fontSize: '12px', fontWeight: 700 }}>{dealConfirmModal.error}</div>}
+              <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '9px', flexWrap: 'wrap', paddingTop: '5px', borderTop: '1px solid #E2E8F0' }}>
+                <button type="button" disabled={savingDealConfirmation} onClick={() => setDealConfirmModal(null)} className="sales-btn-secondary">Cancel</button>
+                <button type="submit" disabled={savingDealConfirmation} className="sales-btn-primary">{savingDealConfirmation ? 'Saving deal...' : 'Confirm deal & save quotation'}</button>
+              </div>
+            </div>
+            )}
+          </form>
+        </div>
+      )}
+
       {activeLead && (
         <div className="sales-modal-backdrop">
           <div className="sales-modal-card" style={{ maxWidth: '880px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -1408,16 +1683,6 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             <div style={{ padding: '18px 22px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '15px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                 {renderDirectActions(activeLead, 'row', false)}
-                {!activeLead.convertedDealId && (
-                  <button
-                    type="button"
-                    onClick={() => onConvertDeal(activeLead._id, { dealValue: activeLead.estimatedBudget ?? activeLead.estimatedValue })}
-                    className="sales-btn-primary"
-                    style={{ padding: '7px 13px' }}
-                  >
-                    <Briefcase size={13} /> Convert to Deal
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => handleRunAi(activeLead._id)}

@@ -85,9 +85,9 @@ exports.getSalesDashboard = async (req, res) => {
       products
     ] = await Promise.all([
       SalesLead.find({ tenantId, assignedTo: empId }).sort({ isPinned: -1, updatedAt: -1 }).limit(300).lean(),
-      Customer.find({ tenantId, $or: [{ assignedEmployee: empId }, { createdBy: empId }] }).sort({ updatedAt: -1 }).limit(200).lean(),
+      Customer.find({ tenantId, $or: [{ assignedEmployee: empId }, { createdBy: empId }] }).populate('createdBy', 'name email').populate('notes.author', 'name email').populate('attachments.uploadedBy', 'name email').sort({ updatedAt: -1 }).limit(200).lean(),
       SalesDeal.find({ tenantId, owner: empId }).sort({ updatedAt: -1 }).limit(200).lean(),
-      Quotation.find({ tenantId, createdBy: empId }).sort({ createdAt: -1 }).limit(150).lean(),
+      Quotation.find({ tenantId, createdBy: empId }).populate('deliveryPreparedBy', 'name email').populate('sentToClientBy', 'name email').sort({ createdAt: -1 }).limit(150).lean(),
       Task.find({ tenantId, assignedTo: empId }).populate('customer', 'name companyName mobile email').sort({ dueDate: 1 }).limit(200).lean(),
       FollowUp.find({ tenantId, employee: empId }).sort({ followUpDate: 1 }).limit(200).lean(),
       Meeting.find({ tenantId, assignedEmployee: empId }).populate('customer', 'name companyName').sort({ date: -1 }).limit(150).lean(),
@@ -96,6 +96,10 @@ exports.getSalesDashboard = async (req, res) => {
       EmployeeNotification.find({ tenantId, employee: empId }).sort({ createdAt: -1 }).limit(100).lean(),
       CatalogProduct.find({ tenantId, isAvailable: true }).limit(50).lean()
     ]);
+    const customerActivities = await Activity.find({
+      tenantId,
+      customer: { $in: customers.map((customer) => customer._id) },
+    }).populate('performedBy', 'name email').sort({ createdAt: -1 }).limit(1000).lean();
 
     const wonDeals = deals.filter((d) => d.stage === 'Won');
     const convertedRevenue = wonDeals.reduce((sum, d) => sum + (Number(d.dealValue) || 0), 0);
@@ -178,6 +182,7 @@ exports.getSalesDashboard = async (req, res) => {
         sourceBreakdown: Object.entries(sourceMap).map(([source, count]) => ({ source, count })),
         leads,
         customers,
+        customerActivities,
         deals,
         quotations,
         tasks,
@@ -375,11 +380,40 @@ exports.manageLeadNote = async (req, res) => {
 };
 
 exports.convertLeadToDeal = async (req, res) => {
+  let createdDealId;
+  let createdQuotationId;
   try {
     const lead = await SalesLead.findOne({ _id: req.params.id, tenantId: req.tenantId, assignedTo: req.user._id });
     if (!lead) return res.status(404).json({ success: false, message: 'Lead not found.' });
-
-    const { dealName, dealValue, expectedClosingDate, stage = 'Qualification' } = req.body;
+    if (lead.convertedDealId || await SalesDeal.exists({ tenantId: req.tenantId, linkedLead: lead._id })) {
+      return res.status(409).json({ success: false, message: 'This lead is already linked to a deal.' });
+    }
+    const { dealName, dealValue: rawDealValue, productService, quotation = {}, paymentReceived = {} } = req.body || {};
+    const dealValueInput = Number(rawDealValue);
+    if (!Number.isFinite(dealValueInput) || dealValueInput <= 0) return res.status(400).json({ success: false, message: 'Enter the final agreed deal amount.' });
+    const dealValue = Math.round((dealValueInput + Number.EPSILON) * 100) / 100;
+    const resolvedProduct = String(productService || lead.productInterestedIn || lead.projectType || '').trim();
+    const quoteTitle = String(quotation.title || '').trim();
+    const quoteDescription = String(quotation.description || '').trim();
+    if (!String(dealName || '').trim() || !resolvedProduct || !quoteTitle || !quoteDescription) {
+      return res.status(400).json({ success: false, message: 'Deal name, product or service, quotation title, and quotation scope are required.' });
+    }
+    const paymentAmountInput = Number(paymentReceived.amount || 0);
+    if (!Number.isFinite(paymentAmountInput) || paymentAmountInput < 0 || paymentAmountInput > dealValue) {
+      return res.status(400).json({ success: false, message: 'Payment received must be between zero and the final deal amount.' });
+    }
+    const paymentAmount = Math.round((paymentAmountInput + Number.EPSILON) * 100) / 100;
+    const paymentProof = String(paymentReceived.paymentProof || '').trim();
+    const paymentMode = String(paymentReceived.paymentMode || '').trim();
+    const transactionId = String(paymentReceived.transactionId || '').trim();
+    const agreementDocument = String(quotation.agreementDocument || '').trim();
+    const validUpload = (value) => !value || (/^data:(application\/pdf|image\/(png|jpeg|jpg));base64,/.test(value) && value.length <= 3000000);
+    if (!validUpload(paymentProof) || !validUpload(agreementDocument)) {
+      return res.status(400).json({ success: false, message: 'Payment proof and agreement attachment must be PDF or image files up to 2 MB each.' });
+    }
+    if (paymentAmount === 0 && (paymentMode || transactionId || paymentProof)) {
+      return res.status(400).json({ success: false, message: 'Enter the amount received to save payment details or proof.' });
+    }
     const customer = await ensureCustomerForLead({
       tenantId: req.tenantId,
       userId: req.user._id,
@@ -392,26 +426,67 @@ exports.convertLeadToDeal = async (req, res) => {
     const deal = await SalesDeal.create({
       tenantId: req.tenantId,
       dealId,
-      dealName: dealName || `${lead.companyName || lead.customerName} — ${lead.productInterestedIn}`,
+      dealName: String(dealName).trim(),
       customer: customer._id,
       customerName: customer.name,
       companyName: customer.companyName,
       linkedLead: lead._id,
       linkedLeadCode: lead.leadId,
-      productService: lead.productInterestedIn || 'Enterprise Solution',
-      dealValue: Number(dealValue) || Number(lead.estimatedBudget) || 50000,
-      probability: stage === 'Proposal' ? 60 : stage === 'Negotiation' ? 75 : 35,
-      stage,
-      expectedClosingDate: expectedClosingDate ? new Date(expectedClosingDate) : new Date(Date.now() + 21 * 86400000),
-      nextAction: 'Prepare Commercial Quotation',
+      productService: resolvedProduct,
+      dealValue,
+      paidAmount: paymentAmount,
+      paymentHistory: paymentAmount > 0 ? [{
+        amount: paymentAmount,
+        recordedBy: req.user._id,
+        recordedByName: req.user.name || req.user.email,
+        recordedAt: new Date(),
+        paymentMode,
+        transactionId,
+        paymentProof,
+        status: 'Completed',
+      }] : [],
+      probability: 100,
+      stage: 'Won',
+      wonAt: new Date(),
+      nextAction: 'Deal confirmed',
       owner: req.user._id,
       ownerName: req.user.name,
       stageHistory: [
-        { fromStage: 'Lead', toStage: stage, actorName: req.user.name, note: `Converted from ${lead.leadId}` }
+        { fromStage: 'Lead', toStage: 'Won', actorName: req.user.name, note: `Deal confirmed from ${lead.leadId}` }
       ]
     });
 
-    lead.lifecycleStage = 'Qualified';
+    createdDealId = deal._id;
+    const quotationCount = await Quotation.countDocuments({ tenantId: req.tenantId });
+    const savedQuotation = await Quotation.create({
+      tenantId: req.tenantId,
+      quotationNumber: `QTN-${quotationCount + 2001}`,
+      title: quoteTitle,
+      customerName: customer.companyName || customer.name,
+      customerEmail: customer.email || '',
+      customerPhone: customer.mobile || customer.phone || '',
+      preparedByName: `${req.user.name} (${req.user.designation || 'Sales Executive'})`,
+      customer: customer._id,
+      salesLead: lead._id,
+      salesDeal: deal._id,
+      validUntil: new Date(Date.now() + 30 * 86400000),
+      lineItems: [{ product: resolvedProduct, description: quoteDescription, quantity: 1, unitPrice: dealValue, discount: 0, taxPercent: 0, taxAmount: 0, subtotal: dealValue, total: dealValue }],
+      subtotal: dealValue,
+      discountTotal: 0,
+      taxTotal: 0,
+      totalAmount: dealValue,
+      termsAndConditions: String(quotation.termsAndConditions || '').trim(),
+      agreementDetails: String(quotation.agreementDetails || '').trim(),
+      agreementDocument,
+      status: 'Accepted',
+      createdBy: req.user._id,
+    });
+    createdQuotationId = savedQuotation._id;
+    deal.linkedQuotation = savedQuotation._id;
+    deal.linkedQuotationNumber = savedQuotation.quotationNumber;
+    await deal.save();
+
+    lead.lifecycleStage = 'Won';
     lead.convertedDealId = deal.dealId;
     lead.customer = customer._id;
     lead.timeline.unshift({
@@ -422,8 +497,10 @@ exports.convertLeadToDeal = async (req, res) => {
     });
     await lead.save();
 
-    res.status(201).json({ success: true, data: { deal, lead, customer } });
+    res.status(201).json({ success: true, data: { deal, quotation: savedQuotation, lead, customer } });
   } catch (err) {
+    if (createdQuotationId) await Quotation.deleteOne({ _id: createdQuotationId, tenantId: req.tenantId }).catch(() => {});
+    if (createdDealId) await SalesDeal.deleteOne({ _id: createdDealId, tenantId: req.tenantId }).catch(() => {});
     res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -820,6 +897,15 @@ exports.salesQuotationAction = async (req, res) => {
         });
       }
       quotation.status = 'Sent';
+      quotation.deliveryChannel = ['email', 'whatsapp'].includes(String(req.body.deliveryChannel || '').toLowerCase()) ? String(req.body.deliveryChannel).toLowerCase() : undefined;
+      quotation.sentToClientAt = new Date();
+      quotation.sentToClientBy = req.user._id;
+    } else if (action === 'record_delivery') {
+      const channel = String(req.body.deliveryChannel || '').toLowerCase();
+      if (!['email', 'whatsapp'].includes(channel)) return res.status(400).json({ success: false, message: 'Choose email or WhatsApp delivery.' });
+      quotation.deliveryChannel = channel;
+      quotation.deliveryPreparedAt = new Date();
+      quotation.deliveryPreparedBy = req.user._id;
     } else if (action === 'request_revision') {
       quotation.status = 'Revision Requested';
       quotation.revisionNotes = notes || 'Sales revision requested';

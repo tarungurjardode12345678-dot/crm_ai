@@ -31,7 +31,12 @@ const quotationSchema = new mongoose.Schema(
     taxTotal: { type: Number, default: 0 },
     totalAmount: { type: Number, default: 0 },
     termsAndConditions: { type: String },
+    agreementDetails: { type: String, trim: true },
+    agreementDocument: { type: String, trim: true },
     deliveryDetails: { type: String },
+    deliveryChannel: { type: String, enum: ['email', 'whatsapp'] },
+    deliveryPreparedAt: { type: Date },
+    deliveryPreparedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     submittedForApprovalAt: { type: Date },
     approvedByName: { type: String },
     paymentMilestones: [

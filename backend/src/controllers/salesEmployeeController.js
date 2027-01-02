@@ -92,10 +92,10 @@ exports.getSalesDashboard = async (req, res) => {
       products
     ] = await Promise.all([
       Tenant.findById(tenantId).select('name slug logo').lean(),
-      Customer.find({ tenantId, $or: [{ assignedEmployee: empId }, { createdBy: empId }, { _id: { $in: leadCustomerIds } }] }).sort({ updatedAt: -1 }).limit(200).lean(),
+      Customer.find({ tenantId, $or: [{ assignedEmployee: empId }, { createdBy: empId }, { _id: { $in: leadCustomerIds } }] }).populate('createdBy', 'name email').populate('notes.author', 'name email').populate('attachments.uploadedBy', 'name email').sort({ updatedAt: -1 }).limit(200).lean(),
       SalesDeal.find({ tenantId, owner: empId }).sort({ updatedAt: -1 }).limit(200).lean(),
-      Quotation.find({ tenantId, createdBy: empId }).sort({ createdAt: -1 }).limit(150).lean(),
-      Task.find({ tenantId, assignedTo: empId }).populate('customer', 'name companyName mobile email').sort({ dueDate: 1 }).limit(200).lean(),
+      Quotation.find({ tenantId, createdBy: empId }).populate('deliveryPreparedBy', 'name email').populate('sentToClientBy', 'name email').sort({ createdAt: -1 }).limit(150).lean(),
+      Task.find({ tenantId, assignedTo: empId }).populate('customer', 'name companyName mobile email').populate('createdBy', 'name').populate('assignedTo', 'name').sort({ dueDate: 1 }).limit(200).lean(),
       FollowUp.find({ tenantId, employee: empId }).sort({ followUpDate: 1 }).limit(200).lean(),
       Meeting.find({ tenantId, assignedEmployee: empId }).populate('customer', 'name companyName').sort({ date: -1 }).limit(150).lean(),
       CallLog.find({ tenantId, employee: empId }).sort({ calledAt: -1 }).limit(150).lean(),
@@ -104,6 +104,10 @@ exports.getSalesDashboard = async (req, res) => {
       EmployeeNotification.find({ tenantId, employee: empId }).sort({ createdAt: -1 }).limit(100).lean(),
       CatalogProduct.find({ tenantId, isAvailable: true }).limit(50).lean()
     ]);
+    const customerActivities = await Activity.find({
+      tenantId,
+      customer: { $in: customers.map((customer) => customer._id) },
+    }).populate('performedBy', 'name email').sort({ createdAt: -1 }).limit(1000).lean();
 
     const ticketConversations = supportTickets.map((ticket) => {
       const messages = (ticket.replies || []).map((reply) => ({
@@ -223,6 +227,7 @@ exports.getSalesDashboard = async (req, res) => {
         sourceBreakdown: Object.entries(sourceMap).map(([source, count]) => ({ source, count })),
         leads,
         customers,
+        customerActivities,
         deals,
         quotations,
         tasks,
@@ -420,11 +425,40 @@ exports.manageLeadNote = async (req, res) => {
 };
 
 exports.convertLeadToDeal = async (req, res) => {
+  let createdDealId;
+  let createdQuotationId;
   try {
     const lead = await SalesLead.findOne({ _id: req.params.id, tenantId: req.tenantId, assignedTo: req.user._id });
     if (!lead) return res.status(404).json({ success: false, message: 'Lead not found.' });
-
-    const { dealName, dealValue, expectedClosingDate, stage = 'Qualification' } = req.body;
+    if (lead.convertedDealId || await SalesDeal.exists({ tenantId: req.tenantId, linkedLead: lead._id })) {
+      return res.status(409).json({ success: false, message: 'This lead is already linked to a deal.' });
+    }
+    const { dealName, dealValue: rawDealValue, productService, quotation = {}, paymentReceived = {} } = req.body || {};
+    const dealValueInput = Number(rawDealValue);
+    if (!Number.isFinite(dealValueInput) || dealValueInput <= 0) return res.status(400).json({ success: false, message: 'Enter the final agreed deal amount.' });
+    const dealValue = Math.round((dealValueInput + Number.EPSILON) * 100) / 100;
+    const resolvedProduct = String(productService || lead.productInterestedIn || lead.projectType || '').trim();
+    const quoteTitle = String(quotation.title || '').trim();
+    const quoteDescription = String(quotation.description || '').trim();
+    if (!String(dealName || '').trim() || !resolvedProduct || !quoteTitle || !quoteDescription) {
+      return res.status(400).json({ success: false, message: 'Deal name, product or service, quotation title, and quotation scope are required.' });
+    }
+    const paymentAmountInput = Number(paymentReceived.amount || 0);
+    if (!Number.isFinite(paymentAmountInput) || paymentAmountInput < 0 || paymentAmountInput > dealValue) {
+      return res.status(400).json({ success: false, message: 'Payment received must be between zero and the final deal amount.' });
+    }
+    const paymentAmount = Math.round((paymentAmountInput + Number.EPSILON) * 100) / 100;
+    const paymentProof = String(paymentReceived.paymentProof || '').trim();
+    const paymentMode = String(paymentReceived.paymentMode || '').trim();
+    const transactionId = String(paymentReceived.transactionId || '').trim();
+    const agreementDocument = String(quotation.agreementDocument || '').trim();
+    const validUpload = (value) => !value || (/^data:(application\/pdf|image\/(png|jpeg|jpg));base64,/.test(value) && value.length <= 3000000);
+    if (!validUpload(paymentProof) || !validUpload(agreementDocument)) {
+      return res.status(400).json({ success: false, message: 'Payment proof and agreement attachment must be PDF or image files up to 2 MB each.' });
+    }
+    if (paymentAmount === 0 && (paymentMode || transactionId || paymentProof)) {
+      return res.status(400).json({ success: false, message: 'Enter the amount received to save payment details or proof.' });
+    }
     const customer = await ensureCustomerForLead({
       tenantId: req.tenantId,
       userId: req.user._id,
@@ -437,26 +471,67 @@ exports.convertLeadToDeal = async (req, res) => {
     const deal = await SalesDeal.create({
       tenantId: req.tenantId,
       dealId,
-      dealName: dealName || `${lead.companyName || lead.customerName} — ${lead.productInterestedIn}`,
+      dealName: String(dealName).trim(),
       customer: customer._id,
       customerName: customer.name,
       companyName: customer.companyName,
       linkedLead: lead._id,
       linkedLeadCode: lead.leadId,
-      productService: lead.productInterestedIn || 'Enterprise Solution',
-      dealValue: Number(dealValue) || Number(lead.estimatedBudget) || 50000,
-      probability: stage === 'Proposal' ? 60 : stage === 'Negotiation' ? 75 : 35,
-      stage,
-      expectedClosingDate: expectedClosingDate ? new Date(expectedClosingDate) : new Date(Date.now() + 21 * 86400000),
-      nextAction: 'Prepare Commercial Quotation',
+      productService: resolvedProduct,
+      dealValue,
+      paidAmount: paymentAmount,
+      paymentHistory: paymentAmount > 0 ? [{
+        amount: paymentAmount,
+        recordedBy: req.user._id,
+        recordedByName: req.user.name || req.user.email,
+        recordedAt: new Date(),
+        paymentMode,
+        transactionId,
+        paymentProof,
+        status: 'Completed',
+      }] : [],
+      probability: 100,
+      stage: 'Won',
+      wonAt: new Date(),
+      nextAction: 'Deal confirmed',
       owner: req.user._id,
       ownerName: req.user.name,
       stageHistory: [
-        { fromStage: 'Lead', toStage: stage, actorName: req.user.name, note: `Converted from ${lead.leadId}` }
+        { fromStage: 'Lead', toStage: 'Won', actorName: req.user.name, note: `Deal confirmed from ${lead.leadId}` }
       ]
     });
 
-    lead.lifecycleStage = 'Qualified';
+    createdDealId = deal._id;
+    const quotationCount = await Quotation.countDocuments({ tenantId: req.tenantId });
+    const savedQuotation = await Quotation.create({
+      tenantId: req.tenantId,
+      quotationNumber: `QTN-${quotationCount + 2001}`,
+      title: quoteTitle,
+      customerName: customer.companyName || customer.name,
+      customerEmail: customer.email || '',
+      customerPhone: customer.mobile || customer.phone || '',
+      preparedByName: `${req.user.name} (${req.user.designation || 'Sales Executive'})`,
+      customer: customer._id,
+      salesLead: lead._id,
+      salesDeal: deal._id,
+      validUntil: new Date(Date.now() + 30 * 86400000),
+      lineItems: [{ product: resolvedProduct, description: quoteDescription, quantity: 1, unitPrice: dealValue, discount: 0, taxPercent: 0, taxAmount: 0, subtotal: dealValue, total: dealValue }],
+      subtotal: dealValue,
+      discountTotal: 0,
+      taxTotal: 0,
+      totalAmount: dealValue,
+      termsAndConditions: String(quotation.termsAndConditions || '').trim(),
+      agreementDetails: String(quotation.agreementDetails || '').trim(),
+      agreementDocument,
+      status: 'Accepted',
+      createdBy: req.user._id,
+    });
+    createdQuotationId = savedQuotation._id;
+    deal.linkedQuotation = savedQuotation._id;
+    deal.linkedQuotationNumber = savedQuotation.quotationNumber;
+    await deal.save();
+
+    lead.lifecycleStage = 'Won';
     lead.convertedDealId = deal.dealId;
     lead.customer = customer._id;
     lead.timeline.unshift({
@@ -467,8 +542,10 @@ exports.convertLeadToDeal = async (req, res) => {
     });
     await lead.save();
 
-    res.status(201).json({ success: true, data: { deal, lead, customer } });
+    res.status(201).json({ success: true, data: { deal, quotation: savedQuotation, lead, customer } });
   } catch (err) {
+    if (createdQuotationId) await Quotation.deleteOne({ _id: createdQuotationId, tenantId: req.tenantId }).catch(() => {});
+    if (createdDealId) await SalesDeal.deleteOne({ _id: createdDealId, tenantId: req.tenantId }).catch(() => {});
     res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -538,7 +615,7 @@ exports.customerInteraction = async (req, res) => {
     });
     if (!customer) return res.status(404).json({ success: false, message: 'Authorized customer not found.' });
 
-    const { note, segment, companyName, gstNumber, city, completeAddress } = req.body;
+    const { note, segment, companyName, gstNumber, city, completeAddress, actionType, description } = req.body;
     if (note) {
       customer.notes.unshift({ text: note, author: req.user._id });
     }
@@ -556,6 +633,33 @@ exports.customerInteraction = async (req, res) => {
     }
     customer.lastInteraction = new Date();
     await customer.save();
+
+    const profileChanges = [
+      companyName ? `Company: ${companyName}` : '',
+      gstNumber ? 'GST details updated' : '',
+      completeAddress ? `Address updated${city ? ` (${city})` : ''}` : '',
+      segment ? `Segment changed to ${segment}` : '',
+    ].filter(Boolean);
+    if (profileChanges.length) {
+      await Activity.create({
+        tenantId: req.tenantId,
+        customer: customer._id,
+        type: 'StatusChange',
+        title: 'Customer profile updated',
+        description: profileChanges.join(' · '),
+        performedBy: req.user._id,
+      });
+    }
+    if (['WhatsApp', 'Email'].includes(actionType)) {
+      await Activity.create({
+        tenantId: req.tenantId,
+        customer: customer._id,
+        type: actionType,
+        title: actionType === 'WhatsApp' ? 'WhatsApp handoff opened' : 'Email handoff opened',
+        description: description || 'Sales employee opened a customer communication handoff.',
+        performedBy: req.user._id,
+      });
+    }
 
     res.status(200).json({ success: true, data: customer });
   } catch (err) {
@@ -684,6 +788,10 @@ exports.updateDealStage = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Mandatory Lost reason is required.' });
     }
 
+    if (dealValue !== undefined && (!Number.isFinite(Number(dealValue)) || Number(dealValue) < Number(deal.paidAmount || 0))) {
+      return res.status(409).json({ success: false, message: `Deal value cannot be lower than the ${Number(deal.paidAmount || 0).toLocaleString('en-IN')} already paid.` });
+    }
+
     if (dealValue !== undefined && Number(dealValue) !== deal.dealValue) {
       deal.valueHistory.push({
         previousValue: deal.dealValue,
@@ -734,6 +842,71 @@ exports.updateDealStage = async (req, res) => {
     res.status(200).json({ success: true, data: deal });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/** Record a payment installment and optional image proof for the employee's own deal. */
+exports.recordDealPayment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid deal ID.' });
+    }
+    const amountInput = Number(req.body?.amount);
+    if (!Number.isFinite(amountInput) || amountInput <= 0) {
+      return res.status(400).json({ success: false, message: 'Enter a payment amount greater than zero.' });
+    }
+    const amount = Math.round((amountInput + Number.EPSILON) * 100) / 100;
+    const paymentMode = String(req.body?.paymentMode || '').trim();
+    const transactionId = String(req.body?.transactionId || '').trim();
+    const paymentProof = String(req.body?.paymentProof || '').trim();
+    if (paymentProof && (!/^data:image\/(png|jpeg|webp);base64,/.test(paymentProof) || paymentProof.length > 2800000)) {
+      return res.status(400).json({ success: false, message: 'Payment proof must be a PNG, JPEG, or WebP image up to 2 MB.' });
+    }
+
+    const updated = await SalesDeal.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        tenantId: req.tenantId,
+        owner: req.user._id,
+        $expr: {
+          $lte: [
+            { $add: [{ $ifNull: ['$paidAmount', 0] }, amount] },
+            { $ifNull: ['$dealValue', 0] },
+          ],
+        },
+      },
+      {
+        $inc: { paidAmount: amount },
+        $push: {
+          paymentHistory: {
+            amount,
+            recordedBy: req.user._id,
+            recordedByName: req.user.name || req.user.email,
+            recordedAt: new Date(),
+            paymentMode,
+            transactionId,
+            paymentProof,
+            status: 'Completed',
+          },
+        },
+      },
+      { new: true, runValidators: true, select: 'dealId dealName dealValue paidAmount paymentHistory' }
+    ).lean();
+
+    if (!updated) {
+      const current = await SalesDeal.findOne({ _id: req.params.id, tenantId: req.tenantId, owner: req.user._id }).select('dealValue paidAmount').lean();
+      if (!current) return res.status(404).json({ success: false, message: 'Authorized deal not found.' });
+      const remainingAmount = Math.max(0, Number(current.dealValue || 0) - Number(current.paidAmount || 0));
+      return res.status(409).json({ success: false, message: `Payment exceeds the remaining balance of INR ${remainingAmount.toLocaleString('en-IN')}.` });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Payment recorded successfully.',
+      data: { ...updated, remainingAmount: Math.max(0, Number(updated.dealValue || 0) - Number(updated.paidAmount || 0)) },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message || 'Could not record this payment.' });
   }
 };
 
@@ -916,6 +1089,13 @@ exports.salesQuotationAction = async (req, res) => {
       quotation.status = 'Sent';
       quotation.sentToClientAt = new Date();
       quotation.sentToClientBy = req.user._id;
+      quotation.deliveryChannel = ['email', 'whatsapp'].includes(String(req.body.deliveryChannel || '').toLowerCase()) ? String(req.body.deliveryChannel).toLowerCase() : undefined;
+    } else if (action === 'record_delivery') {
+      const channel = String(req.body.deliveryChannel || '').toLowerCase();
+      if (!['email', 'whatsapp'].includes(channel)) return res.status(400).json({ success: false, message: 'Choose email or WhatsApp delivery.' });
+      quotation.deliveryChannel = channel;
+      quotation.deliveryPreparedAt = new Date();
+      quotation.deliveryPreparedBy = req.user._id;
     } else if (action === 'request_revision') {
       quotation.status = 'Revision Requested';
       quotation.revisionNotes = notes || 'Sales revision requested';
@@ -1018,10 +1198,14 @@ exports.updateSalesTask = async (req, res) => {
  */
 exports.createFollowUp = async (req, res) => {
   try {
-    const { leadId, customerName, phone, followUpDate, followUpTime = '11:00 AM', followUpType = 'Phone Call', note, expectedOutcome, reminderMinutes = 15, isReminder = false, reminderDays } = req.body;
+    const { leadId, customerId, customerName, phone, followUpDate, followUpTime = '11:00 AM', followUpType = 'Phone Call', note, expectedOutcome, reminderMinutes = 15, isReminder = false, reminderDays } = req.body;
     if (!customerName && !leadId) return res.status(400).json({ success: false, message: 'Customer or Lead is required.' });
 
     const leadDoc = leadId && mongoose.Types.ObjectId.isValid(leadId) ? await SalesLead.findById(leadId) : null;
+    const customerDoc = customerId && mongoose.Types.ObjectId.isValid(customerId)
+      ? await Customer.findOne({ _id: customerId, tenantId: req.tenantId, $or: [{ assignedEmployee: req.user._id }, { createdBy: req.user._id }] }).select('_id name mobile')
+      : null;
+    if (customerId && !customerDoc) return res.status(404).json({ success: false, message: 'Authorized customer account not found.' });
     const count = await FollowUp.countDocuments({ tenantId: req.tenantId });
     const fDate = followUpDate ? new Date(followUpDate) : new Date(Date.now() + 86400000);
 
@@ -1031,6 +1215,7 @@ exports.createFollowUp = async (req, res) => {
       employee: req.user._id,
       employeeName: req.user.name,
       ...(leadDoc ? { lead: leadDoc._id, leadCode: leadDoc.leadId } : {}),
+      ...((customerDoc?._id || leadDoc?.customer) ? { customer: customerDoc?._id || leadDoc.customer } : {}),
       customerName: leadDoc?.customerName || customerName,
       phone: leadDoc?.phone || phone || '',
       followUpDate: fDate,
@@ -1240,6 +1425,7 @@ exports.logSalesCall = async (req, res) => {
   try {
     const {
       leadId,
+      customerId,
       customerName,
       phone,
       direction = 'Outgoing',
@@ -1258,6 +1444,10 @@ exports.logSalesCall = async (req, res) => {
     if (!customerName || !phone) return res.status(400).json({ success: false, message: 'Customer name and phone are required.' });
 
     const leadDoc = leadId && mongoose.Types.ObjectId.isValid(leadId) ? await SalesLead.findById(leadId) : null;
+    const customerDoc = customerId && mongoose.Types.ObjectId.isValid(customerId)
+      ? await Customer.findOne({ _id: customerId, tenantId: req.tenantId, $or: [{ assignedEmployee: req.user._id }, { createdBy: req.user._id }] }).select('_id name')
+      : null;
+    if (customerId && !customerDoc) return res.status(404).json({ success: false, message: 'Authorized customer account not found.' });
     const count = await CallLog.countDocuments({ tenantId: req.tenantId });
     const callCode = `CALL-${count + 8001}`;
     const mgrName = seniorManagerName || req.user.reportingManagerName || 'Senior Sales Manager';
@@ -1269,6 +1459,7 @@ exports.logSalesCall = async (req, res) => {
       employee: req.user._id,
       employeeName: req.user.name,
       ...(leadDoc ? { lead: leadDoc._id, leadCode: leadDoc.leadId } : {}),
+      ...((customerDoc?._id || leadDoc?.customer) ? { customer: customerDoc?._id || leadDoc.customer } : {}),
       customerName: leadDoc?.customerName || customerName,
       phone,
       direction,

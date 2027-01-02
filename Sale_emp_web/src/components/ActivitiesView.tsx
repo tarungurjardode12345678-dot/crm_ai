@@ -777,12 +777,12 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                                 Upload Recording
                                 <input
                                   type="file"
-                                  accept="audio/*"
+                                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.amr,.3gp,.webm,.flac"
                                   style={{ display: 'none' }}
                                   onChange={(e) => {
                                     const file = e.target.files?.[0];
                                     if (!file || !onLogCall) return;
-                                    if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|webm|aac|flac|opus)$/i.test(file.name)) {
+                                    if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|webm|aac|flac|opus|amr|3gp)$/i.test(file.name)) {
                                       window.alert('Please select a valid audio file only.');
                                       e.target.value = '';
                                       return;

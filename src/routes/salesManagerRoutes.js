@@ -4,6 +4,8 @@ const { protect, authorize } = require('../middleware/auth');
 const {
   getManagerDashboard,
   assignLeads,
+  recordDealPayment,
+  updateDealValue,
   reviewQuotation,
   setEmployeeTarget,
   assignTask,
@@ -18,6 +20,8 @@ router.use(protect, authorize('Sales Manager', 'Admin'));
 
 router.get('/dashboard', getManagerDashboard);
 router.post('/leads/assign', assignLeads);
+router.post('/deals/:id/payments', recordDealPayment);
+router.patch('/deals/:id/value', updateDealValue);
 router.post('/quotations/:id/review', reviewQuotation);
 router.post('/targets', setEmployeeTarget);
 router.post('/tasks', assignTask);

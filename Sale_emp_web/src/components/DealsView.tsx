@@ -14,6 +14,7 @@ import {
   Search,
   Table2,
   TrendingUp,
+  Upload,
   X,
 } from 'lucide-react';
 
@@ -22,6 +23,7 @@ interface DealsViewProps {
   leads: any[];
   onCreateDeal: (payload: any) => Promise<void>;
   onUpdateDealStage: (dealId: string, payload: any) => Promise<void>;
+  onRecordDealPayment: (dealId: string, payload: any) => Promise<any>;
   onQuickCreateQuote: (deal: any) => void;
 }
 
@@ -61,6 +63,7 @@ export const DealsView: React.FC<DealsViewProps> = ({
   leads,
   onCreateDeal,
   onUpdateDealStage,
+  onRecordDealPayment,
   onQuickCreateQuote,
 }) => {
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -68,11 +71,19 @@ export const DealsView: React.FC<DealsViewProps> = ({
   const [stageFilter, setStageFilter] = useState('All');
   const [sortBy, setSortBy] = useState<'recent' | 'value' | 'probability' | 'closing'>('recent');
   const [selectedDeal, setSelectedDeal] = useState<any | null>(null);
+  const [paymentOnly, setPaymentOnly] = useState(false);
   const [lostPrompt, setLostPrompt] = useState<{ deal: any; reason: string } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [editValue, setEditValue] = useState('');
   const [editNextAction, setEditNextAction] = useState('');
   const [stageNote, setStageNote] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState('');
+  const [transactionId, setTransactionId] = useState('');
+  const [paymentProof, setPaymentProof] = useState('');
+  const [paymentProofName, setPaymentProofName] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
   const [createForm, setCreateForm] = useState({
     dealName: '',
     customerName: '',
@@ -155,10 +166,87 @@ export const DealsView: React.FC<DealsViewProps> = ({
   };
 
   const openDetail = (deal: any) => {
+    setPaymentOnly(false);
     setSelectedDeal(deal);
     setEditValue(String(deal.dealValue || 0));
     setEditNextAction(deal.nextAction || '');
     setStageNote('');
+    setPaymentAmount('');
+    setPaymentMode('');
+    setTransactionId('');
+    setPaymentProof('');
+    setPaymentProofName('');
+    setPaymentError('');
+  };
+
+  const openPayment = (deal: any) => {
+    openDetail(deal);
+    setPaymentOnly(true);
+  };
+
+  const selectPaymentProof = (file?: File) => {
+    setPaymentError('');
+    if (!file) {
+      setPaymentProof('');
+      setPaymentProofName('');
+      return;
+    }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setPaymentError('Choose a PNG, JPEG, or WebP image.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setPaymentError('Payment proof image must be 2 MB or smaller.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPaymentProof(String(reader.result || ''));
+      setPaymentProofName(file.name);
+    };
+    reader.onerror = () => setPaymentError('Could not read this image. Please choose it again.');
+    reader.readAsDataURL(file);
+  };
+
+  const recordPayment = async () => {
+    if (!selectedDeal) return;
+    const amount = Number(paymentAmount);
+    const paidAmount = Math.max(Number(selectedDeal.paidAmount) || 0, Array.isArray(selectedDeal.paymentHistory)
+      ? selectedDeal.paymentHistory.reduce((sum: number, item: any) => sum + (Number(item.amount) || 0), 0)
+      : 0);
+    const remaining = Math.max(0, (Number(editValue) || 0) - paidAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setPaymentError('Enter an amount greater than zero.');
+      return;
+    }
+    if (amount > remaining) {
+      setPaymentError(`Amount is higher than the remaining balance of ${fmtINR(remaining)}.`);
+      return;
+    }
+    setSavingPayment(true);
+    setPaymentError('');
+    try {
+      if ((Number(editValue) || 0) !== Number(selectedDeal.dealValue || 0) || editNextAction !== (selectedDeal.nextAction || '') || stageNote.trim()) {
+        await onUpdateDealStage(selectedDeal._id, {
+          dealValue: Number(editValue) || 0,
+          nextAction: editNextAction,
+          note: stageNote.trim() || undefined,
+        });
+      }
+      const result = await onRecordDealPayment(selectedDeal._id, {
+        amount,
+        paymentMode,
+        transactionId: transactionId.trim(),
+        paymentProof,
+      });
+      if (!result?.success) {
+        setPaymentError('Payment could not be saved. Check the dashboard message and try again.');
+        return;
+      }
+      setSelectedDeal(null);
+    } finally {
+      setSavingPayment(false);
+    }
   };
 
   const saveDetail = async (e: React.FormEvent) => {
@@ -601,6 +689,19 @@ export const DealsView: React.FC<DealsViewProps> = ({
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         <button
                           type="button"
+                          onClick={() => openPayment(d)}
+                          className="sales-action-pill"
+                          aria-label={`Update payment for ${d.dealName || d.dealId}`}
+                          title="View amount received, remaining balance, and add a payment"
+                          style={{
+                            background: 'linear-gradient(135deg, #047857 0%, #10A57D 100%)',
+                            padding: '6px 10px',
+                          }}
+                        >
+                          <IndianRupee size={12} /> Payment
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onQuickCreateQuote(d)}
                           className="sales-action-pill"
                           style={{
@@ -697,6 +798,15 @@ export const DealsView: React.FC<DealsViewProps> = ({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }}>
                   <button
                     type="button"
+                    onClick={() => openPayment(d)}
+                    className="sales-action-pill"
+                    aria-label={`Update payment for ${d.dealName || d.dealId}`}
+                    style={{ background: 'linear-gradient(135deg, #047857 0%, #10A57D 100%)', width: '100%' }}
+                  >
+                    <IndianRupee size={12} /> Payment
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onQuickCreateQuote(d)}
                     className="sales-action-pill"
                     style={{ background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)', width: '100%' }}
@@ -721,7 +831,7 @@ export const DealsView: React.FC<DealsViewProps> = ({
       {/* Deal Detail & Stage History Modal */}
       {selectedDeal && (
         <div className="sales-modal-backdrop">
-          <form onSubmit={saveDetail} className="sales-modal-card" style={{ maxWidth: '560px', padding: 0, overflow: 'hidden' }}>
+          <form onSubmit={saveDetail} className="sales-modal-card" style={{ maxWidth: paymentOnly ? '540px' : '680px', width: paymentOnly ? 'min(540px, calc(100vw - 28px))' : 'min(680px, calc(100vw - 28px))', padding: 0, overflow: 'hidden', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
             <div style={{ background: 'linear-gradient(135deg, #2B072B 0%, #803160 100%)', color: '#FFFFFF', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>{selectedDeal.dealId} • {selectedDeal.stage}</div>
@@ -731,7 +841,22 @@ export const DealsView: React.FC<DealsViewProps> = ({
                 <X size={18} />
               </button>
             </div>
-            <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto' }}>
+              {(() => {
+                const agreed = Math.max(0, Number(editValue) || 0);
+                const paid = Math.max(Number(selectedDeal.paidAmount) || 0, Array.isArray(selectedDeal.paymentHistory)
+                  ? selectedDeal.paymentHistory.reduce((sum: number, item: any) => sum + (Number(item.amount) || 0), 0)
+                  : 0);
+                const remaining = Math.max(0, agreed - paid);
+                return <section aria-label="Deal payment summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 9 }}>
+                  {[
+                    ['AGREED DEAL', agreed, '#304A91', '#EEF2FF'],
+                    ['RECEIVED', paid, '#07866B', '#ECFDF5'],
+                    ['BALANCE DUE', remaining, '#A86413', '#FFFBEB'],
+                  ].map(([label, value, color, background]) => <div key={String(label)} style={{ padding: '12px 13px', border: `1px solid ${color}2E`, borderRadius: 12, color: String(color), background: String(background) }}><div style={{ fontSize: 9, fontWeight: 900, letterSpacing: '.06em' }}>{label}</div><strong style={{ display: 'block', marginTop: 4, fontSize: 19 }}>{fmtINR(Number(value))}</strong></div>)}
+                </section>;
+              })()}
+              {!paymentOnly && <>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#64748B', marginBottom: '4px' }}>Deal Value (₹)</label>
@@ -746,8 +871,27 @@ export const DealsView: React.FC<DealsViewProps> = ({
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#64748B', marginBottom: '4px' }}>Stage / Update Note</label>
                 <input type="text" className="sales-input" value={stageNote} onChange={(e) => setStageNote(e.target.value)} placeholder="Add deal milestone or commercial update..." />
               </div>
+              </>}
 
-              {Array.isArray(selectedDeal.stageHistory) && selectedDeal.stageHistory.length > 0 && (
+              <section style={{ padding: 14, border: '1px solid #E8DCE4', borderRadius: 13, background: 'linear-gradient(145deg,#FFF,#FCF8FB)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><h4 style={{ margin: 0, color: '#3E103E', fontSize: 13 }}>Record a payment</h4><p style={{ margin: '3px 0 0', color: '#64748B', fontSize: 11 }}>Saved to this deal and deducted from the balance due.</p></div><strong style={{ color: '#A86413', fontSize: 12 }}>Balance: {fmtINR(Math.max(0, (Number(editValue) || 0) - Math.max(Number(selectedDeal.paidAmount) || 0, Array.isArray(selectedDeal.paymentHistory) ? selectedDeal.paymentHistory.reduce((sum: number, item: any) => sum + (Number(item.amount) || 0), 0) : 0)))}</strong></div>
+                <div style={{ display: 'grid', gridTemplateColumns: paymentOnly ? '1fr' : 'repeat(auto-fit,minmax(145px,1fr))', gap: 10, marginTop: 13 }}>
+                  <label style={{ display: 'grid', gap: 4, color: '#64748B', fontSize: 10, fontWeight: 850 }}>AMOUNT RECEIVED (INR)<input type="number" min="0.01" step="0.01" max={Math.max(0, (Number(editValue) || 0) - (Number(selectedDeal.paidAmount) || 0))} className="sales-input" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} placeholder="Enter installment" /></label>
+                  {!paymentOnly && <>
+                    <label style={{ display: 'grid', gap: 4, color: '#64748B', fontSize: 10, fontWeight: 850 }}>PAYMENT METHOD<select className="sales-input" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}><option value="">Select method (optional)</option><option>Bank transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option><option>Card</option><option>Other</option></select></label>
+                    <label style={{ display: 'grid', gap: 4, color: '#64748B', fontSize: 10, fontWeight: 850 }}>TRANSACTION / REFERENCE ID<input className="sales-input" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} placeholder="Optional reference" /></label>
+                  </>}
+                  <label style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 9, minHeight: 42, boxSizing: 'border-box', padding: '9px 11px', border: '1px dashed #D5C3D0', borderRadius: 10, color: '#5B3150', background: '#FFF', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}><Upload size={15} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{paymentProofName || 'Choose payment proof image'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => selectPaymentProof(e.target.files?.[0])} aria-label="Choose payment proof image" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} /></label>
+                </div>
+                {paymentProof && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, padding: 8, border: '1px solid #DCE4F3', borderRadius: 10, background: '#FFF' }}><img src={paymentProof} alt="Selected payment proof preview" style={{ width: 54, height: 54, objectFit: 'cover', borderRadius: 7 }} /><span style={{ minWidth: 0, color: '#475569', fontSize: 11, overflowWrap: 'anywhere' }}>{paymentProofName}</span><button type="button" onClick={() => selectPaymentProof()} className="sales-btn-secondary" style={{ marginLeft: 'auto', padding: '6px 9px' }}>Remove</button></div>}
+                <div style={{ marginTop: 8, color: '#8490A3', fontSize: 10 }}>PNG, JPEG, or WebP · maximum 2 MB</div>
+                {paymentError && <div role="alert" style={{ marginTop: 9, padding: '8px 10px', border: '1px solid #FECDD3', borderRadius: 9, color: '#BE123C', background: '#FFF1F2', fontSize: 11, fontWeight: 750 }}>{paymentError}</div>}
+                <button type="button" onClick={() => void recordPayment()} disabled={savingPayment || !paymentAmount} className="sales-btn-primary" style={{ marginTop: 11, opacity: savingPayment || !paymentAmount ? .55 : 1, cursor: savingPayment || !paymentAmount ? 'not-allowed' : 'pointer' }}>{savingPayment ? 'Saving payment…' : 'Save payment'}</button>
+              </section>
+
+              {Array.isArray(selectedDeal.paymentHistory) && selectedDeal.paymentHistory.length > 0 && <section style={{ padding: 12, border: '1px solid #E6EAF2', borderRadius: 12, background: '#FFF' }}><h4 style={{ margin: '0 0 8px', color: '#273451', fontSize: 12 }}>Payment history · {selectedDeal.paymentHistory.length}</h4><div style={{ display: 'grid', gap: 7 }}>{[...selectedDeal.paymentHistory].reverse().map((payment: any, index: number) => <div key={payment._id || `${payment.recordedAt}-${index}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '8px 9px', border: '1px solid #EDF0F6', borderRadius: 9, background: '#FAFBFD' }}><div><strong style={{ color: '#07866B', fontSize: 12 }}>{fmtINR(Number(payment.amount) || 0)}</strong><div style={{ marginTop: 2, color: '#64748B', fontSize: 10 }}>{payment.paymentMode || 'Method not specified'}{payment.transactionId ? ` · ${payment.transactionId}` : ''} · {payment.recordedAt ? new Date(payment.recordedAt).toLocaleString('en-IN') : 'Date unavailable'}</div><div style={{ marginTop: 2, color: '#8490A3', fontSize: 10 }}>Recorded by {payment.recordedByName || 'Team member'}</div></div>{payment.paymentProof && <a href={payment.paymentProof} target="_blank" rel="noreferrer" style={{ color: '#304A91', fontSize: 10, fontWeight: 850 }}>View proof</a>}</div>)}</div></section>}
+
+              {!paymentOnly && Array.isArray(selectedDeal.stageHistory) && selectedDeal.stageHistory.length > 0 && (
                 <div style={{ backgroundColor: '#FAF7FA', border: '1px solid #EFE4EA', borderRadius: '10px', padding: '10px', maxHeight: '130px', overflowY: 'auto' }}>
                   <div style={{ fontSize: '11px', fontWeight: 800, color: '#803160', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                     <History size={12} /> Stage History
@@ -762,7 +906,7 @@ export const DealsView: React.FC<DealsViewProps> = ({
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '6px' }}>
                 <button type="button" onClick={() => setSelectedDeal(null)} className="sales-btn-secondary">Cancel</button>
-                <button type="submit" className="sales-btn-primary">Save Changes</button>
+                {!paymentOnly && <button type="submit" className="sales-btn-primary">Save Changes</button>}
               </div>
             </div>
           </form>

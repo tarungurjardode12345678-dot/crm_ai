@@ -126,6 +126,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
   const [leadFilter, setLeadFilter] = useState<'all' | 'unassigned' | 'high' | 'proposal' | 'negotiation'>('all');
   const [leadViewMode] = useState<'table' | 'cards'>('table');
   const [infoLead, setInfoLead] = useState<any>(null);
+  const [expandedMgrCustomerId, setExpandedMgrCustomerId] = useState<string>('');
+  const [expandedMgrDealId, setExpandedMgrDealId] = useState<string>('');
+  const [dealPaymentInput, setDealPaymentInput] = useState<string>('');
+  const [dealPaymentSavingId, setDealPaymentSavingId] = useState<string>('');
+  const [dealValueEditId, setDealValueEditId] = useState<string>('');
+  const [dealValueInput, setDealValueInput] = useState<string>('');
+  const [dealValueSavingId, setDealValueSavingId] = useState<string>('');
+  useEffect(() => { setInfoLead(null); setExpandedMgrCustomerId(''); setExpandedMgrDealId(''); setDealValueEditId(''); setDealPaymentInput(''); }, [tab]);
   const [assignModalLead, setAssignModalLead] = useState<any>(null);
   const [dealSearch, setDealSearch] = useState('');
   const [dealFilter, setDealFilter] = useState<'all' | 'Negotiation' | 'Proposal' | 'Qualification' | 'Closed Won'>('all');
@@ -796,7 +804,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   <div className="sales-manager-ai-messages" style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {mgrAiMsgs.map((m) => (
                       <div key={m.id} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
-                        <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)' : '#FFFFFF', color: m.role === 'user' ? '#FFF' : '#0F172A', border: m.role === 'user' ? 'none' : '1px solid #DBEAFE', boxShadow: '0 4px 12px rgba(30,58,138,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                        <div style={{ maxWidth: '76%', padding: '12px 16px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? '#EEF2FF' : '#FFFFFF', color: m.role === 'user' ? '#312E81' : '#0F172A', border: m.role === 'user' ? '1px solid #C7D2FE' : '1px solid #DBEAFE', boxShadow: '0 4px 12px rgba(30,58,138,0.06)', fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
                           <div>{m.text}</div>
                           <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: 'right' }}>{m.time}</div>
                         </div>
@@ -806,11 +814,11 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   </div>
                   <form className="sales-manager-ai-composer" onSubmit={sendMgrAi} style={{ padding: 14, borderTop: '1px solid #DBEAFE', background: '#FFF', display: 'flex', gap: 10 }}>
                     <input className="sales-manager-ai-input" value={mgrAiInput} onChange={(e) => setMgrAiInput(e.target.value)} placeholder="Ask AI anything about your team, leads, approvals..." style={{ flex: 1, padding: '11px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, outline: 'none' }} />
-                    <button className="sales-manager-ai-voice" type="button" onClick={toggleMgrVoice} style={{ padding: '11px 16px', borderRadius: 10, border: 'none', background: mgrVoiceActive ? '#DC2626' : 'linear-gradient(135deg, #FDE68A 0%, #1E3A8A 100%)', color: mgrVoiceActive ? '#FFF' : '#1E1B4B', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <button className="sales-manager-ai-voice" type="button" onClick={toggleMgrVoice} style={{ padding: '11px 16px', borderRadius: 10, border: mgrVoiceActive ? '1px solid #FDA4AF' : '1px solid #7DD3FC', background: mgrVoiceActive ? '#FFE4E6' : '#E0F2FE', color: mgrVoiceActive ? '#BE123C' : '#0369A1', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       {mgrVoiceActive ? <MicOff size={15} /> : <Mic size={15} />}
                       {mgrVoiceActive ? 'Listening...' : 'Voice Call'}
                     </button>
-                    <button className="sales-manager-ai-send" type="submit" disabled={mgrAiBusy || !mgrAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #1E1B4B 0%, #1E3A8A 100%)', color: '#FFF', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <button className="sales-manager-ai-send" type="submit" disabled={mgrAiBusy || !mgrAiInput.trim()} style={{ padding: '11px 20px', borderRadius: 10, border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <Send size={15} /> Send
                     </button>
                   </form>
@@ -861,7 +869,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                             URL.revokeObjectURL(url);
                           }}
                           className="sales-btn-primary"
-                          style={{ padding: '8px 14px', fontSize: '12px' }}
+                          style={{ padding: '8px 14px', fontSize: '12px', background: '#EEF2FF', border: '1px solid #C7D2FE', color: '#3730A3', borderRadius: '10px', fontWeight: 800 }}
                         >
                           Export CSV
                         </button>
@@ -1530,24 +1538,24 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                   <div className="sales-manager-lead-distribution" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     {/* 4 Colorful KPI Cards */}
                     <div className="sales-manager-lead-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', flexShrink: 0 }}>
-                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>Total Team Leads</div>
-                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{leads.length}</div>
+                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '16px 18px', background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '14px' }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#4338CA', textTransform: 'uppercase' }}>Total Team Leads</div>
+                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#3730A3', marginTop: '4px' }}>{leads.length}</div>
                         <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{filteredLeads.length} shown</div>
                       </div>
-                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>Unassigned Leads</div>
-                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{unassignedCount}</div>
+                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '16px 18px', background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '14px' }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#047857', textTransform: 'uppercase' }}>Unassigned Leads</div>
+                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#065F46', marginTop: '4px' }}>{unassignedCount}</div>
                         <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>{unassignedCount > 0 ? 'Needs immediate assignment' : 'All leads assigned'}</div>
                       </div>
-                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>High / Urgent Priority</div>
-                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{highUrgentCount}</div>
+                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '16px 18px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '14px' }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#B45309', textTransform: 'uppercase' }}>High / Urgent Priority</div>
+                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#92400E', marginTop: '4px' }}>{highUrgentCount}</div>
                         <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Hot deals requiring focus</div>
                       </div>
-                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '14px 16px', background: '#FFFFFF', borderLeft: '4px solid #263B73' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 900, color: '#263B73', textTransform: 'uppercase' }}>Total Lead Value</div>
-                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#192747', marginTop: '4px' }}>{fmtINR(totalLeadVal)}</div>
+                      <div className="sales-card sales-manager-lead-summary-card" style={{ padding: '16px 18px', background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '14px' }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#0369A1', textTransform: 'uppercase' }}>Total Lead Value</div>
+                        <div style={{ fontSize: '24px', fontWeight: 900, color: '#075985', marginTop: '4px' }}>{fmtINR(totalLeadVal)}</div>
                         <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>Estimated pipeline potential</div>
                       </div>
                     </div>
@@ -1667,7 +1675,14 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                 const initials = (l.customerName || 'L').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
 
                                 return (
-                                  <tr key={l._id}>
+                                  <tr
+                                    key={l._id}
+                                    onClick={(e) => {
+                                      if ((e.target as HTMLElement).closest('button, a, input, select')) return;
+                                      setInfoLead(l);
+                                    }}
+                                    style={{ cursor: 'pointer' }}
+                                  >
                                     <td>
                                       <input
                                         type="checkbox"
@@ -1700,16 +1715,46 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                         </span>
                                       </div>
                                     </td>
-                                    <td>
-                                      <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: stageStyle.bg, color: stageStyle.color }}>
-                                        {stage}
-                                      </span>
+                                    <td onClick={(e) => e.stopPropagation()}>
+                                      <select
+                                        aria-label={`Change stage for ${l.customerName || 'lead'}`}
+                                        value={stage}
+                                        onChange={async (e) => {
+                                          const nextStage = e.target.value;
+                                          let lostReason = '';
+                                          if (nextStage === 'Lost') {
+                                            const r = window.prompt('Enter reason for marking lead as Lost:', '');
+                                            if (r === null || !r.trim()) return;
+                                            lostReason = r.trim();
+                                          }
+                                          try {
+                                            const res = await fetch(`${apiBaseUrl}/sales-manager/leads/${l._id}/status`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ status: nextStage, stage: nextStage, lifecycleStage: nextStage, ...(lostReason ? { lostReason } : {}) }) });
+                                            if (!res.ok) throw new Error('Failed to update stage');
+                                            await loadManagerDashboard();
+                                            setBanner(`Updated ${l.customerName || 'lead'} stage to ${nextStage}.`);
+                                          } catch (err: any) {
+                                            setBanner(err?.message || 'Failed to update stage');
+                                          }
+                                        }}
+                                        style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, border: '1px solid #CBD5E1', background: stageStyle.bg, color: stageStyle.color, cursor: 'pointer', outline: 'none' }}
+                                      >
+                                        {['New', 'Assigned', 'Contacted', 'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost'].map((stOpt) => (
+                                          <option key={stOpt} value={stOpt}>{stOpt}</option>
+                                        ))}
+                                      </select>
                                     </td>
                                     <td>
                                       {l.assignedTo?.name ? (
-                                        <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#ECFDF5', color: '#1E3A8A' }}>
-                                          {l.assignedTo.name}
-                                        </span>
+                                        <div>
+                                          <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#ECFDF5', color: '#065F46' }}>
+                                            {l.assignedTo.name}
+                                          </span>
+                                          {(l.assignedAt || l.updatedAt || l.createdAt) && (
+                                            <div style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', whiteSpace: 'nowrap' }}>
+                                              {new Date(l.assignedAt || l.updatedAt || l.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                            </div>
+                                          )}
+                                        </div>
                                       ) : (
                                         <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#FFE4E6', color: '#1E3A8A' }}>
                                           Unassigned
@@ -1718,20 +1763,41 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     </td>
                                     <td style={{ fontWeight: 900, color: '#1E3A8A' }}>{fmtINR(l.estimatedBudget || l.estimatedValue || 0)}</td>
                                     <td>
-                                      <div className="sales-manager-lead-row-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: '5px', width: 'max-content' }}>
-                                        <a href={`tel:${l.phone || ''}`} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#1E3A8A', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
+                                      <div className="sales-manager-lead-row-actions" style={{ display: 'flex', flexWrap: 'nowrap', gap: '5px', alignItems: 'center' }}>
+                                        <a href={`tel:${l.phone || ''}`} style={{ padding: '5px 8px', borderRadius: '7px', fontSize: '11px', fontWeight: 700, border: '1px solid #86EFAC', background: '#DCFCE7', color: '#15803D', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                           Call
                                         </a>
-                                        <a href={`https://wa.me/${(l.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#1E3A8A', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
+                                        <a href={`https://wa.me/${(l.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '5px 8px', borderRadius: '7px', fontSize: '11px', fontWeight: 700, border: '1px solid #6EE7B7', background: '#D1FAE5', color: '#065F46', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                           WhatsApp
                                         </a>
-                                        <a href={`mailto:${l.email || ''}`} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#2563EB', color: '#FFFFFF', textDecoration: 'none', textAlign: 'center' }}>
-                                          Email
-                                        </a>
-                                        <button type="button" onClick={() => setInfoLead(l)} style={{ padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800, background: '#3E103E', color: '#FDE68A', border: 'none', cursor: 'pointer' }}>
+                                        {l.email ? (
+                                          <a href={`mailto:${l.email}`} style={{ padding: '5px 8px', borderRadius: '7px', fontSize: '11px', fontWeight: 700, border: '1px solid #7DD3FC', background: '#E0F2FE', color: '#0369A1', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                            Email
+                                          </a>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={async () => {
+                                              const nextEmail = window.prompt(`Add email for ${l.customerName || 'Lead'}:`, '');
+                                              if (!nextEmail || !nextEmail.trim()) return;
+                                              try {
+                                                const res = await fetch(`${apiBaseUrl}/business-admin/leads/${l._id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: nextEmail.trim() }) });
+                                                if (!res.ok) throw new Error('Failed to save email');
+                                                await loadManagerDashboard();
+                                                setBanner(`Email added for ${l.customerName || 'lead'}.`);
+                                              } catch (err: any) {
+                                                setBanner(err?.message || 'Failed to save email');
+                                              }
+                                            }}
+                                            style={{ padding: '5px 8px', borderRadius: '7px', fontSize: '11px', fontWeight: 700, border: '1px solid #93C5FD', background: '#EFF6FF', color: '#1D4ED8', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                          >
+                                            + Email
+                                          </button>
+                                        )}
+                                        <button type="button" onClick={() => setInfoLead(l)} style={{ padding: '5px 8px', borderRadius: '7px', fontSize: '11px', fontWeight: 700, border: '1px solid #C4B5FD', background: '#EDE9FE', color: '#5B21B6', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                                           Details
                                         </button>
-                                        <button type="button" onClick={() => setAssignModalLead(l)} style={{ gridColumn: '1 / -1', padding: '4px 7px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 900, background: '#1E3A8A', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}>
+                                        <button type="button" onClick={() => setAssignModalLead(l)} style={{ padding: '5px 8px', borderRadius: '7px', fontSize: '11px', fontWeight: 700, border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                                           Assign lead
                                         </button>
                                       </div>
@@ -1937,38 +2003,118 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                       </div>
                     )}
 
-                    {/* Lead 360 Info Modal */}
-                    {infoLead && (
-                      <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
-                        <div className="sales-card" style={{ width: '100%', maxWidth: '480px', padding: '20px', borderRadius: '16px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '10px' }}>
-                            <div>
-                              <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B' }}>{infoLead.leadId} · LEAD 360° DETAILS</div>
-                              <h3 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900, color: '#0F172A' }}>{infoLead.customerName}</h3>
+                    {/* Lead 360 Info Modal - Full Lead Details */}
+                    {infoLead && (() => {
+                      const stages = ['New', 'Under Review', 'Assigned', 'Contacted', 'Requirement Gathering', 'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost', 'On Hold'];
+                      const curStage = infoLead.lifecycleStage || 'New';
+                      const curIdx = stages.indexOf(curStage);
+                      const leadFollowUps = (followUps || []).filter((f: any) => String(f.lead?._id || f.lead || '') === String(infoLead._id) || String(f.leadId || '') === String(infoLead.leadId || '') || (infoLead.phone && (String(f.customerPhone || f.phone || '') === String(infoLead.phone))) || (infoLead.customerName && String(f.customerName || '').toLowerCase() === String(infoLead.customerName).toLowerCase()));
+                      const timeline = Array.isArray(infoLead.timeline) ? [...infoLead.timeline].reverse() : [];
+                      return (
+                        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+                          <div style={{ width: '100%', maxWidth: '1040px', maxHeight: '90vh', background: '#F8FAFC', borderRadius: '18px', border: '1px solid #E2E8F0', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                            {/* Sticky Top Action Bar */}
+                            <div style={{ padding: '12px 18px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                <button type="button" aria-label="Back" onClick={() => setInfoLead(null)} style={{ width: 34, height: 34, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #CBD5E1', borderRadius: '9px', background: '#F8FAFC', color: '#3730A3', fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>←</button>
+                                {infoLead.phone && <a href={`tel:${infoLead.phone}`} style={{ padding: '7px 13px', borderRadius: '9px', border: '1px solid #86EFAC', background: '#DCFCE7', color: '#15803D', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>Direct Call</a>}
+                                {infoLead.phone && <a href={`https://wa.me/${String(infoLead.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '7px 13px', borderRadius: '9px', border: '1px solid #6EE7B7', background: '#D1FAE5', color: '#065F46', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>WhatsApp</a>}
+                                {infoLead.email && <a href={`mailto:${infoLead.email}`} style={{ padding: '7px 13px', borderRadius: '9px', border: '1px solid #93C5FD', background: '#DBEAFE', color: '#1E40AF', fontWeight: 800, fontSize: '12px', textDecoration: 'none' }}>Email</a>}
+                                <button type="button" onClick={() => { const target = infoLead; setInfoLead(null); setAssignModalLead(target); }} style={{ padding: '7px 13px', borderRadius: '9px', border: '1px solid #C7D2FE', background: '#EEF2FF', color: '#3730A3', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Reassign</button>
+                              </div>
+                              <button type="button" onClick={() => setInfoLead(null)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Close</button>
                             </div>
-                            <button type="button" onClick={() => setInfoLead(null)} style={{ background: '#F1F5F9', border: 'none', borderRadius: '8px', padding: '6px 10px', fontWeight: 900, cursor: 'pointer' }}>
-                              Close
-                            </button>
-                          </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '12.5px', background: '#F8FAFC', padding: '12px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                            <div><span style={{ color: '#64748B' }}>Phone:</span> <strong>{infoLead.phone || 'N/A'}</strong></div>
-                            <div><span style={{ color: '#64748B' }}>Email:</span> <strong>{infoLead.email || 'N/A'}</strong></div>
-                            <div><span style={{ color: '#64748B' }}>Source:</span> <strong>{infoLead.source || 'CRM'}</strong></div>
-                            <div><span style={{ color: '#64748B' }}>Priority:</span> <strong>{infoLead.priority || 'Medium'}</strong></div>
-                            <div><span style={{ color: '#64748B' }}>Stage:</span> <strong>{infoLead.lifecycleStage || 'New'}</strong></div>
-                            <div><span style={{ color: '#64748B' }}>Value:</span> <strong style={{ color: '#1E3A8A' }}>{fmtINR(infoLead.estimatedBudget || infoLead.estimatedValue || 0)}</strong></div>
-                            <div style={{ gridColumn: '1 / -1' }}><span style={{ color: '#64748B' }}>Assigned To:</span> <strong>{infoLead.assignedTo?.name || 'Unassigned'}</strong></div>
-                            {infoLead.companyName && <div style={{ gridColumn: '1 / -1' }}><span style={{ color: '#64748B' }}>Company:</span> <strong>{infoLead.companyName}</strong></div>}
-                          </div>
-                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                            <a href={`tel:${infoLead.phone || ''}`} style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#1E3A8A', color: '#FFFFFF', textDecoration: 'none' }}>Call</a>
-                            <a href={`https://wa.me/${(infoLead.phone || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#1E3A8A', color: '#FFFFFF', textDecoration: 'none' }}>WhatsApp</a>
-                            <a href={`mailto:${infoLead.email || ''}`} style={{ padding: '7px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, background: '#2563EB', color: '#FFFFFF', textDecoration: 'none' }}>Email</a>
-                            <button type="button" onClick={() => setInfoLead(null)} className="sales-btn-primary" style={{ padding: '7px 14px', fontSize: '12px' }}>Close</button>
+
+                            {/* 2-Column Body */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) 1fr', gap: '16px', padding: '16px', overflowY: 'auto' }}>
+                              {/* Left Status & Progress */}
+                              <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px', display: 'flex', flexDirection: 'column', gap: '14px', alignSelf: 'start' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#64748B', textTransform: 'uppercase' }}>LEAD STATUS</span>
+                                  <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#EEF2FF', color: '#3730A3' }}>• {curStage}</span>
+                                </div>
+                                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '10px', display: 'grid', gap: '6px', fontSize: '12px' }}>
+                                  <div style={{ fontWeight: 800, color: '#0F172A' }}>Assigned team</div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Sales employee</span><strong style={{ color: '#0369A1' }}>{infoLead.assignedTo?.name || 'Unassigned'}</strong></div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Value</span><strong style={{ color: '#065F46' }}>{fmtINR(infoLead.estimatedBudget || infoLead.estimatedValue || 0)}</strong></div>
+                                </div>
+                                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
+                                  <div style={{ fontWeight: 800, color: '#0F172A', fontSize: '12px', marginBottom: '8px' }}>Lead progress</div>
+                                  <div style={{ display: 'grid', gap: '6px' }}>
+                                    {stages.map((st, idx) => {
+                                      const active = st === curStage;
+                                      const done = curIdx > idx && curIdx !== -1;
+                                      return (
+                                        <div key={st} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', fontWeight: active ? 800 : 600, color: active ? '#4F46E5' : done ? '#059669' : '#64748B' }}>
+                                          <span style={{ width: 8, height: 8, borderRadius: '999px', background: active ? '#4F46E5' : done ? '#059669' : '#CBD5E1', flexShrink: 0 }} />
+                                          {st}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Right Details & Activity */}
+                              <div style={{ display: 'grid', gap: '14px', alignContent: 'start' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                                  <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '10px' }}>Customer</div>
+                                    <div style={{ display: 'grid', gap: '7px', fontSize: '12px' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Customer</span><strong>{infoLead.customerName || 'N/A'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Lead ID</span><strong>{infoLead.leadId || 'N/A'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Received</span><strong>{infoLead.createdAt ? new Date(infoLead.createdAt).toLocaleString('en-IN') : 'N/A'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Mobile</span><strong>{infoLead.phone || 'N/A'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Lead source</span><strong>{infoLead.source || 'CRM'}</strong></div>
+                                    </div>
+                                  </div>
+                                  <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '10px' }}>Project requirements</div>
+                                    <div style={{ display: 'grid', gap: '7px', fontSize: '12px' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Project</span><strong>{infoLead.productInterestedIn || infoLead.projectType || 'General'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Type</span><strong>{infoLead.projectType || infoLead.productInterestedIn || 'General'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Requirements</span><strong>{infoLead.requirements || infoLead.notes || '-'}</strong></div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Priority</span><strong>{infoLead.priority || 'Medium'}</strong></div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                                  <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '10px' }}>Follow-ups · {leadFollowUps.length}</div>
+                                    {leadFollowUps.length ? (
+                                      <div style={{ display: 'grid', gap: '8px' }}>
+                                        {leadFollowUps.slice(0, 5).map((f: any, fi: number) => (
+                                          <div key={f._id || fi} style={{ padding: '8px 10px', borderRadius: '9px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '11.5px' }}>
+                                            <div style={{ fontWeight: 800, color: '#0F172A' }}>{f.followUpType || 'Phone Call'} · {f.status || 'Upcoming'}</div>
+                                            <div style={{ color: '#64748B', marginTop: '2px' }}>{f.followUpDate ? new Date(f.followUpDate).toLocaleDateString('en-IN') : ''}{f.followUpTime ? ` • ${f.followUpTime}` : ''}</div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : <div style={{ fontSize: '12px', color: '#64748B' }}>No follow-ups recorded.</div>}
+                                  </div>
+
+                                  <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '10px' }}>Recent activity · {timeline.length}</div>
+                                    {timeline.length ? (
+                                      <div style={{ display: 'grid', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                                        {timeline.slice(0, 8).map((act: any, ai: number) => (
+                                          <div key={ai} style={{ fontSize: '11.5px', borderBottom: '1px dashed #E2E8F0', paddingBottom: '6px' }}>
+                                            <div style={{ fontWeight: 800, color: '#1E40AF' }}>{act.title || act.type || 'Activity'}</div>
+                                            {act.description && <div style={{ color: '#475569' }}>{act.description}</div>}
+                                            <div style={{ fontSize: '10.5px', color: '#64748B' }}>{act.createdAt ? new Date(act.createdAt).toLocaleString('en-IN') : ''}</div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : <div style={{ fontSize: '12px', color: '#64748B' }}>No recent activity recorded.</div>}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 );
               })()}
@@ -2065,8 +2211,22 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     ? { bg: '#EDE9FE', color: '#1E3A8A' }
                                     : { bg: '#E0F2FE', color: '#0369A1' };
                                 const initials = (d.customerName || d.dealName || 'D').split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
+                                const isExpDeal = expandedMgrDealId === String(d._id);
+                                const dealTotal = Number(d.dealValue || d.value || 0);
+                                const dealPaid = Number(d.paidAmount || d.amountPaid || 0);
+                                const dealRemaining = Math.max(0, dealTotal - dealPaid);
+                                const paymentHistory = Array.isArray(d.paymentHistory) ? [...d.paymentHistory].sort((a: any, b: any) => new Date(b.recordedAt || 0).getTime() - new Date(a.recordedAt || 0).getTime()) : [];
                                 return (
-                                  <tr key={d._id}>
+                                  <React.Fragment key={d._id}>
+                                  <tr
+                                    onClick={() => {
+                                      setExpandedMgrDealId(isExpDeal ? '' : String(d._id));
+                                      setDealPaymentInput('');
+                                      setDealValueEditId('');
+                                      setDealValueInput(String(dealTotal || ''));
+                                    }}
+                                    style={{ cursor: 'pointer', background: isExpDeal ? '#F8FAFC' : undefined }}
+                                  >
                                     <td>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                         <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#FFFFFF', fontWeight: 900, fontSize: '11.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -2099,6 +2259,149 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     </td>
                                     <td style={{ fontWeight: 900, color: '#1E3A8A' }}>{fmtINR(d.dealValue)}</td>
                                   </tr>
+                                  {isExpDeal && (
+                                    <tr>
+                                      <td colSpan={5} style={{ padding: '14px', background: '#F8FAFC' }}>
+                                        <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '16px', display: 'grid', gap: '14px' }}>
+                                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+                                            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#EEF2FF', border: '1px solid #C7D2FE' }}>
+                                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                                <div style={{ fontSize: '10px', fontWeight: 800, color: '#4338CA', textTransform: 'uppercase' }}>Agreed Deal Value</div>
+                                                {dealValueEditId !== String(d._id) && (
+                                                  <button type="button" onClick={() => { setDealValueInput(String(dealTotal)); setDealValueEditId(String(d._id)); }} style={{ padding: '5px 9px', borderRadius: '7px', border: '1px solid #A5B4FC', background: '#FFFFFF', color: '#3730A3', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>Edit value</button>
+                                                )}
+                                              </div>
+                                              {dealValueEditId === String(d._id) ? (
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '7px' }}>
+                                                  <input type="number" min={Math.max(0.01, dealPaid)} step="0.01" value={dealValueInput} onChange={(e) => setDealValueInput(e.target.value)} aria-label={`Agreed deal value for ${d.dealName || d.dealId}`} disabled={dealValueSavingId === String(d._id)} style={{ width: '130px', maxWidth: '100%', padding: '6px 8px', borderRadius: '7px', border: '1px solid #A5B4FC', background: '#FFFFFF', color: '#3730A3', fontSize: '14px', fontWeight: 800 }} />
+                                                  <button type="button" disabled={dealValueSavingId === String(d._id)} onClick={async () => {
+                                                    const nextValue = Number(dealValueInput);
+                                                    if (!Number.isFinite(nextValue) || nextValue <= 0) { setBanner('Enter a deal value greater than zero.'); return; }
+                                                    if (nextValue < dealPaid) { setBanner(`Deal value cannot be lower than the ${fmtINR(dealPaid)} already paid.`); return; }
+                                                    setDealValueSavingId(String(d._id));
+                                                    try {
+                                                      const res = await fetch(`${apiBaseUrl}/sales-manager/deals/${d._id}/value`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ dealValue: nextValue }) });
+                                                      const result = await res.json().catch(() => ({}));
+                                                      if (!res.ok || !result.success) throw new Error(result.message || 'Could not update deal value.');
+                                                      setDealValueEditId('');
+                                                      await loadManagerDashboard();
+                                                      setBanner(`Agreed value updated to ${fmtINR(nextValue)} for ${d.dealId || 'deal'}.`);
+                                                    } catch (err: any) {
+                                                      setBanner(err?.message || 'Could not update deal value.');
+                                                    } finally {
+                                                      setDealValueSavingId('');
+                                                    }
+                                                  }} style={{ padding: '5px 8px', borderRadius: '7px', border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#047857', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}>{dealValueSavingId === String(d._id) ? 'Saving…' : 'Save'}</button>
+                                                  <button type="button" disabled={dealValueSavingId === String(d._id)} onClick={() => setDealValueEditId('')} style={{ padding: '5px 8px', borderRadius: '7px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}>Cancel</button>
+                                                </div>
+                                              ) : (
+                                                <div style={{ fontSize: '18px', fontWeight: 900, color: '#3730A3', marginTop: '2px' }}>{fmtINR(dealTotal)}</div>
+                                              )}
+                                            </div>
+                                            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#ECFDF5', border: '1px solid #A7F3D0' }}>
+                                              <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', textTransform: 'uppercase' }}>Paid Amount</div>
+                                              <div style={{ fontSize: '18px', fontWeight: 900, color: '#065F46', marginTop: '2px' }}>{fmtINR(dealPaid)}</div>
+                                            </div>
+                                            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#FFFBEB', border: '1px solid #FDE68A' }}>
+                                              <div style={{ fontSize: '10px', fontWeight: 800, color: '#B45309', textTransform: 'uppercase' }}>Remaining Amount</div>
+                                              <div style={{ fontSize: '18px', fontWeight: 900, color: '#92400E', marginTop: '2px' }}>{fmtINR(dealRemaining)}</div>
+                                            </div>
+                                          </div>
+                                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '12px', borderTop: '1px solid #F1F5F9', paddingTop: '12px' }}>
+                                            <div style={{ display: 'grid', gap: '7px', alignContent: 'start', padding: '11px 12px', border: '1px solid #E2E8F0', borderRadius: '10px', background: '#FFFFFF' }}>
+                                              <label htmlFor={`deal-stage-${d._id}`} style={{ fontSize: '11px', fontWeight: 900, color: '#475569' }}>DEAL STAGE</label>
+                                              <select
+                                                id={`deal-stage-${d._id}`}
+                                                value={d.stage || 'Qualification'}
+                                                onChange={async (e) => {
+                                                  const nextStage = e.target.value;
+                                                  try {
+                                                    const res = await fetch(`${apiBaseUrl}/sales/deals/${d._id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: nextStage }) });
+                                                    if (!res.ok) throw new Error('Failed to update deal stage');
+                                                    await loadManagerDashboard();
+                                                    setBanner(`Deal ${d.dealId || ''} stage updated to ${nextStage}.`);
+                                                  } catch (err: any) {
+                                                    setBanner(err?.message || 'Failed to update deal stage');
+                                                  }
+                                                }}
+                                                style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '12px', fontWeight: 700 }}
+                                              >
+                                                {['Qualification', 'Proposal', 'Negotiation', 'Closed Won', 'Closed Lost'].map((opt) => (
+                                                  <option key={opt} value={opt}>{opt}</option>
+                                                ))}
+                                              </select>
+                                            </div>
+                                            <div style={{ display: 'grid', gap: '7px', alignContent: 'start', padding: '11px 12px', border: '1px solid #D1FAE5', borderRadius: '10px', background: '#F8FFFB' }}>
+                                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                <label htmlFor={`deal-payment-${d._id}`} style={{ fontSize: '11px', fontWeight: 900, color: '#047857' }}>RECORD PAYMENT</label>
+                                                <span style={{ fontSize: '11px', color: '#64748B' }}>Balance due: <strong style={{ color: '#92400E' }}>{fmtINR(dealRemaining)}</strong></span>
+                                              </div>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                              <input
+                                                id={`deal-payment-${d._id}`}
+                                                type="number"
+                                                min={0.01}
+                                                max={dealRemaining}
+                                                step="0.01"
+                                                value={dealPaymentInput}
+                                                onChange={(e) => setDealPaymentInput(e.target.value)}
+                                                placeholder="New payment (INR)"
+                                                aria-label={`New payment amount for ${d.dealName || d.dealId}`}
+                                                disabled={dealRemaining <= 0 || dealPaymentSavingId === String(d._id)}
+                                                style={{ flex: '1 1 160px', minWidth: '0', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12px' }}
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={async () => {
+                                                  const amt = Number(dealPaymentInput);
+                                                  if (!Number.isFinite(amt) || amt <= 0) {
+                                                    setBanner('Enter a payment amount greater than zero.');
+                                                    return;
+                                                  }
+                                                  if (amt > dealRemaining) {
+                                                    setBanner(`Payment cannot exceed the remaining balance of ${fmtINR(dealRemaining)}.`);
+                                                    return;
+                                                  }
+                                                  setDealPaymentSavingId(String(d._id));
+                                                  try {
+                                                    const res = await fetch(`${apiBaseUrl}/sales-manager/deals/${d._id}/payments`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt }) });
+                                                    const result = await res.json().catch(() => ({}));
+                                                    if (!res.ok || !result.success) throw new Error(result.message || 'Failed to record payment.');
+                                                    await loadManagerDashboard();
+                                                    setDealPaymentInput('');
+                                                    setBanner(`${fmtINR(amt)} payment recorded for ${d.dealId || 'deal'}. Remaining balance: ${fmtINR(result.data?.remainingAmount ?? Math.max(0, dealRemaining - amt))}.`);
+                                                  } catch (err: any) {
+                                                    setBanner(err?.message || 'Failed to update payment');
+                                                  } finally {
+                                                    setDealPaymentSavingId('');
+                                                  }
+                                                }}
+                                                disabled={!dealPaymentInput || dealRemaining <= 0 || dealPaymentSavingId === String(d._id)}
+                                                style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid #86EFAC', background: dealRemaining <= 0 ? '#E2E8F0' : '#DCFCE7', color: dealRemaining <= 0 ? '#64748B' : '#15803D', fontSize: '12px', fontWeight: 800, cursor: dealRemaining <= 0 ? 'not-allowed' : 'pointer' }}
+                                              >
+                                                {dealPaymentSavingId === String(d._id) ? 'Saving...' : dealRemaining <= 0 ? 'Paid in full' : 'Add payment'}
+                                              </button>
+                                              </div>
+                                            </div>
+                                          </div>
+                                          <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '12px' }}>
+                                            <div style={{ fontSize: '12px', fontWeight: 900, color: '#334155', marginBottom: '8px' }}>PAYMENT HISTORY <span style={{ color: '#64748B', fontWeight: 700 }}>({paymentHistory.length})</span></div>
+                                            {paymentHistory.length ? (
+                                              <div style={{ display: 'grid', gap: '6px' }}>
+                                                {paymentHistory.slice(0, 5).map((payment: any) => (
+                                                  <div key={payment._id || `${payment.recordedAt}-${payment.amount}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '8px 10px', borderRadius: '8px', background: '#F8FAFC', fontSize: '11.5px' }}>
+                                                    <span style={{ color: '#64748B' }}>{payment.recordedAt ? new Date(payment.recordedAt).toLocaleString('en-IN') : 'Recorded payment'} | {payment.recordedByName || 'Team'}</span>
+                                                    <strong style={{ color: '#047857', whiteSpace: 'nowrap' }}>+{fmtINR(payment.amount)}</strong>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            ) : <div style={{ fontSize: '11.5px', color: '#64748B' }}>No payments recorded yet.</div>}
+                                          </div>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+                                  </React.Fragment>
                                 );
                               })}
                             </tbody>
@@ -2232,8 +2535,33 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                     ? { bg: '#E0F2FE', color: '#0369A1' }
                                     : { bg: '#F1F5F9', color: '#334155' };
 
+                                const isExpCust = expandedMgrCustomerId === String(c._id);
+                                const cPhone = String(c.mobile || c.phone || '').replace(/\D/g, '');
+                                const linked = leads.find((l: any) => String(l._id) === String(c.convertedFromLead || '') || (cPhone && String(l.phone || '').replace(/\D/g, '') === cPhone) || (c.name && String(l.customerName || '').toLowerCase() === String(c.name).toLowerCase()));
+                                const custDetail = linked || {
+                                  _id: c._id,
+                                  leadId: c.customerId || 'CUSTOMER',
+                                  customerName: c.name || 'Customer',
+                                  phone: c.mobile || c.phone || '',
+                                  email: c.email || '',
+                                  lifecycleStage: c.segment || 'Won',
+                                  estimatedBudget: 0,
+                                  assignedTo: c.assignedEmployee || { name: 'Unassigned' },
+                                  productInterestedIn: c.companyName || 'Customer Account',
+                                  createdAt: c.createdAt,
+                                };
+                                const custFollowUps = (followUps || []).filter((f: any) => String(f.lead?._id || f.lead || '') === String(custDetail._id) || String(f.leadId || '') === String(custDetail.leadId || '') || (custDetail.phone && String(f.customerPhone || f.phone || '') === String(custDetail.phone)) || (custDetail.customerName && String(f.customerName || '').toLowerCase() === String(custDetail.customerName).toLowerCase()));
+                                const custTimeline = Array.isArray(custDetail.timeline) ? [...custDetail.timeline].reverse() : [];
+                                const custStages = ['New', 'Under Review', 'Assigned', 'Contacted', 'Requirement Gathering', 'Interested', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost', 'On Hold'];
+                                const custStage = custDetail.lifecycleStage || 'Won';
+                                const custStageIdx = custStages.indexOf(custStage);
+
                                 return (
-                                  <tr key={c._id}>
+                                  <React.Fragment key={c._id}>
+                                  <tr
+                                    onClick={() => setExpandedMgrCustomerId(isExpCust ? '' : String(c._id))}
+                                    style={{ cursor: 'pointer', background: isExpCust ? '#F8FAFC' : undefined }}
+                                  >
                                     <td>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                         <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#FFFFFF', fontWeight: 900, fontSize: '11.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -2266,6 +2594,85 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                       <div style={{ fontSize: '11px', color: '#64748B' }}>{c.email}</div>
                                     </td>
                                   </tr>
+                                  {isExpCust && (
+                                    <tr>
+                                      <td colSpan={5} style={{ padding: '14px', background: '#F8FAFC' }}>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 260px) 1fr', gap: '14px' }}>
+                                          <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px', display: 'grid', gap: '12px', alignSelf: 'start' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                              <span style={{ fontSize: '11px', fontWeight: 900, color: '#64748B', textTransform: 'uppercase' }}>LEAD STATUS</span>
+                                              <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#EEF2FF', color: '#3730A3' }}>• {custStage}</span>
+                                            </div>
+                                            <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '8px', display: 'grid', gap: '6px', fontSize: '12px' }}>
+                                              <div style={{ fontWeight: 800, color: '#0F172A' }}>Assigned team</div>
+                                              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Sales employee</span><strong style={{ color: '#0369A1' }}>{custDetail.assignedTo?.name || 'Unassigned'}</strong></div>
+                                              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Value</span><strong style={{ color: '#065F46' }}>{fmtINR(custDetail.estimatedBudget || custDetail.estimatedValue || 0)}</strong></div>
+                                            </div>
+                                            <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '8px' }}>
+                                              <div style={{ fontWeight: 800, color: '#0F172A', fontSize: '12px', marginBottom: '6px' }}>Lead progress</div>
+                                              <div style={{ display: 'grid', gap: '5px' }}>
+                                                {custStages.map((st, idx) => {
+                                                  const active = st === custStage;
+                                                  const done = custStageIdx > idx && custStageIdx !== -1;
+                                                  return (
+                                                    <div key={st} style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '11px', fontWeight: active ? 800 : 600, color: active ? '#4F46E5' : done ? '#059669' : '#64748B' }}>
+                                                      <span style={{ width: 7, height: 7, borderRadius: '999px', background: active ? '#4F46E5' : done ? '#059669' : '#CBD5E1', flexShrink: 0 }} />
+                                                      {st}
+                                                    </div>
+                                                  );
+                                                })}
+                                              </div>
+                                            </div>
+                                          </div>
+                                          <div style={{ display: 'grid', gap: '12px', alignContent: 'start' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                                              <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                                <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '8px' }}>Customer</div>
+                                                <div style={{ display: 'grid', gap: '6px', fontSize: '12px' }}>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Customer</span><strong>{custDetail.customerName || 'N/A'}</strong></div>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Lead ID</span><strong>{custDetail.leadId || 'N/A'}</strong></div>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Mobile</span><strong>{custDetail.phone || 'N/A'}</strong></div>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Lead source</span><strong>{custDetail.source || 'CRM'}</strong></div>
+                                                </div>
+                                              </div>
+                                              <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                                <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '8px' }}>Project requirements</div>
+                                                <div style={{ display: 'grid', gap: '6px', fontSize: '12px' }}>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Project</span><strong>{custDetail.productInterestedIn || custDetail.projectType || 'General'}</strong></div>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748B' }}>Priority</span><strong>{custDetail.priority || 'Medium'}</strong></div>
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                                              <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                                <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '8px' }}>Follow-ups · {custFollowUps.length}</div>
+                                                {custFollowUps.length ? custFollowUps.slice(0, 4).map((f: any, fi: number) => (
+                                                  <div key={f._id || fi} style={{ padding: '7px 9px', marginBottom: '6px', borderRadius: '8px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '11.5px' }}>
+                                                    <div style={{ fontWeight: 800, color: '#0F172A' }}>{f.followUpType || 'Phone Call'} · {f.status || 'Upcoming'}</div>
+                                                    <div style={{ color: '#64748B' }}>{f.followUpDate ? new Date(f.followUpDate).toLocaleDateString('en-IN') : ''}{f.followUpTime ? ` • ${f.followUpTime}` : ''}</div>
+                                                  </div>
+                                                )) : <div style={{ fontSize: '12px', color: '#64748B' }}>No follow-ups recorded.</div>}
+                                              </div>
+                                              <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '14px' }}>
+                                                <div style={{ fontSize: '13px', fontWeight: 900, color: '#3730A3', marginBottom: '8px' }}>Recent activity · {custTimeline.length}</div>
+                                                {custTimeline.length ? (
+                                                  <div style={{ display: 'grid', gap: '6px', maxHeight: '180px', overflowY: 'auto' }}>
+                                                    {custTimeline.slice(0, 6).map((act: any, ai: number) => (
+                                                      <div key={ai} style={{ fontSize: '11.5px', borderBottom: '1px dashed #E2E8F0', paddingBottom: '5px' }}>
+                                                        <div style={{ fontWeight: 800, color: '#1E40AF' }}>{act.title || act.type || 'Activity'}</div>
+                                                        {act.description && <div style={{ color: '#475569' }}>{act.description}</div>}
+                                                      </div>
+                                                    ))}
+                                                  </div>
+                                                ) : <div style={{ fontSize: '12px', color: '#64748B' }}>No recent activity recorded.</div>}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+                                  </React.Fragment>
                                 );
                               })}
                             </tbody>
@@ -2463,7 +2870,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                               title: nextTitle.trim(),
                                               totalAmount: nextTotal,
                                             });
-                                            await loadDashboard(true);
+                                            await loadManagerDashboard();
                                           }}
                                           style={{ padding: '4px 9px', borderRadius: '8px', border: '1px solid #BFDBFE', background: '#EFF6FF', color: '#1D4ED8', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                                         >
@@ -2474,7 +2881,7 @@ export const SalesManagerPortal: React.FC<SalesManagerPortalProps> = ({
                                           onClick={async () => {
                                             if (!window.confirm(`Delete quotation ${q.quotationNumber}?`)) return;
                                             await apiRequest(`/sales/quotations/${q._id}`, 'DELETE');
-                                            await loadDashboard(true);
+                                            await loadManagerDashboard();
                                           }}
                                           style={{ padding: '4px 9px', borderRadius: '8px', border: '1px solid #FECDD3', background: '#FFF1F2', color: '#1E3A8A', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                                         >

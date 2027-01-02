@@ -514,6 +514,7 @@ export function App() {
       } else if (quickModal.type === 'followup') {
         await apiRequest('/sales/followups', 'POST', {
           leadId,
+          customerId,
           customerName: qmForm.customerName,
           phone: qmForm.phone,
           followUpDate: qmForm.date,
@@ -536,6 +537,7 @@ export function App() {
       } else if (quickModal.type === 'call') {
         await apiRequest('/sales/calls', 'POST', {
           leadId,
+          customerId,
           customerName: qmForm.customerName,
           phone: qmForm.phone || '9876543210',
           direction: 'Outgoing',
@@ -724,7 +726,16 @@ export function App() {
                   onCreateLead={(p) => withRefresh(() => apiRequest('/sales/leads', 'POST', p))}
                   onUpdateLead={(id, p) => withRefresh(() => apiRequest(`/sales/leads/${id}`, 'PUT', p))}
                   onManageNote={(id, p) => withRefresh(() => apiRequest(`/sales/leads/${id}/notes`, 'POST', p))}
-                  onConvertDeal={(id, p) => withRefresh(() => apiRequest(`/sales/leads/${id}/convert-deal`, 'POST', p))}
+                  onConvertDeal={async (id, p) => {
+                    const result = await apiRequest(`/sales/leads/${id}/convert-deal`, 'POST', p);
+                    await loadDashboard();
+                    return result;
+                  }}
+                  onRecordQuotationDelivery={async (id, channel) => {
+                    const result = await apiRequest(`/sales/quotations/${id}/action`, 'POST', { action: 'record_delivery', deliveryChannel: channel });
+                    await loadDashboard();
+                    return result;
+                  }}
                   onFlagLead={(id, p) => withRefresh(() => apiRequest(`/sales/leads/${id}/flag`, 'POST', p))}
                   onBulkUpdate={(p) => withRefresh(() => apiRequest('/sales/leads/bulk-action', 'POST', p))}
                   onQuickLogCall={(l) => openQuickAction('call', l)}
@@ -756,7 +767,15 @@ export function App() {
                   customers={dashboard.customers}
                   deals={dashboard.deals}
                   quotations={dashboard.quotations}
+                  leads={dashboard.leads}
+                  calls={dashboard.calls}
+                  followUps={dashboard.followUps}
+                  meetings={dashboard.meetings}
+                  tasks={dashboard.tasks}
+                  conversations={dashboard.conversations}
+                  customerActivities={dashboard.customerActivities}
                   onUpdateCustomer={(id, p) => withRefresh(() => apiRequest(`/sales/customers/${id}/interaction`, 'POST', p))}
+                  onLogCustomerAction={(id, p) => withRefresh(() => apiRequest(`/sales/customers/${id}/interaction`, 'POST', p))}
                   onQuickCall={(c) => openQuickAction('call', undefined, c)}
                   onQuickFollowUp={(c) => openQuickAction('followup', undefined, c)}
                 />
@@ -784,6 +803,7 @@ export function App() {
                   leads={dashboard.leads}
                   onCreateDeal={(p) => withRefresh(() => apiRequest('/sales/deals', 'POST', p))}
                   onUpdateDealStage={(id, p) => withRefresh(() => apiRequest(`/sales/deals/${id}/stage`, 'PUT', p))}
+                  onRecordDealPayment={(id, p) => withRefresh(() => apiRequest(`/sales/deals/${id}/payments`, 'POST', p))}
                   onQuickCreateQuote={(deal) => {
                     setQuotePrefill({ deal });
                     setActiveSection('quotations');
@@ -1053,12 +1073,12 @@ export function App() {
                               Upload Audio
                               <input
                                 type="file"
-                                accept="audio/*"
+                                accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.amr,.3gp,.webm,.flac"
                                 style={{ display: 'none' }}
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|webm|aac|flac|opus)$/i.test(file.name)) {
+                                  if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|webm|aac|flac|opus|amr|3gp)$/i.test(file.name)) {
                                     setRecordError('Please select a valid audio file only.');
                                     e.target.value = '';
                                     return;

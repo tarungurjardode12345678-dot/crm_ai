@@ -5,6 +5,8 @@ const {
   getManagerDashboard,
   assignLeads,
   updateTeamLeadStage,
+  recordDealPayment,
+  updateDealValue,
   reviewQuotation,
   setEmployeeTarget,
   getAccountRequests,
@@ -20,6 +22,8 @@ router.use(protect, authorize('Sales Manager', 'Admin'));
 router.get('/dashboard', getManagerDashboard);
 router.post('/leads/assign', assignLeads);
 router.patch('/leads/:id/status', updateTeamLeadStage);
+router.post('/deals/:id/payments', recordDealPayment);
+router.patch('/deals/:id/value', updateDealValue);
 router.post('/quotations/:id/review', reviewQuotation);
 router.post('/targets', setEmployeeTarget);
 router.get('/account-requests', getAccountRequests);

@@ -2058,7 +2058,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
             const mgrs = users.filter((u: any) => u.role === 'Sales Manager');
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+                {!selectedLead && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                   {[
                     { label: 'TOTAL LEADS', val: leads.length, sub: 'All Sources', pill: 'Incoming', accent: '#4F46E5', bg: '#EEF2FF', path: 'M2 18 L22 14 L42 12 L62 6 L82 3' },
                     { label: 'UNASSIGNED LEADS', val: leads.filter((l: any) => !l.assignedManagerId && !l.assignedTo).length, sub: 'Needs Manager', pill: 'Pending', accent: '#312E81', bg: '#FFFBEB', path: 'M2 19 L20 15 L40 12 L60 7 L82 2' },
@@ -2079,7 +2079,7 @@ export const BusinessAdminPortal: React.FC<BusinessAdminPortalProps> = ({ apiBas
                       </div>
                     </div>
                   ))}
-                </div>
+                </div>}
 
                 <div className="admin-card-hover" style={{ background: '#FFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
                   {selectedLead ? (() => {

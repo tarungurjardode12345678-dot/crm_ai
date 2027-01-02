@@ -1,5 +1,16 @@
 const mongoose = require('mongoose');
 
+const dealPaymentSchema = new mongoose.Schema({
+  amount: { type: Number, required: true, min: 0.01 },
+  recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  recordedByName: { type: String, trim: true },
+  recordedAt: { type: Date, default: Date.now },
+  paymentMode: { type: String, trim: true },
+  transactionId: { type: String, trim: true },
+  paymentProof: { type: String, trim: true },
+  status: { type: String, enum: ['Completed'], default: 'Completed' },
+}, { _id: true });
+
 const salesDealSchema = new mongoose.Schema(
   {
     tenantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: true, index: true },
@@ -12,6 +23,8 @@ const salesDealSchema = new mongoose.Schema(
     linkedLeadCode: { type: String },
     productService: { type: String, required: true },
     dealValue: { type: Number, required: true, default: 0 },
+    paidAmount: { type: Number, default: 0, min: 0 },
+    paymentHistory: { type: [dealPaymentSchema], default: [] },
     probability: { type: Number, default: 25, min: 0, max: 100 },
     stage: {
       type: String,
